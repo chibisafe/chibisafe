@@ -30,6 +30,7 @@
 	"scripts": {
 		"test": "vp test run --root ../.. --config vitest.config.ts --project api-unit",
 		"test:coverage": "vp test run --root ../.. --config vitest.config.ts --coverage --project api-unit",
+		"build": "vp run typecheck",
 		"build:check": "vp run typecheck",
 		"db:generate": "pnpm exec tsx src/db/generate.ts",
 		"db:migrate": "pnpm exec tsx --env-file-if-exists=.env.development src/db/migrate.ts",

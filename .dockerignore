@@ -65,4 +65,3 @@ LICENSE
 tsconfig.eslint.json
 .vite-hooks
 docker
-apps/extension

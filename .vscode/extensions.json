@@ -6,7 +6,6 @@
 		"christian-kohler.npm-intellisense",
 		"christian-kohler.path-intellisense",
 		"stylelint.vscode-stylelint",
-		"bradlc.vscode-tailwindcss",
 		"naumovs.color-highlight",
 		"mikestead.dotenv",
 		"ms-playwright.playwright",

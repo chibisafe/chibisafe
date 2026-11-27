@@ -1,6 +1,6 @@
 # Files
 
-Self-hosted file library with a Fastify API, SQLite database, and browser extension. The workspace uses pnpm 12 and Node 26 LTS (26.13 or later).
+Self-hosted file library with a Fastify API and SQLite database. The workspace uses pnpm 12 and Node 26 LTS (26.13 or later).
 
 ## Development
 
@@ -27,7 +27,6 @@ The workspace uses TypeScript 7. Vite+ supplies the TypeScript Go checker for st
 ## Architecture
 
 - `apps/api`: Fastify REST API, Zod request/response schemas, OpenAPI, Drizzle ORM, SQLite, file processing, and authentication. Password and passkey login share the same session cookie.
-- `apps/extension`: WXT browser extension.
 - `docker/` and `docker-compose.coolify.yml`: production images and Coolify service definition. The API uses `pnpm deploy` and has a separate migration target.
 
 The API owns database access and authorization. Database models live in `apps/api/src/db/schema` and HTTP schemas in `apps/api/src/schemas`.
@@ -91,7 +90,7 @@ For delegated access from ChatGPT or another MCP client, use the [OAuth-protecte
 
 Create a named API key and copy its secret immediately. Send it in the `X-API-Key` request header.
 
-Browser extensions and third-party uploaders can use API keys from any origin. Browser clients must omit cookies, for example with `fetch(url, { credentials: 'omit', headers: { 'X-API-Key': key } })`. Keep `TRUSTED_ORIGINS` limited to your website origins: only those origins can use session cookies and sign-in endpoints. ShareX and CLI clients without an `Origin` header also work without adding origins.
+Third-party uploaders can use API keys from any origin. Browser clients must omit cookies, for example with `fetch(url, { credentials: 'omit', headers: { 'X-API-Key': key } })`. Keep `TRUSTED_ORIGINS` limited to your website origins: only those origins can use session cookies and sign-in endpoints. ShareX and CLI clients without an `Origin` header also work without adding origins.
 
 Selected capabilities are intersected with the account's current role permissions. **Follow all account permissions** also follows future role changes. These flags control additional capabilities; even an empty selection retains normal access to the account's own files and collections and is not read-only. Keys cannot manage other API keys: those endpoints require a signed-in session.
 
@@ -140,7 +139,7 @@ body.append('sourceCreator', 'Artist name');
 body.append('file', file, filename);
 ```
 
-Sources are trimmed, limited to 2,048 characters, and stored as `null` when blank or omitted. Extensions should send the original post or artwork permalink when available. The service stores the reference without fetching it or requiring a URL.
+Sources are trimmed, limited to 2,048 characters, and stored as `null` when blank or omitted. Upload clients should send the original post or artwork permalink when available. The service stores the reference without fetching it or requiring a URL.
 
 `PATCH /api/v1/files/:uuid` accepts `{ "source": "reference" }`; `null` or blank clears it, and an omitted property leaves it unchanged. Only the owner can update it. Public shares omit sources, including folder covers.
 
@@ -190,6 +189,6 @@ once, then `pnpm run prepare` to install the Vite+ dispatcher.
 Keep `vite-plus`, the Vite core override, and `@vitest/coverage-v8` aligned when upgrading.
 `build:check` uses Vite+ type checking. TypeScript 7 provides editor tooling. `tsx` runs the API in development and production.
 
-Workspace commands use `vp run`. Type-check and build tasks are cached; changing their inputs
-invalidates the cache, and build outputs are restored on a cache hit. Dev servers, database commands,
+Workspace commands use `vp run`. Type-check tasks are cached; changing their inputs
+invalidates the cache. Dev servers, database commands,
 formatting, and tests run without task caching. Use `pnpm exec vp run --no-cache -r build` to force a build.

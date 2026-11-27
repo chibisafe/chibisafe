@@ -10,7 +10,7 @@ export default {
 	staged: {
 		'*': (files: readonly string[]) => {
 			const commands: string[] = [];
-			for (const directory of ['apps/api', 'apps/extension', '.']) {
+			for (const directory of ['apps/api', '.']) {
 				const selected = files.filter((file) => {
 					const path = relative(import.meta.dirname, file)
 						.split(sep)
