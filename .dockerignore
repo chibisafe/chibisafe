@@ -1,28 +1,68 @@
+# Packages
+node_modules/
+
+# Log files
+logs/
+*.log
+npm-debug.log*
+
+# Runtime data
+pids
+*.pid
+*.seed
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Dist
+dist/
+dist-docs/
+
+# Miscellaneous
+.tmp/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+.turbo
+tsconfig.tsbuildinfo
+coverage/
+out/
+test-results/
+
+# pnpm
+.pnp.*
+.pnpm-store/
+
+# Cache
+.prettiercache
+.eslintcache
+git-info.js
+
+# Docker specific
+.git
+**/.env
+**/.env.*
+!**/.env.example
 **/node_modules
 **/dist
-**/.yarn/cache
-**/.yarn/install-state.gz
-**/uploads
-**/database
-**/.turbo
-**/.github
-**/.husky
-**/.vscode
-**/logs
-**/thunder-tests
-**/docs
-**/docker
-**/.editorconfig
-**/.eslintrc.json
-**/.git
-**/.gitignore
-**/.gitattributes
-**/.prettierignore
-**/.prettierrc.cjs
-**/.prettierrc.json
-**/insomnia.json
-**/playwright.config.ts
-**/Caddyfile
-**/docker-compose.example.yml
-**/docker-compose.yml
-**/packages/frontend
+**/.output
+**/coverage
+**/.vitest-attachments
+**/test-results
+**/playwright-report
+database
+uploads
+.commitlintrc
+.lintstagedrc.js
+.lintstagedrc.cjs
+.lintstagedrc.json
+README.md
+LICENSE
+tsconfig.eslint.json
+.vite-hooks
+docker
+apps/extension

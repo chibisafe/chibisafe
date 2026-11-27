@@ -1,0 +1,39 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Keep deployed workspace packages self-contained.
+injectWorkspacePackages: true
+syncInjectedDepsAfterScripts:
+  - build
+
+catalog:
+  '@types/node': '^26.6.6'
+  '@vitest/coverage-v8': '5.0.5'
+  cross-env: '^10.1.0'
+  drizzle-kit: '1.0.0-rc.5'
+  drizzle-orm: '1.0.0-rc.5'
+  eslint-config-neon: '^0.5.4'
+  tailwindcss: '^4.3.3'
+  tsx: '^4.23.15'
+  typescript: '^7.0.2'
+  ulid: '^3.0.2'
+  vite-plus: '1.4.0'
+  zod: '^4.6.7'
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  sharp: true
+  spawn-sync: true
+  unrs-resolver: true
+
+overrides:
+  'vite@*': npm:@voidzero-dev/vite-plus-core@1.4.0
+  'vitest@*': 5.0.5
+
+# Vite+ core uses the toolchain version rather than Vite's version.
+peerDependencyRules:
+  allowedVersions:
+    vite: '*'
+minimumReleaseAgeExclude:
+  - '@scalar/fastify-api-reference@1.76.4'

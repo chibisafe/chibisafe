@@ -1,0 +1,24 @@
+# Packages
+node_modules
+
+# Log files
+logs
+*.log
+npm-debug.log*
+
+# Runtime data
+pids
+*.pid
+*.seed
+
+# Env
+.env
+.env*.local
+
+# Dist
+dist
+
+# Miscellaneous
+.tmp
+.vscode
+.wxt

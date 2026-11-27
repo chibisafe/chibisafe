@@ -1,42 +1,51 @@
 {
-	"name": "chibisafe",
-	"version": "6.5.5",
-	"description": "Blazing fast file uploader and bunker written in node! 🚀",
+	"$schema": "https://json.schemastore.org/package.json",
+	"name": "files",
+	"version": "0.0.0",
 	"private": true,
-	"scripts": {
-		"build": "turbo run build",
-		"dev": "turbo run dev",
-		"lint": "turbo run lint",
-		"format": "turbo run format",
-		"postinstall": "is-ci || husky",
-		"generate": "yarn workspace @chibisafe/backend generate",
-		"migrate": "yarn workspace @chibisafe/backend migrate",
-		"start": "yarn workspace @chibisafe/backend start",
-		"migrate-v4-to-v5": "yarn workspace @chibisafe/migration start",
-		"dev:backend": "yarn workspace @chibisafe/backend dev",
-		"dev:frontend": "yarn workspace @chibisafe/next dev",
-		"start:backend": "yarn workspace @chibisafe/backend start",
-		"start:frontend": "yarn workspace @chibisafe/next start",
-		"update": "yarn upgrade-interactive"
+	"description": "",
+	"keywords": [],
+	"homepage": "https://crawl.gg",
+	"bugs": {
+		"url": "https://github.com/iCrawl/files/issues"
 	},
-	"author": {
-		"name": "Pitu",
-		"email": "heyitspitu@gmail.com",
-		"url": "https://github.com/Pitu"
-	},
-	"license": "MIT",
-	"engines": {
-		"node": ">=18.9.0"
-	},
-	"packageManager": "yarn@4.1.1",
-	"workspaces": [
-		"packages/backend",
-		"packages/next"
+	"contributors": [
+		"Crawl <icrawltogo@gmail.com>"
 	],
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/iCrawl/files.git"
+	},
+	"type": "module",
+	"scripts": {
+		"build": "vp run -r build",
+		"dev": "vp run -r --parallel dev",
+		"test": "vp test run --project api-unit",
+		"test:unit": "vp test run --project api-unit",
+		"test:coverage": "vp test run --coverage --project api-unit",
+		"db:generate": "vp run @files/api#db:generate",
+		"db:migrate": "vp run @files/api#db:migrate",
+		"db:studio": "vp run @files/api#db:studio",
+		"lint": "vp run -r lint",
+		"format": "vp run -r format",
+		"fmt": "vp run format",
+		"prepare": "vp config --hooks-dir .vite-hooks --no-agent",
+		"update": "pnpm --recursive update --interactive",
+		"update:latest": "pnpm --recursive update --interactive --latest",
+		"invite": "vp run @files/api#invite",
+		"check": "vp run lint"
+	},
 	"devDependencies": {
-		"husky": "^9.0.11",
-		"is-ci": "^3.0.1",
-		"turbo": "1.10.13",
-		"typescript": "^5.4.4"
-	}
+		"@commitlint/cli": "^21.2.4",
+		"@commitlint/config-angular": "^21.2.4",
+		"@types/node": "catalog:",
+		"@vitest/coverage-v8": "catalog:",
+		"eslint-config-neon": "catalog:",
+		"typescript": "catalog:",
+		"vite-plus": "catalog:"
+	},
+	"engines": {
+		"node": ">=26.13 <27"
+	},
+	"packageManager": "pnpm@12.16.1"
 }

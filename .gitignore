@@ -1,41 +1,54 @@
 # Packages
 node_modules/
-packages/backend/node_modules/
-packages/frontend/node_modules/
-
-# Build artifacts
-packages/backend/dist/
-packages/frontend/dist/
-
-# Env files
-packages/backend/.env
-
-# Database
-database.sqlite
-database.sqlite-journal
 
 # Log files
+logs/
+*.log
 npm-debug.log*
 
-# chibisafe generated files
-uploads/
-database/
-logs/
+# Runtime data
+pids
+*.pid
+*.seed
 
+# Env
 .env
+.env.*
+!.env.example
 
-# yarn
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions
+# Dist
+dist/
+dist-docs/
+.output/
 
-.turbo
-
-/docker-compose.yml
-chibisafe.moe.conf
+# Miscellaneous
+.tmp/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
 .idea/
-minio/
+.DS_Store
+.turbo
+*.tsbuildinfo
+coverage/
+out/
+test-results/
+test-results-ui/
+playwright-report/
+.vitest-attachments/
+/database/
+/uploads/
+
+# pnpm
+.pnp.*
+.pnpm-store/
+
+# Cache
+.prettiercache
+.eslintcache
+git-info.ts
+.codex
+
+# Generated Vite+ hook dispatcher
+.vite-hooks/_/

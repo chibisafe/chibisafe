@@ -1,0 +1,3735 @@
+{
+	"version": "7",
+	"dialect": "sqlite",
+	"id": "f05f4923-38c8-486e-9a3e-c8acd39cad5a",
+	"prevIds": ["b1dbf989-1d56-4611-84eb-0c771486f166"],
+	"ddl": [
+		{
+			"name": "api_keys",
+			"entityType": "tables"
+		},
+		{
+			"name": "audit_logs",
+			"entityType": "tables"
+		},
+		{
+			"name": "chunk_files",
+			"entityType": "tables"
+		},
+		{
+			"name": "file_exif_metadata",
+			"entityType": "tables"
+		},
+		{
+			"name": "file_gps_metadata",
+			"entityType": "tables"
+		},
+		{
+			"name": "file_metadata",
+			"entityType": "tables"
+		},
+		{
+			"name": "files",
+			"entityType": "tables"
+		},
+		{
+			"name": "quarantine_files",
+			"entityType": "tables"
+		},
+		{
+			"name": "upload_sessions",
+			"entityType": "tables"
+		},
+		{
+			"name": "files_to_folders",
+			"entityType": "tables"
+		},
+		{
+			"name": "folder_share",
+			"entityType": "tables"
+		},
+		{
+			"name": "folders",
+			"entityType": "tables"
+		},
+		{
+			"name": "users_to_folders",
+			"entityType": "tables"
+		},
+		{
+			"name": "ip_bans",
+			"entityType": "tables"
+		},
+		{
+			"name": "oauth_clients",
+			"entityType": "tables"
+		},
+		{
+			"name": "oauth_codes",
+			"entityType": "tables"
+		},
+		{
+			"name": "oauth_consents",
+			"entityType": "tables"
+		},
+		{
+			"name": "oauth_grants",
+			"entityType": "tables"
+		},
+		{
+			"name": "oauth_tokens",
+			"entityType": "tables"
+		},
+		{
+			"name": "passkey_challenges",
+			"entityType": "tables"
+		},
+		{
+			"name": "passkeys",
+			"entityType": "tables"
+		},
+		{
+			"name": "roles",
+			"entityType": "tables"
+		},
+		{
+			"name": "roles_to_users",
+			"entityType": "tables"
+		},
+		{
+			"name": "settings",
+			"entityType": "tables"
+		},
+		{
+			"name": "files_to_tags",
+			"entityType": "tables"
+		},
+		{
+			"name": "tags",
+			"entityType": "tables"
+		},
+		{
+			"name": "tags_to_tags",
+			"entityType": "tables"
+		},
+		{
+			"name": "user_invites",
+			"entityType": "tables"
+		},
+		{
+			"name": "sessions",
+			"entityType": "tables"
+		},
+		{
+			"name": "users",
+			"entityType": "tables"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "name",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "start",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "prefix",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "key",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": "true",
+			"generated": null,
+			"name": "enabled",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "permissions",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "metadata",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "api_keys"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "action",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "actor_auth_method",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "actor_user_id",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "actor_api_key_id",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "target_type",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "target_uuid",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "metadata",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "request_ip",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_agent",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "audit_logs"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "chunk_files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "chunk_files"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "index",
+			"entityType": "columns",
+			"table": "chunk_files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "path",
+			"entityType": "columns",
+			"table": "chunk_files"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "chunk_files"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "file_id",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "make",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "model",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "orientation",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "exposure_time",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "real",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "f_number",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "exposure_program",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "iso",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "shutter_speed",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "real",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "aperture",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "flash",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "focal_length",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "focal_length_35mm",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "exposure_mode",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "white_balance",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "lens_info",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "lens_model",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "real",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "megapixels",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "fov",
+			"entityType": "columns",
+			"table": "file_exif_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "file_gps_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "file_id",
+			"entityType": "columns",
+			"table": "file_gps_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "file_gps_metadata"
+		},
+		{
+			"type": "real",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "altitude",
+			"entityType": "columns",
+			"table": "file_gps_metadata"
+		},
+		{
+			"type": "real",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "latitude",
+			"entityType": "columns",
+			"table": "file_gps_metadata"
+		},
+		{
+			"type": "real",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "longitude",
+			"entityType": "columns",
+			"table": "file_gps_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "file_id",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "original_filename",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "source",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": "'application/octet-stream'",
+			"generated": null,
+			"name": "mime_type",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "size",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "original_width",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "original_height",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "thumbnail_width",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "thumbnail_height",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "'unknown'",
+			"generated": null,
+			"name": "processing_status",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "hash",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "ip",
+			"entityType": "columns",
+			"table": "file_metadata"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "files"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "identifier",
+			"entityType": "columns",
+			"table": "files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "filename",
+			"entityType": "columns",
+			"table": "files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "path",
+			"entityType": "columns",
+			"table": "files"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "files"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "quarantine_files"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "file_id",
+			"entityType": "columns",
+			"table": "quarantine_files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "quarantine_files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "identifier",
+			"entityType": "columns",
+			"table": "quarantine_files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "filename",
+			"entityType": "columns",
+			"table": "quarantine_files"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "path",
+			"entityType": "columns",
+			"table": "quarantine_files"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "reason",
+			"entityType": "columns",
+			"table": "quarantine_files"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "quarantine_files"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "original_filename",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "source",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "total_size",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "chunk_size",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "total_chunks",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "folder_uuid",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "tag_uuid",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "'pending'",
+			"generated": null,
+			"name": "status",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "upload_sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "file_id",
+			"entityType": "columns",
+			"table": "files_to_folders"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "folder_id",
+			"entityType": "columns",
+			"table": "files_to_folders"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "folder_share"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "folder_id",
+			"entityType": "columns",
+			"table": "folder_share"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "folder_share"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "identifier",
+			"entityType": "columns",
+			"table": "folder_share"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "folder_share"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "allow_zip_download",
+			"entityType": "columns",
+			"table": "folder_share"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "folder_share"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "folder_share"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "folders"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "folders"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "folders"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "name",
+			"entityType": "columns",
+			"table": "folders"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "description",
+			"entityType": "columns",
+			"table": "folders"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "is_nsfw",
+			"entityType": "columns",
+			"table": "folders"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "zipped_at",
+			"entityType": "columns",
+			"table": "folders"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "folders"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "folders"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "users_to_folders"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "folder_id",
+			"entityType": "columns",
+			"table": "users_to_folders"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "users_to_folders"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "users_to_folders"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "ip_bans"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "ip_bans"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "ip",
+			"entityType": "columns",
+			"table": "ip_bans"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "reason",
+			"entityType": "columns",
+			"table": "ip_bans"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "ip_bans"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "ip_bans"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "oauth_clients"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "name",
+			"entityType": "columns",
+			"table": "oauth_clients"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "redirect_uris",
+			"entityType": "columns",
+			"table": "oauth_clients"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "oauth_clients"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "hash",
+			"entityType": "columns",
+			"table": "oauth_codes"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "grant_id",
+			"entityType": "columns",
+			"table": "oauth_codes"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "redirect_uri",
+			"entityType": "columns",
+			"table": "oauth_codes"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "challenge",
+			"entityType": "columns",
+			"table": "oauth_codes"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "oauth_codes"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "used_at",
+			"entityType": "columns",
+			"table": "oauth_codes"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "hash",
+			"entityType": "columns",
+			"table": "oauth_consents"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "client_id",
+			"entityType": "columns",
+			"table": "oauth_consents"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "session_id",
+			"entityType": "columns",
+			"table": "oauth_consents"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "redirect_uri",
+			"entityType": "columns",
+			"table": "oauth_consents"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "resource",
+			"entityType": "columns",
+			"table": "oauth_consents"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "scopes",
+			"entityType": "columns",
+			"table": "oauth_consents"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "challenge",
+			"entityType": "columns",
+			"table": "oauth_consents"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "state",
+			"entityType": "columns",
+			"table": "oauth_consents"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "oauth_consents"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "oauth_grants"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "client_id",
+			"entityType": "columns",
+			"table": "oauth_grants"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "oauth_grants"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "session_id",
+			"entityType": "columns",
+			"table": "oauth_grants"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "resource",
+			"entityType": "columns",
+			"table": "oauth_grants"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "scopes",
+			"entityType": "columns",
+			"table": "oauth_grants"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "oauth_grants"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "oauth_grants"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "revoked_at",
+			"entityType": "columns",
+			"table": "oauth_grants"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "hash",
+			"entityType": "columns",
+			"table": "oauth_tokens"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "grant_id",
+			"entityType": "columns",
+			"table": "oauth_tokens"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "kind",
+			"entityType": "columns",
+			"table": "oauth_tokens"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "scopes",
+			"entityType": "columns",
+			"table": "oauth_tokens"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "oauth_tokens"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "used_at",
+			"entityType": "columns",
+			"table": "oauth_tokens"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "key_hash",
+			"entityType": "columns",
+			"table": "passkey_challenges"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "challenge",
+			"entityType": "columns",
+			"table": "passkey_challenges"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "passkey_challenges"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "credential_id",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "public_key",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "counter",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "transports",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "device_type",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "backed_up",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "name",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "passkeys"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "name",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "storage_quota",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "true",
+			"generated": null,
+			"name": "can_upload_files",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "true",
+			"generated": null,
+			"name": "can_create_folders",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "true",
+			"generated": null,
+			"name": "can_create_folder_links",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "true",
+			"generated": null,
+			"name": "can_create_tags",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "can_manage_files",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "can_manage_folders",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "can_manage_tags",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "can_manage_settings",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "can_manage_roles",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "can_manage_users",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "can_manage_ip_bans",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "roles"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "role_id",
+			"entityType": "columns",
+			"table": "roles_to_users"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "roles_to_users"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "key",
+			"entityType": "columns",
+			"table": "settings"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "'{\"type\":\"string\",\"value\":\"\"}'",
+			"generated": null,
+			"name": "value",
+			"entityType": "columns",
+			"table": "settings"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "public",
+			"entityType": "columns",
+			"table": "settings"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "settings"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "file_id",
+			"entityType": "columns",
+			"table": "files_to_tags"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "tag_id",
+			"entityType": "columns",
+			"table": "files_to_tags"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "tags"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "tags"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "tags"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "name",
+			"entityType": "columns",
+			"table": "tags"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "tags"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "tags"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "parent_tag_id",
+			"entityType": "columns",
+			"table": "tags_to_tags"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "child_tag_id",
+			"entityType": "columns",
+			"table": "tags_to_tags"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "invitee_id",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "token_hash",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "redeemed_at",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "revoked_at",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "user_invites"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_id",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "token",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "expires_at",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "ip_address",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "user_agent",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "impersonated_by",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "parent_session_id",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "last_rotated_at",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "sessions"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": true,
+			"default": null,
+			"generated": null,
+			"name": "id",
+			"entityType": "columns",
+			"table": "users"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "uuid",
+			"entityType": "columns",
+			"table": "users"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "username",
+			"entityType": "columns",
+			"table": "users"
+		},
+		{
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"name": "password",
+			"entityType": "columns",
+			"table": "users"
+		},
+		{
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": "false",
+			"generated": null,
+			"name": "banned",
+			"entityType": "columns",
+			"table": "users"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "(unixepoch() * 1000)",
+			"generated": null,
+			"name": "created_at",
+			"entityType": "columns",
+			"table": "users"
+		},
+		{
+			"type": "integer",
+			"notNull": true,
+			"autoincrement": false,
+			"default": "0",
+			"generated": null,
+			"name": "updated_at",
+			"entityType": "columns",
+			"table": "users"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "api_keys_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "api_keys"
+		},
+		{
+			"columns": ["actor_user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "SET NULL",
+			"nameExplicit": false,
+			"name": "audit_logs_actor_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "audit_logs"
+		},
+		{
+			"columns": ["actor_api_key_id"],
+			"tableTo": "api_keys",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "SET NULL",
+			"nameExplicit": false,
+			"name": "audit_logs_actor_api_key_id_api_keys_id_fk",
+			"entityType": "fks",
+			"table": "audit_logs"
+		},
+		{
+			"columns": ["file_id"],
+			"tableTo": "files",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "file_exif_metadata_file_id_files_id_fk",
+			"entityType": "fks",
+			"table": "file_exif_metadata"
+		},
+		{
+			"columns": ["file_id"],
+			"tableTo": "files",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "file_gps_metadata_file_id_files_id_fk",
+			"entityType": "fks",
+			"table": "file_gps_metadata"
+		},
+		{
+			"columns": ["file_id"],
+			"tableTo": "files",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "file_metadata_file_id_files_id_fk",
+			"entityType": "fks",
+			"table": "file_metadata"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "SET NULL",
+			"nameExplicit": false,
+			"name": "files_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "files"
+		},
+		{
+			"columns": ["file_id"],
+			"tableTo": "files",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "quarantine_files_file_id_files_id_fk",
+			"entityType": "fks",
+			"table": "quarantine_files"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "SET NULL",
+			"nameExplicit": false,
+			"name": "upload_sessions_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "upload_sessions"
+		},
+		{
+			"columns": ["file_id"],
+			"tableTo": "files",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "files_to_folders_file_id_files_id_fk",
+			"entityType": "fks",
+			"table": "files_to_folders"
+		},
+		{
+			"columns": ["folder_id"],
+			"tableTo": "folders",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "files_to_folders_folder_id_folders_id_fk",
+			"entityType": "fks",
+			"table": "files_to_folders"
+		},
+		{
+			"columns": ["folder_id"],
+			"tableTo": "folders",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "folder_share_folder_id_folders_id_fk",
+			"entityType": "fks",
+			"table": "folder_share"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "folders_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "folders"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "users_to_folders_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "users_to_folders"
+		},
+		{
+			"columns": ["folder_id"],
+			"tableTo": "folders",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "users_to_folders_folder_id_folders_id_fk",
+			"entityType": "fks",
+			"table": "users_to_folders"
+		},
+		{
+			"columns": ["grant_id"],
+			"tableTo": "oauth_grants",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "fk_oauth_codes_grant_id_oauth_grants_id_fk",
+			"entityType": "fks",
+			"table": "oauth_codes"
+		},
+		{
+			"columns": ["client_id"],
+			"tableTo": "oauth_clients",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "fk_oauth_consents_client_id_oauth_clients_id_fk",
+			"entityType": "fks",
+			"table": "oauth_consents"
+		},
+		{
+			"columns": ["session_id"],
+			"tableTo": "sessions",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "fk_oauth_consents_session_id_sessions_id_fk",
+			"entityType": "fks",
+			"table": "oauth_consents"
+		},
+		{
+			"columns": ["client_id"],
+			"tableTo": "oauth_clients",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "fk_oauth_grants_client_id_oauth_clients_id_fk",
+			"entityType": "fks",
+			"table": "oauth_grants"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "fk_oauth_grants_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "oauth_grants"
+		},
+		{
+			"columns": ["session_id"],
+			"tableTo": "sessions",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "fk_oauth_grants_session_id_sessions_id_fk",
+			"entityType": "fks",
+			"table": "oauth_grants"
+		},
+		{
+			"columns": ["grant_id"],
+			"tableTo": "oauth_grants",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "fk_oauth_tokens_grant_id_oauth_grants_id_fk",
+			"entityType": "fks",
+			"table": "oauth_tokens"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "passkeys_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "passkeys"
+		},
+		{
+			"columns": ["role_id"],
+			"tableTo": "roles",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "roles_to_users_role_id_roles_id_fk",
+			"entityType": "fks",
+			"table": "roles_to_users"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "roles_to_users_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "roles_to_users"
+		},
+		{
+			"columns": ["file_id"],
+			"tableTo": "files",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "files_to_tags_file_id_files_id_fk",
+			"entityType": "fks",
+			"table": "files_to_tags"
+		},
+		{
+			"columns": ["tag_id"],
+			"tableTo": "tags",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "files_to_tags_tag_id_tags_id_fk",
+			"entityType": "fks",
+			"table": "files_to_tags"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "NO ACTION",
+			"nameExplicit": false,
+			"name": "tags_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "tags"
+		},
+		{
+			"columns": ["parent_tag_id"],
+			"tableTo": "tags",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "tags_to_tags_parent_tag_id_tags_id_fk",
+			"entityType": "fks",
+			"table": "tags_to_tags"
+		},
+		{
+			"columns": ["child_tag_id"],
+			"tableTo": "tags",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "tags_to_tags_child_tag_id_tags_id_fk",
+			"entityType": "fks",
+			"table": "tags_to_tags"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "SET NULL",
+			"nameExplicit": false,
+			"name": "fk_user_invites_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "user_invites"
+		},
+		{
+			"columns": ["invitee_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "SET NULL",
+			"nameExplicit": false,
+			"name": "fk_user_invites_invitee_id_users_id_fk",
+			"entityType": "fks",
+			"table": "user_invites"
+		},
+		{
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "sessions_user_id_users_id_fk",
+			"entityType": "fks",
+			"table": "sessions"
+		},
+		{
+			"columns": ["parent_session_id"],
+			"tableTo": "sessions",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"name": "fk_sessions_parent_session_id_sessions_id_fk",
+			"entityType": "fks",
+			"table": "sessions"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "api_keys_pk",
+			"table": "api_keys",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "audit_logs_pk",
+			"table": "audit_logs",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "chunk_files_pk",
+			"table": "chunk_files",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "file_exif_metadata_pk",
+			"table": "file_exif_metadata",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "file_gps_metadata_pk",
+			"table": "file_gps_metadata",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "file_metadata_pk",
+			"table": "file_metadata",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "files_pk",
+			"table": "files",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "quarantine_files_pk",
+			"table": "quarantine_files",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "upload_sessions_pk",
+			"table": "upload_sessions",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "folder_share_pk",
+			"table": "folder_share",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "folders_pk",
+			"table": "folders",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "ip_bans_pk",
+			"table": "ip_bans",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "oauth_clients_pk",
+			"table": "oauth_clients",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["hash"],
+			"nameExplicit": false,
+			"name": "oauth_codes_pk",
+			"table": "oauth_codes",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["hash"],
+			"nameExplicit": false,
+			"name": "oauth_consents_pk",
+			"table": "oauth_consents",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "oauth_grants_pk",
+			"table": "oauth_grants",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["hash"],
+			"nameExplicit": false,
+			"name": "oauth_tokens_pk",
+			"table": "oauth_tokens",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["key_hash"],
+			"nameExplicit": false,
+			"name": "passkey_challenges_pk",
+			"table": "passkey_challenges",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "passkeys_pk",
+			"table": "passkeys",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "roles_pk",
+			"table": "roles",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "tags_pk",
+			"table": "tags",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "user_invites_pk",
+			"table": "user_invites",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "sessions_pk",
+			"table": "sessions",
+			"entityType": "pks"
+		},
+		{
+			"columns": ["id"],
+			"nameExplicit": false,
+			"name": "users_pk",
+			"table": "users",
+			"entityType": "pks"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "api_keys_idx_user_id",
+			"entityType": "indexes",
+			"table": "api_keys"
+		},
+		{
+			"columns": [
+				{
+					"value": "key",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "api_keys_idx_key",
+			"entityType": "indexes",
+			"table": "api_keys"
+		},
+		{
+			"columns": [
+				{
+					"value": "action",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "audit_logs_idx_action",
+			"entityType": "indexes",
+			"table": "audit_logs"
+		},
+		{
+			"columns": [
+				{
+					"value": "actor_user_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "audit_logs_idx_actor_user_id",
+			"entityType": "indexes",
+			"table": "audit_logs"
+		},
+		{
+			"columns": [
+				{
+					"value": "actor_api_key_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "audit_logs_idx_actor_api_key_id",
+			"entityType": "indexes",
+			"table": "audit_logs"
+		},
+		{
+			"columns": [
+				{
+					"value": "target_type",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "audit_logs_idx_target_type",
+			"entityType": "indexes",
+			"table": "audit_logs"
+		},
+		{
+			"columns": [
+				{
+					"value": "created_at",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "audit_logs_idx_created_at",
+			"entityType": "indexes",
+			"table": "audit_logs"
+		},
+		{
+			"columns": [
+				{
+					"value": "ip",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "file_metadata_idx_ip",
+			"entityType": "indexes",
+			"table": "file_metadata"
+		},
+		{
+			"columns": [
+				{
+					"value": "hash",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "file_metadata_idx_hash",
+			"entityType": "indexes",
+			"table": "file_metadata"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				},
+				{
+					"value": "created_at",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "files_idx_user_created_at",
+			"entityType": "indexes",
+			"table": "files"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "upload_sessions_idx_user_id",
+			"entityType": "indexes",
+			"table": "upload_sessions"
+		},
+		{
+			"columns": [
+				{
+					"value": "status",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "upload_sessions_idx_status",
+			"entityType": "indexes",
+			"table": "upload_sessions"
+		},
+		{
+			"columns": [
+				{
+					"value": "folder_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "files_to_folders_idx_folder_id",
+			"entityType": "indexes",
+			"table": "files_to_folders"
+		},
+		{
+			"columns": [
+				{
+					"value": "folder_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "folder_share_idx_folder_id",
+			"entityType": "indexes",
+			"table": "folder_share"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				},
+				{
+					"value": "created_at",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "users_to_folders_idx_user_created_at",
+			"entityType": "indexes",
+			"table": "users_to_folders"
+		},
+		{
+			"columns": [
+				{
+					"value": "folder_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "users_to_folders_idx_folder_id",
+			"entityType": "indexes",
+			"table": "users_to_folders"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "oauth_grants_user_idx",
+			"entityType": "indexes",
+			"table": "oauth_grants"
+		},
+		{
+			"columns": [
+				{
+					"value": "grant_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "oauth_tokens_grant_idx",
+			"entityType": "indexes",
+			"table": "oauth_tokens"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "passkeys_idx_user_id",
+			"entityType": "indexes",
+			"table": "passkeys"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "roles_to_users_idx_user_id",
+			"entityType": "indexes",
+			"table": "roles_to_users"
+		},
+		{
+			"columns": [
+				{
+					"value": "tag_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "files_to_tags_idx_tag_id",
+			"entityType": "indexes",
+			"table": "files_to_tags"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				},
+				{
+					"value": "created_at",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "tags_idx_user_created_at",
+			"entityType": "indexes",
+			"table": "tags"
+		},
+		{
+			"columns": [
+				{
+					"value": "child_tag_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "tags_to_tags_idx_child_tag_id",
+			"entityType": "indexes",
+			"table": "tags_to_tags"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "user_invites_idx_user_id",
+			"entityType": "indexes",
+			"table": "user_invites"
+		},
+		{
+			"columns": [
+				{
+					"value": "invitee_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "user_invites_idx_invitee_id",
+			"entityType": "indexes",
+			"table": "user_invites"
+		},
+		{
+			"columns": [
+				{
+					"value": "user_id",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "sessions_idx_user_id",
+			"entityType": "indexes",
+			"table": "sessions"
+		},
+		{
+			"columns": [
+				{
+					"value": "created_at",
+					"isExpression": false
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"origin": "manual",
+			"name": "users_idx_created_at",
+			"entityType": "indexes",
+			"table": "users"
+		},
+		{
+			"columns": ["uuid", "index"],
+			"nameExplicit": true,
+			"name": "chunk_files_unique_uuid_index",
+			"entityType": "uniques",
+			"table": "chunk_files"
+		},
+		{
+			"columns": ["file_id"],
+			"nameExplicit": true,
+			"name": "file_exif_metadata_unique_file_id",
+			"entityType": "uniques",
+			"table": "file_exif_metadata"
+		},
+		{
+			"columns": ["file_id"],
+			"nameExplicit": true,
+			"name": "file_gps_metadata_unique_file_id",
+			"entityType": "uniques",
+			"table": "file_gps_metadata"
+		},
+		{
+			"columns": ["file_id"],
+			"nameExplicit": true,
+			"name": "file_metadata_unique_file_id",
+			"entityType": "uniques",
+			"table": "file_metadata"
+		},
+		{
+			"columns": ["file_id"],
+			"nameExplicit": true,
+			"name": "quarantine_files_unique_file_id",
+			"entityType": "uniques",
+			"table": "quarantine_files"
+		},
+		{
+			"columns": ["file_id", "folder_id"],
+			"nameExplicit": true,
+			"name": "files_to_folders_unique_file_id_folder_id",
+			"entityType": "uniques",
+			"table": "files_to_folders"
+		},
+		{
+			"columns": ["user_id", "name"],
+			"nameExplicit": true,
+			"name": "folders_unique_user_name",
+			"entityType": "uniques",
+			"table": "folders"
+		},
+		{
+			"columns": ["user_id", "folder_id"],
+			"nameExplicit": true,
+			"name": "users_to_folders_unique_user_id_folder_id",
+			"entityType": "uniques",
+			"table": "users_to_folders"
+		},
+		{
+			"columns": ["role_id", "user_id"],
+			"nameExplicit": true,
+			"name": "roles_to_users_unique_role_id_user_id",
+			"entityType": "uniques",
+			"table": "roles_to_users"
+		},
+		{
+			"columns": ["file_id", "tag_id"],
+			"nameExplicit": true,
+			"name": "files_to_tags_unique_file_id_tag_id",
+			"entityType": "uniques",
+			"table": "files_to_tags"
+		},
+		{
+			"columns": ["parent_tag_id", "child_tag_id"],
+			"nameExplicit": true,
+			"name": "tags_to_tags_unique_parent_tag_id_child_tag_id",
+			"entityType": "uniques",
+			"table": "tags_to_tags"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "api_keys_uuid_unique",
+			"entityType": "uniques",
+			"table": "api_keys"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "audit_logs_uuid_unique",
+			"entityType": "uniques",
+			"table": "audit_logs"
+		},
+		{
+			"columns": ["path"],
+			"nameExplicit": false,
+			"name": "chunk_files_path_unique",
+			"entityType": "uniques",
+			"table": "chunk_files"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "file_exif_metadata_uuid_unique",
+			"entityType": "uniques",
+			"table": "file_exif_metadata"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "file_gps_metadata_uuid_unique",
+			"entityType": "uniques",
+			"table": "file_gps_metadata"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "file_metadata_uuid_unique",
+			"entityType": "uniques",
+			"table": "file_metadata"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "files_uuid_unique",
+			"entityType": "uniques",
+			"table": "files"
+		},
+		{
+			"columns": ["identifier"],
+			"nameExplicit": false,
+			"name": "files_identifier_unique",
+			"entityType": "uniques",
+			"table": "files"
+		},
+		{
+			"columns": ["filename"],
+			"nameExplicit": false,
+			"name": "files_filename_unique",
+			"entityType": "uniques",
+			"table": "files"
+		},
+		{
+			"columns": ["path"],
+			"nameExplicit": false,
+			"name": "files_path_unique",
+			"entityType": "uniques",
+			"table": "files"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "quarantine_files_uuid_unique",
+			"entityType": "uniques",
+			"table": "quarantine_files"
+		},
+		{
+			"columns": ["identifier"],
+			"nameExplicit": false,
+			"name": "quarantine_files_identifier_unique",
+			"entityType": "uniques",
+			"table": "quarantine_files"
+		},
+		{
+			"columns": ["filename"],
+			"nameExplicit": false,
+			"name": "quarantine_files_filename_unique",
+			"entityType": "uniques",
+			"table": "quarantine_files"
+		},
+		{
+			"columns": ["path"],
+			"nameExplicit": false,
+			"name": "quarantine_files_path_unique",
+			"entityType": "uniques",
+			"table": "quarantine_files"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "upload_sessions_uuid_unique",
+			"entityType": "uniques",
+			"table": "upload_sessions"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "folder_share_uuid_unique",
+			"entityType": "uniques",
+			"table": "folder_share"
+		},
+		{
+			"columns": ["identifier"],
+			"nameExplicit": false,
+			"name": "folder_share_identifier_unique",
+			"entityType": "uniques",
+			"table": "folder_share"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "folders_uuid_unique",
+			"entityType": "uniques",
+			"table": "folders"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "ip_bans_uuid_unique",
+			"entityType": "uniques",
+			"table": "ip_bans"
+		},
+		{
+			"columns": ["ip"],
+			"nameExplicit": false,
+			"name": "ip_bans_ip_unique",
+			"entityType": "uniques",
+			"table": "ip_bans"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "passkeys_uuid_unique",
+			"entityType": "uniques",
+			"table": "passkeys"
+		},
+		{
+			"columns": ["credential_id"],
+			"nameExplicit": false,
+			"name": "passkeys_credential_id_unique",
+			"entityType": "uniques",
+			"table": "passkeys"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "roles_uuid_unique",
+			"entityType": "uniques",
+			"table": "roles"
+		},
+		{
+			"columns": ["name"],
+			"nameExplicit": false,
+			"name": "roles_name_unique",
+			"entityType": "uniques",
+			"table": "roles"
+		},
+		{
+			"columns": ["key"],
+			"nameExplicit": false,
+			"name": "settings_key_unique",
+			"entityType": "uniques",
+			"table": "settings"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "tags_uuid_unique",
+			"entityType": "uniques",
+			"table": "tags"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "user_invites_uuid_unique",
+			"entityType": "uniques",
+			"table": "user_invites"
+		},
+		{
+			"columns": ["token_hash"],
+			"nameExplicit": false,
+			"name": "user_invites_identifier_unique",
+			"entityType": "uniques",
+			"table": "user_invites"
+		},
+		{
+			"columns": ["token"],
+			"nameExplicit": false,
+			"name": "sessions_token_unique",
+			"entityType": "uniques",
+			"table": "sessions"
+		},
+		{
+			"columns": ["uuid"],
+			"nameExplicit": false,
+			"name": "users_uuid_unique",
+			"entityType": "uniques",
+			"table": "users"
+		},
+		{
+			"columns": ["username"],
+			"nameExplicit": false,
+			"name": "users_username_unique",
+			"entityType": "uniques",
+			"table": "users"
+		}
+	],
+	"renames": []
+}

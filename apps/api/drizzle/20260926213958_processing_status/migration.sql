@@ -1,0 +1,1 @@
+ALTER TABLE `file_metadata` ADD `processing_status` text DEFAULT 'unknown' NOT NULL;

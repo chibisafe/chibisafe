@@ -1,26 +1,34 @@
 {
-	"version": "0.3.0",
+	"version": "0.2.0",
 	"configurations": [
 		{
-			"command": "yarn dev",
-			"name": "[DEV] Start chibisafe",
-			"request": "launch",
+			"name": "Next.js: debug server-side",
 			"type": "node-terminal",
-			"cwd": "${workspaceFolder}"
+			"request": "launch",
+			"command": "pnpm dev",
+			"skipFiles": ["<node_internals>/**"]
 		},
 		{
-			"type": "chrome",
+			"name": "Next.js: debug client-side",
 			"request": "launch",
-			"name": "Launch Chrome",
-			"url": "http://localhost:8001",
-			"webRoot": "${workspaceFolder}"
-		}
-	],
-	"compounds": [
+			"type": "msedge",
+			"url": "http://localhost:3000",
+			"webRoot": "${workspaceFolder}",
+			"skipFiles": ["<node_internals>/**"]
+		},
 		{
-			"name": "chibisafe & browser",
-			"configurations": ["[DEV] Start chibisafe", "Launch Chrome"],
-			"stopAll": true
+			"name": "Next.js: debug full stack",
+			"type": "node-terminal",
+			"request": "launch",
+			"command": "pnpm dev",
+			"autoAttachChildProcesses": true,
+			"skipFiles": ["<node_internals>/**"],
+			"serverReadyAction": {
+				"pattern": "- Local:.+(https?://.+)",
+				"uriFormat": "%s",
+				"action": "debugWithEdge",
+				"webRoot": "${workspaceFolder}"
+			}
 		}
 	]
 }

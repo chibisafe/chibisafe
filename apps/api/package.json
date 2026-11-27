@@ -1,0 +1,97 @@
+{
+	"$schema": "https://json.schemastore.org/package.json",
+	"name": "@files/api",
+	"version": "0.1.0",
+	"private": true,
+	"description": "",
+	"keywords": [],
+	"homepage": "https://crawl.gg",
+	"bugs": {
+		"url": "https://github.com/iCrawl/files/issues"
+	},
+	"license": "Apache-2.0",
+	"contributors": [
+		"Crawl <icrawltogo@gmail.com>"
+	],
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/iCrawl/files.git",
+		"directory": "apps/api"
+	},
+	"directories": {
+		"lib": "src"
+	},
+	"files": [
+		"src",
+		"drizzle",
+		"tsconfig.runtime.json"
+	],
+	"type": "module",
+	"scripts": {
+		"test": "vp test run --root ../.. --config vitest.config.ts --project api-unit",
+		"test:coverage": "vp test run --root ../.. --config vitest.config.ts --coverage --project api-unit",
+		"build:check": "vp run typecheck",
+		"db:generate": "pnpm exec tsx src/db/generate.ts",
+		"db:migrate": "pnpm exec tsx --env-file-if-exists=.env.development src/db/migrate.ts",
+		"db:baseline": "pnpm exec tsx --env-file-if-exists=.env.development src/db/baseline.ts",
+		"db:push": "pnpm exec drizzle-kit push",
+		"db:push:test": "cross-env NODE_ENV=test pnpm exec drizzle-kit push",
+		"db:studio": "pnpm exec drizzle-kit studio --port 3003 --verbose",
+		"dev": "pnpm exec tsx watch --env-file-if-exists=.env.development src/main.ts",
+		"reset": "rimraf --glob ../../uploads/* ../../database/local.db && pnpm run db:push",
+		"reset:test": "rimraf --glob ../../uploads/* ../../database/test.db && pnpm run db:push:test",
+		"lint": "vp run typecheck && vp fmt --check && vp lint --tsconfig=tsconfig.eslint.json --type-aware src",
+		"format": "vp run typecheck && vp fmt && vp lint --tsconfig=tsconfig.eslint.json --type-aware src --fix --fix-suggestions",
+		"fmt": "pnpm run format",
+		"invite": "node --env-file-if-exists=.env.development --import=tsx src/invite.ts"
+	},
+	"dependencies": {
+		"@fastify/cookie": "^11.1.5",
+		"@fastify/cors": "^11.3.1",
+		"@fastify/formbody": "^9.0.1",
+		"@fastify/helmet": "^13.2.0",
+		"@fastify/multipart": "^10.1.6",
+		"@fastify/rate-limit": "^11.2.1",
+		"@fastify/sse": "^0.6.1",
+		"@fastify/static": "^10.1.8",
+		"@fastify/swagger": "^9.9.2",
+		"@modelcontextprotocol/sdk": "^1.32.2",
+		"@napi-rs/blake-hash": "^1.4.0",
+		"@node-rs/bcrypt": "^2.0.0",
+		"@scalar/fastify-api-reference": "^1.76.4",
+		"@simplewebauthn/server": "^14.0.3",
+		"@sindresorhus/slugify": "^3.0.1",
+		"better-sqlite3": "^13.0.3",
+		"croner": "^11.0.0",
+		"drizzle-orm": "catalog:",
+		"execa": "^10.2.1",
+		"exiftool-vendored": "^39.1.0",
+		"fastify": "^5.12.7",
+		"fastify-ip": "^2.0.0",
+		"fastify-plugin": "^6.0.1",
+		"fastify-zod-openapi": "^5.7.0",
+		"fflate": "^0.8.3",
+		"file-type": "^22.3.0",
+		"ipaddr.js": "^2.5.0",
+		"jose": "^6.2.14",
+		"lru-cache": "^11.5.3",
+		"nanoid": "^6.0.2",
+		"pino": "^10.4.0",
+		"pino-pretty": "^13.2.0",
+		"redis": "^6.3.1",
+		"tsx": "catalog:",
+		"ulid": "catalog:",
+		"zod": "catalog:",
+		"zod-openapi": "^6.0.2"
+	},
+	"devDependencies": {
+		"@types/better-sqlite3": "^9.6.0",
+		"@types/node": "catalog:",
+		"@vitest/coverage-v8": "catalog:",
+		"cross-env": "catalog:",
+		"drizzle-kit": "catalog:",
+		"eslint-config-neon": "catalog:",
+		"rimraf": "^6.1.3",
+		"vite-plus": "catalog:"
+	}
+}
