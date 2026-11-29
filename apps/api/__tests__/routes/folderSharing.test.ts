@@ -56,6 +56,7 @@ beforeAll(async () => {
 		import('@/routes/v1/folders/share.ts'),
 		import('@/routes/v1/folders/collaborators.ts'),
 		import('@/routes/v1/files.ts'),
+		import('@/routes/v1/files/root.ts'),
 		import('@/routes/v1/search.ts'),
 		import('@/routes/v1/tags.ts'),
 		import('@/routes/v1/tags/files.ts'),
@@ -371,6 +372,50 @@ test('file insertion rolls back when a resolved folder membership has been remov
 	).toThrow('Folder not found');
 	expect(db.select().from(files).where(eq(files.uuid, 'revoked-file')).get()).toBeUndefined();
 	expect(db.select().from(tables.filesToFolders).where(eq(tables.filesToFolders.folder_id, row.id)).all()).toEqual([]);
+});
+
+test('file detail shows only folders where the uploader is still a member', async () => {
+	const { files, fileMetadata } = await import('@/db/schema/files.ts');
+	const file = db
+		.insert(files)
+		.values({
+			user_id: memberId,
+			uuid: 'contribution',
+			identifier: 'contribution',
+			filename: 'contribution.txt',
+			path: 'contribution.txt',
+		})
+		.returning()
+		.get()!;
+	db.insert(fileMetadata)
+		.values({
+			file_id: file.id,
+			uuid: 'contribution-meta',
+			original_filename: 'original.txt',
+			hash: 'contribution',
+			size: 1,
+		})
+		.run();
+	const shared = folder('shared-contributions');
+	const retained = folder('still-shared');
+	for (const collection of [shared, retained]) {
+		db.insert(tables.usersToFolders).values({ folder_id: collection.id, user_id: memberId }).run();
+		db.insert(tables.filesToFolders).values({ folder_id: collection.id, file_id: file.id }).run();
+	}
+	const detail = async () => {
+		const result = await request('GET', '/api/v1/files/contribution', undefined, memberCookie);
+		expect(result.statusCode, result.body).toBe(200);
+		return result.json<{ folders: { uuid: string; name: string }[] }>().folders;
+	};
+	expect(await detail()).toHaveLength(2);
+	expect((await request('DELETE', `/api/v1/folders/${shared.uuid}/collaborators/member`)).statusCode).toBe(204);
+	expect((await request('PATCH', `/api/v1/folders/${shared.uuid}`, { name: 'Renamed after removal' })).statusCode).toBe(
+		200,
+	);
+	expect(await detail()).toEqual([{ uuid: retained.uuid, name: retained.name }]);
+	expect(db.select().from(tables.filesToFolders).where(eq(tables.filesToFolders.file_id, file.id)).all()).toHaveLength(
+		2,
+	);
 });
 
 test('ownership is sufficient to remove a collaborator even without an owner membership row', async () => {

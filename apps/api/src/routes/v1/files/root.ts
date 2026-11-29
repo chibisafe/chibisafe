@@ -4,7 +4,7 @@ import type { FastifyPluginAsyncZodOpenApi, FastifyZodOpenApiSchema } from 'fast
 import { z } from 'zod/v4';
 import { db } from '@/db/db.ts';
 import { fileExifMetadata, fileMetadata, files, quarantineFiles } from '@/db/schema/files.ts';
-import { filesToFolders, folders } from '@/db/schema/folders.ts';
+import { filesToFolders, folders, usersToFolders } from '@/db/schema/folders.ts';
 import { filesToTags, tags } from '@/db/schema/tags.ts';
 import { authMiddleware } from '@/middlewares/auth.ts';
 import { badRequestSchema, internalServerErrorSchema, notFoundSchema, unauthorizedSchema } from '@/schemas/error.ts';
@@ -163,8 +163,9 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							folders: jsonUuidNameArray(folders.uuid, folders.name),
 						})
 						.from(filesToFolders)
-						.leftJoin(folders, eq(filesToFolders.folder_id, folders.id))
-						.where(eq(filesToFolders.file_id, dbFile.id))
+						.innerJoin(folders, eq(filesToFolders.folder_id, folders.id))
+						.innerJoin(usersToFolders, eq(usersToFolders.folder_id, folders.id))
+						.where(and(eq(filesToFolders.file_id, dbFile.id), eq(usersToFolders.user_id, userId!)))
 						.get();
 
 					const filesQuery = db
