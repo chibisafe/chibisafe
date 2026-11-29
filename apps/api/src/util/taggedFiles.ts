@@ -9,7 +9,7 @@ import { fileSortOrder } from '@/util/fileSortOrder.ts';
 import { fileTypeCondition } from '@/util/fileTypeCondition.ts';
 import { getThumbnailVersions } from '@/util/mediaCache.ts';
 import { normalizeFileCollectionItem } from '@/util/responseMappers.ts';
-import { recursiveTagFilesCTE } from '@/util/sqlSelections.ts';
+import { recursiveTagFilesCTE, visibleFilename } from '@/util/sqlSelections.ts';
 
 type TaggedFileRow = {
 	uuid: string;
@@ -117,8 +117,8 @@ export async function loadSearchedFiles({
 		: null;
 	const cte = tagCondition ? sql`WITH RECURSIVE ${recursiveTagFilesCTE(tagCondition)}` : sql``;
 	const mime = sql`COALESCE(file_metadata.mime_type, '')`;
-	const filename = sql`lower(COALESCE(file_metadata.original_filename, files.filename))`;
-	const typeCondition = fileTypeCondition(type, mime, filename);
+	const filename = visibleFilename(viewerUserId, canManageFiles || scope.kind === 'uploader');
+	const typeCondition = fileTypeCondition(type, mime, sql`lower(${filename})`);
 	const conditions: SQL[] = [];
 	if (scope.kind === 'personal' && (!scope.folderId || (ip && !canManageFiles)))
 		conditions.push(sql`files.user_id = ${viewerUserId}`);
@@ -134,9 +134,7 @@ export async function loadSearchedFiles({
 		);
 	if (scopeTagId) conditions.push(sql`files.id IN (SELECT file_id FROM all_tag_files WHERE root_id = ${scopeTagId})`);
 	if (query?.trim()) {
-		conditions.push(
-			sql`instr(lower(COALESCE(file_metadata.original_filename, files.filename)), lower(${query.trim()})) > 0`,
-		);
+		conditions.push(sql`instr(lower(${filename}), lower(${query.trim()})) > 0`);
 	}
 	if (ip) conditions.push(sql`file_metadata.ip = ${ip}`);
 	if (source) {
@@ -204,7 +202,7 @@ export async function loadSearchedFiles({
 		LEFT JOIN quarantine_files ON files.id = quarantine_files.file_id
 		LEFT JOIN users ON files.user_id = users.id
 		WHERE ${where}
-		ORDER BY ${fileSortOrder(sort)}
+		ORDER BY ${fileSortOrder(sort, filename)}
 		LIMIT ${limit} OFFSET ${offset}
 	`;
 

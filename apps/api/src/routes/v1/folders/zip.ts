@@ -10,6 +10,7 @@ import { badRequestSchema, internalServerErrorSchema, notFoundSchema, unauthoriz
 import { folderGetZipFilesParamsSchema } from '@/schemas/folders.ts';
 import { publicZipStream, MAX_ZIP_ENTRIES } from '@/util/publicZipStream.ts';
 import { getSetting } from '@/util/settings.ts';
+import { visibleFilename } from '@/util/sqlSelections.ts';
 
 function sanitizeZipEntryName(filename: string) {
 	const basename = filename.replaceAll('\\', '/').split('/').pop()?.trim();
@@ -77,7 +78,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const filesQuery = db
 				.select({
 					filename: files.filename,
-					originalFilename: fileMetadata.original_filename,
+					entryName: visibleFilename(userId!, Boolean(request.permissions?.canManageFiles)),
 				})
 				.from(files)
 				.innerJoin(filesToFolders, eq(files.id, filesToFolders.file_id))
@@ -90,7 +91,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 
 			const stream = publicZipStream(
 				filesQuery.map((file) => ({
-					filename: sanitizeZipEntryName(file.originalFilename ?? file.filename),
+					filename: sanitizeZipEntryName(file.entryName),
 					path: `../../uploads/${file.filename}`,
 				})),
 			);

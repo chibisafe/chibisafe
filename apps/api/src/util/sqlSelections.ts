@@ -1,5 +1,13 @@
 import { max, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { fileMetadata, files } from '@/db/schema/files.ts';
 import { roles } from '@/db/schema/roles.ts';
+
+export const originalOrStoredFilename = sql<string>`COALESCE(${fileMetadata.original_filename}, ${files.filename})`;
+
+export function visibleFilename(viewerUserId: number, canViewOtherOriginals: boolean) {
+	if (canViewOtherOriginals) return originalOrStoredFilename;
+	return sql<string>`CASE WHEN ${files.user_id} = ${viewerUserId} THEN ${originalOrStoredFilename} ELSE ${files.filename} END`;
+}
 
 export function jsonUuidNameArray(uuidColumn: SQLWrapper, nameColumn: SQLWrapper) {
 	return sql`COALESCE(json_group_array(json_object('uuid', ${uuidColumn}, 'name', ${nameColumn})) FILTER (WHERE ${uuidColumn} IS NOT NULL AND ${nameColumn} IS NOT NULL), '[]')`.mapWith(

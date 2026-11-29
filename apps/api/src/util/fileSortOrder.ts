@@ -1,16 +1,16 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { FileSort } from '@/schemas/query.ts';
+import { originalOrStoredFilename } from '@/util/sqlSelections.ts';
 
-const name = sql`COALESCE(file_metadata.original_filename, files.filename) COLLATE NOCASE`;
-const orders: Record<FileSort, SQL> = {
+const orders: Record<Exclude<FileSort, 'name-asc' | 'name-desc'>, SQL> = {
 	newest: sql`files.created_at DESC, files.id DESC`,
 	oldest: sql`files.created_at ASC, files.id ASC`,
-	'name-asc': sql`${name} ASC, files.id DESC`,
-	'name-desc': sql`${name} DESC, files.id DESC`,
 	largest: sql`file_metadata.size DESC, files.id DESC`,
 	smallest: sql`file_metadata.size ASC, files.id DESC`,
 };
 
-export function fileSortOrder(sort: FileSort): SQL {
+export function fileSortOrder(sort: FileSort, filename = originalOrStoredFilename): SQL {
+	if (sort === 'name-asc') return sql`${filename} COLLATE NOCASE ASC, files.id DESC`;
+	if (sort === 'name-desc') return sql`${filename} COLLATE NOCASE DESC, files.id DESC`;
 	return orders[sort];
 }

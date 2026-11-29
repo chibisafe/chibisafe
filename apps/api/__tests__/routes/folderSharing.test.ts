@@ -635,6 +635,15 @@ test('public ZIP downloads require both settings and link consent, preserve expi
 		await request('DELETE', edit);
 		expect((await head()).statusCode).toBe(404);
 		expect((await request('GET', `${publicPath}/zip`, undefined, '')).statusCode).toBe(404);
+		db.insert(tables.usersToFolders).values({ user_id: memberId, folder_id: row.id }).run();
+		const collaboratorZip = await request('GET', '/api/v1/folders/zip-policy/zip', undefined, memberCookie);
+		expect(collaboratorZip.statusCode).toBe(200);
+		expect(Object.keys(unzipSync(collaboratorZip.rawPayload))).toEqual([filename]);
+		const search = (query: string, cookie: string) =>
+			request('POST', '/api/v1/search', { folderUuid: row.uuid, query }, cookie);
+		expect((await search('private-original-name', memberCookie)).json().count).toBe(0);
+		expect((await search(filename, memberCookie)).json().count).toBeGreaterThan(0);
+		expect((await search('private-original-name', ownerCookie)).json().count).toBeGreaterThan(0);
 		const memberZip = () => request('GET', '/api/v1/folders/zip-policy/zip');
 		const first = await memberZip();
 		expect(first.statusCode).toBe(200);
