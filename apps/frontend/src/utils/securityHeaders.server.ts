@@ -53,7 +53,7 @@ export function secureResponse(request: Request, response: Response): Response {
 		headers.set('Cache-Control', 'private, no-store');
 		if (html) {
 			// Hydration scripts remain permitted; this policy only restricts framing and base URLs.
-			headers.set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+			headers.append('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
 			headers.set('X-Frame-Options', 'DENY');
 			headers.set('Referrer-Policy', 'same-origin');
 		}

@@ -471,3 +471,42 @@ test.each(['password-reset', 'ban'] as const)(
 		}
 	},
 );
+
+test('valid credentials still sign in from a fresh IP during account-wide throttling', async () => {
+	const member = await actor('member');
+	const password = 'valid-test-password';
+	const { hashPassword } = await import('@/services/password.ts');
+	const { recordAuthFailure } = await import('@/util/authThrottle.ts');
+	db.update(users)
+		.set({ password: await hashPassword(password) })
+		.where(eq(users.id, member.id))
+		.run();
+	for (let attempt = 0; attempt < 5; attempt++) recordAuthFailure(`password-account:${member.username}`);
+	const result = await app.inject({
+		method: 'POST',
+		url: '/api/v1/auth/login',
+		remoteAddress: '192.0.2.211',
+		payload: { username: member.username, password },
+	});
+	expect(result.statusCode).toBe(200);
+	expect(result.cookies.some((cookie) => cookie.name === SESSION_COOKIE_NAME)).toBe(true);
+});
+
+test('passkey verification commits only against the still-enrolled credential and its observed counter', async () => {
+	const member = await actor('member');
+	const { passkeys } = await import('@/db/schema/passkeys.ts');
+	const { createPasskey, updatePasskeyCounter, deletePasskey } = await import('@/services/passkey.ts');
+	const key = createPasskey(member.id, {
+		credentialId: 'counter-check',
+		publicKey: 'fixture',
+		counter: 0,
+		backedUp: false,
+		deviceType: 'singleDevice',
+	})!;
+	const stored = db.select().from(passkeys).where(eq(passkeys.uuid, key.uuid)).get()!;
+	expect(updatePasskeyCounter(stored.id, 0, 0)).toBe(true);
+	expect(updatePasskeyCounter(stored.id, 0, 1)).toBe(true);
+	expect(updatePasskeyCounter(stored.id, 0, 2)).toBe(false);
+	deletePasskey(key.uuid, member.id);
+	expect(updatePasskeyCounter(stored.id, 1, 2)).toBe(false);
+});

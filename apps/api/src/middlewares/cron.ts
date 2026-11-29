@@ -11,8 +11,8 @@ declare module 'fastify' {
 const middleware: FastifyPluginAsync<{
 	readonly name: string;
 	readonly pattern: string;
-	run(): Promise<void>;
-}> = async (app, { name, pattern, run }: { name: string; pattern: string; run(): Promise<void> }) => {
+	run(): void | Promise<void>;
+}> = async (app, { name, pattern, run }: { name: string; pattern: string; run(): void | Promise<void> }) => {
 	const previousCron = app.cron;
 
 	const decorator = {

@@ -2,7 +2,7 @@ import { createWriteStream } from 'node:fs';
 import { mkdir, stat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { and, count, eq, inArray, lt } from 'drizzle-orm';
+import { and, count, eq, lt } from 'drizzle-orm';
 import type { FastifyPluginAsyncZodOpenApi, FastifyZodOpenApiSchema } from 'fastify-zod-openapi';
 import { ulid } from 'ulid';
 import { db } from '@/db/db.ts';
@@ -20,6 +20,7 @@ import {
 	uploadSessionParamsSchema,
 } from '@/schemas/uploadSessions.ts';
 import { noContentResponse } from '@/schemas/zod.ts';
+import { getUserAuthorization } from '@/util/authz.ts';
 import { applyPrivateNoStoreHeaders } from '@/util/cache.ts';
 import { moveStoredFile, unlinkIfExists } from '@/util/fileStorage.ts';
 import { multipartValidatorCompiler } from '@/util/multipartValidator.ts';
@@ -34,11 +35,14 @@ import {
 import { emitServerEvent } from '@/util/serverEvents.ts';
 import { getSetting } from '@/util/settings.ts';
 import { invalidateUploadCompletionCache, logUploadCompletionCacheInvalidationError } from '@/util/uploadCache.ts';
+import { uploadReservations } from '@/util/uploadReservations.ts';
+import { getUserFileStats } from '@/util/userFileStats.ts';
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1_000; // 24 hours
 const MAX_CHUNK_SIZE = 90 * 1_024 * 1_024;
 
 const route: FastifyPluginAsyncZodOpenApi = async (app) => {
+	const writing = new Set<string>();
 	await app.register(ipBanMiddleware);
 	await app.register(authMiddleware);
 
@@ -47,23 +51,11 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		pattern: '0 * * * *',
 		async run() {
 			const now = new Date();
-			const expired = db
-				.select({ uuid: uploadSessions.uuid })
-				.from(uploadSessions)
-				.where(and(lt(uploadSessions.expires_at, now), inArray(uploadSessions.status, ['pending', 'failed'])))
-				.all();
-
-			for (const session of expired) {
-				await cleanupChunks(session.uuid);
-			}
-
-			if (expired.length > 0) {
-				const expiredUuids = expired.map((s) => s.uuid);
-				db.update(uploadSessions)
-					.set({ status: 'expired', updated_at: new Date() })
-					.where(inArray(uploadSessions.uuid, expiredUuids))
-					.run();
-			}
+			db.update(uploadSessions)
+				.set({ status: 'failed', updated_at: now })
+				.where(and(lt(uploadSessions.expires_at, now), eq(uploadSessions.status, 'pending')))
+				.run();
+			await cleanFailedUploadSessions();
 		},
 	});
 
@@ -128,31 +120,55 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			}
 
 			const totalChunks = Math.ceil(totalSize / chunkSize);
+			if (totalChunks > 10_000) return reply.status(400).send({ message: 'Too many chunks' });
 			const sessionUuid = ulid();
 			const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
-			db.insert(uploadSessions)
-				.values({
-					uuid: sessionUuid,
-					user_id: userId ?? null,
-					original_filename: filename,
-					source,
-					source_creator: sourceCreator,
-					source_creator_url: sourceCreatorUrl,
-					source_title: sourceTitle,
-					source_notes: sourceNotes,
-					source_published_date: sourcePublishedDate,
-					total_size: totalSize,
-					chunk_size: chunkSize,
-					total_chunks: totalChunks,
-					folder_uuid: folderUuid ?? null,
-					tag_uuid: tagUuid ?? null,
-					status: 'pending',
-					expires_at: expiresAt,
-				})
-				.run();
+			const reserved = db.transaction(
+				(tx) => {
+					if (!userId) return false;
+					const owner = uploadReservations(userId);
+					const global = uploadReservations();
+					const quota = getUserAuthorization(userId).storageQuota;
+					if (
+						owner.sessions >= 8 ||
+						global.sessions >= 64 ||
+						global.bytes + totalSize > maxSize * 8 ||
+						(quota >= 0 && getUserFileStats(userId).storageQuotaUsed + owner.bytes + totalSize > quota)
+					)
+						return false;
+					tx.insert(uploadSessions)
+						.values({
+							uuid: sessionUuid,
+							user_id: userId ?? null,
+							original_filename: filename,
+							source,
+							source_creator: sourceCreator,
+							source_creator_url: sourceCreatorUrl,
+							source_title: sourceTitle,
+							source_notes: sourceNotes,
+							source_published_date: sourcePublishedDate,
+							total_size: totalSize,
+							chunk_size: chunkSize,
+							total_chunks: totalChunks,
+							folder_uuid: folderUuid ?? null,
+							tag_uuid: tagUuid ?? null,
+							status: 'pending',
+							expires_at: expiresAt,
+						})
+						.run();
 
-			await mkdir(`../../uploads/chunks/${sessionUuid}`, { recursive: true });
+					return true;
+				},
+				{ behavior: 'immediate' },
+			);
+			if (!reserved) return reply.status(400).send({ message: 'Insufficient upload capacity or storage quota' });
+			try {
+				await mkdir(`../../uploads/chunks/${sessionUuid}`, { recursive: true });
+			} catch (error) {
+				db.delete(uploadSessions).where(eq(uploadSessions.uuid, sessionUuid)).run();
+				throw error;
+			}
 
 			return reply.status(201).send({
 				sessionUuid,
@@ -263,9 +279,14 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			) {
 				return reply.status(400).send({ message: 'Chunk already uploaded' });
 			}
+			if (writing.has(chunkPath) || writing.size >= 32)
+				return reply.status(400).send({ message: 'Chunk writer busy. Retry later.' });
+			writing.add(chunkPath);
+			const expectedSize =
+				index === session.total_chunks - 1 ? session.total_size - index * session.chunk_size : session.chunk_size;
 			let receivedFile = false;
 			try {
-				const parts = request.parts();
+				const parts = request.parts({ limits: { fileSize: expectedSize + 1 } });
 				for await (const part of parts) {
 					if (part.type === 'file') {
 						if (part.fieldname !== 'file' || receivedFile) {
@@ -282,8 +303,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				if (!receivedFile) return await reply.status(400).send({ message: 'Missing file chunk' });
 
 				const { size: chunkActualSize } = await stat(temporaryChunkPath);
-				const expectedSize =
-					index === session.total_chunks - 1 ? session.total_size - index * session.chunk_size : session.chunk_size;
+
 				if (chunkActualSize !== expectedSize) {
 					return await reply.status(400).send({
 						message: `Chunk size (${chunkActualSize} bytes) does not match expected size (${expectedSize} bytes)`,
@@ -298,6 +318,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					throw error;
 				}
 			} finally {
+				writing.delete(chunkPath);
 				await unlinkIfExists(temporaryChunkPath);
 			}
 
@@ -402,7 +423,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				return reply.status(400).send({ message: 'Upload is already processing or completed and cannot be canceled' });
 			}
 			db.update(uploadSessions)
-				.set({ status: 'expired', updated_at: new Date() })
+				.set({ status: 'failed', updated_at: new Date() })
 				.where(eq(uploadSessions.uuid, uuid))
 				.run();
 			await cleanupChunks(uuid);
@@ -412,6 +433,25 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		},
 	);
 };
+
+export async function cleanFailedUploadSessions() {
+	const failed = db
+		.select({ uuid: uploadSessions.uuid })
+		.from(uploadSessions)
+		.where(eq(uploadSessions.status, 'failed'))
+		.all();
+	for (const { uuid } of failed) {
+		try {
+			await cleanupChunks(uuid);
+			db.update(uploadSessions)
+				.set({ status: 'expired', updated_at: new Date() })
+				.where(and(eq(uploadSessions.uuid, uuid), eq(uploadSessions.status, 'failed')))
+				.run();
+		} catch (error) {
+			console.error('Upload staging cleanup deferred', (error as NodeJS.ErrnoException).code);
+		}
+	}
+}
 
 async function assembleAndFinalize({
 	session,
@@ -450,8 +490,10 @@ async function assembleAndFinalize({
 		userId,
 		ip,
 		declaredSize: session.total_size,
+		sessionUuid,
 	});
 
+	await cleanupChunks(sessionUuid);
 	if (!result.isDuplicate) {
 		await invalidateUploadCompletionCache(
 			{

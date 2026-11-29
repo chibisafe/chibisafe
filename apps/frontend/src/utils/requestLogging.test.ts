@@ -93,7 +93,7 @@ test('redacts URL credentials and secret query parameters, retaining useful requ
 	assert.ok(!result.includes('password'));
 	assert.ok(!result.includes('secret'));
 	assert.equal(new URL(result).searchParams.get('limit'), '50');
-	assert.equal(new URL(result).searchParams.get('token'), '[redacted]');
+	assert.equal(new URL(result).searchParams.get('token'), null);
 });
 
 test('invite, share and nested redirect capabilities never reach lifecycle logs', async () => {
@@ -101,6 +101,10 @@ test('invite, share and nested redirect capabilities never reach lifecycle logs'
 	const paths = [
 		`/auth/register?invite=${secret}&limit=25`,
 		`/share/${secret}?sort=new`,
+		`/og/share/${secret}.png`,
+		`/api/media/${secret}.jpg`,
+		`/thumbnails/${secret}.webp`,
+		`/unknown/${secret}?custom=${secret}`,
 		`/%73hare/${secret}`,
 		`/api/v1/folders/public/${secret}/files?limit=25`,
 		`/api/v1/folders/public/${secret}/zip`,
@@ -121,7 +125,7 @@ test('invite, share and nested redirect capabilities never reach lifecycle logs'
 		assert.equal(lines.length, paths.length * 3);
 		assert.ok(lines.every(line => !line.includes(secret)));
 		assert.ok(lines.some(line => line.includes('limit=25')));
-		assert.ok(lines.some(line => line.includes('sort=new')));
+		assert.ok(lines.every(line => !line.includes('sort=')));
 	} finally {
 		console.info = original;
 	}

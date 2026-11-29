@@ -1,9 +1,11 @@
 import { mkdir } from 'node:fs/promises';
-import { count } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { buildApp } from '@/app.ts';
 import { db } from '@/db/db.ts';
+import { uploadSessions } from '@/db/schema/files.ts';
 import { users } from '@/db/schema/users.ts';
+import { cleanFailedUploadSessions } from '@/routes/v1/uploadSessions.ts';
 import { newPasswordSchema, newUsernameSchema } from '@/schemas/identity.ts';
 import { hashPassword } from '@/services/password.ts';
 import { assignAppRoleToUser, ensureAdminAppRole, ensureDefaultAppRole } from '@/services/role.ts';
@@ -16,6 +18,11 @@ export async function startApi() {
 	const app = await buildApp();
 
 	try {
+		db.update(uploadSessions)
+			.set({ status: 'failed', updated_at: new Date() })
+			.where(eq(uploadSessions.status, 'assembling'))
+			.run();
+		await cleanFailedUploadSessions();
 		await ensureDefaultAppRole();
 
 		const userCount = db

@@ -9,7 +9,7 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @files/api deploy --prod /out/api
 
 FROM node:26-alpine AS runtime
-RUN apk add --no-cache ffmpeg exiftool
+RUN apk upgrade --no-cache && apk add --no-cache ffmpeg exiftool
 WORKDIR /app/apps/api
 ENV NODE_ENV=production DATABASE_FILE=/app/database/local.db TSX_TSCONFIG_PATH=/app/apps/api/tsconfig.runtime.json
 RUN mkdir -p /app/database /app/uploads && chown -R node:node /app/database /app/uploads /app/apps

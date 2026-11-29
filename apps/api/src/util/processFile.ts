@@ -22,6 +22,7 @@ import { emitServerEvent } from '@/util/serverEvents.ts';
 import { getSetting } from '@/util/settings.ts';
 import { createTaskLimiter } from '@/util/taskLimiter.ts';
 import { invalidateUploadCompletionCache } from '@/util/uploadCache.ts';
+import { uploadReservations } from '@/util/uploadReservations.ts';
 
 const acquirePostProcessing = createTaskLimiter({ concurrency: 2, maxQueued: 32 });
 
@@ -135,17 +136,18 @@ export async function assembleChunks({
 	readonly startIndex: number;
 	readonly uuid: string;
 }): Promise<string> {
-	const combinedPath = `../../uploads/tmp/${ulid(Date.now())}`;
+	const combinedPath = `../../uploads/chunks/${uuid}/assembled.tmp`;
 	const combinedStream = createWriteStream(combinedPath);
 
-	for (let idx = startIndex; idx <= endIndex; idx++) {
-		await pipeline(createReadStream(`../../uploads/chunks/${uuid}/${idx}`), combinedStream, { end: false });
+	try {
+		for (let idx = startIndex; idx <= endIndex; idx++) {
+			await pipeline(createReadStream(`../../uploads/chunks/${uuid}/${idx}`), combinedStream, { end: false });
+		}
+		combinedStream.end();
+		await finished(combinedStream);
+	} finally {
+		combinedStream.destroy();
 	}
-
-	combinedStream.end();
-	await finished(combinedStream);
-
-	await cleanupChunks(uuid);
 
 	return combinedPath;
 }
@@ -180,7 +182,9 @@ export async function finalizeUpload({
 	userId,
 	ip,
 	declaredSize,
+	sessionUuid,
 }: {
+	readonly sessionUuid?: string | undefined;
 	readonly source?: string | null | undefined;
 	readonly sourceCreator?: string | null | undefined;
 	readonly sourceCreatorUrl?: string | null | undefined;
@@ -248,6 +252,7 @@ export async function finalizeUpload({
 		let inserted: ReturnType<typeof insertFile>;
 		try {
 			inserted = insertFile({
+				sessionUuid,
 				folderId,
 				tagId,
 				fileType,
@@ -310,6 +315,7 @@ export function schedulePostProcessing({
 }
 
 export function insertFile({
+	sessionUuid,
 	folderId,
 	tagId,
 	fileType,
@@ -328,6 +334,7 @@ export function insertFile({
 	sourceNotes,
 	sourcePublishedDate,
 }: {
+	readonly sessionUuid?: string | undefined;
 	readonly fileSize: number;
 	readonly fileType?: FileTypeResult | undefined;
 	readonly filename: string;
@@ -357,7 +364,7 @@ export function insertFile({
 						.leftJoin(fileMetadata, eq(files.id, fileMetadata.file_id))
 						.where(eq(files.user_id, userId))
 						.get()?.bytes ?? 0;
-				if (used + fileSize > storageQuota) {
+				if (used + uploadReservations(userId, sessionUuid).bytes + fileSize > storageQuota) {
 					throw new UploadPolicyError(`Storage quota of ${storageQuota} bytes would be exceeded`, 413);
 				}
 			}

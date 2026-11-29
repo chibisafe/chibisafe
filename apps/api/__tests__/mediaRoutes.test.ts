@@ -20,7 +20,7 @@ test('serves uploads and thumbnails without enumerating either directory', async
 		await writeFile(join(root, 'example.jpeg'), 'image content');
 		await writeFile(join(thumbnails, 'example.webp'), 'preview content');
 		readDirectory.mockClear();
-		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`) });
+		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => true });
 		await app.ready();
 
 		for (const filename of ['example.jpeg', 'thumbnails/example.webp']) {
@@ -55,7 +55,7 @@ test('rejects private directories, traversal, and directory index files', async 
 			await writeFile(join(root, directory, 'index.html'), 'private index');
 		}
 		await writeFile(join(root, '.secret.jpeg'), 'hidden content');
-		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`) });
+		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => true });
 		for (const path of [
 			'',
 			'tmp/secret.jpeg',
@@ -85,7 +85,7 @@ test('media is unavailable after removal and available again after restoration',
 	const root = await mkdtemp(join(tmpdir(), 'files-media-'));
 	const app = fastify();
 	try {
-		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`) });
+		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => true });
 		await app.ready();
 		const path = join(root, 'example.jpeg');
 		const url = '/api/media/example.jpeg';
@@ -135,7 +135,7 @@ test.each(['html', 'svg'])('active %s documents receive an enforced sandbox', as
 	const app = fastify();
 	try {
 		await writeFile(join(root, `document.${extension}`), '<script>document.title="unsafe"</script>');
-		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`) });
+		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => true });
 		const response = await app.inject({ url: `/api/media/document.${extension}` });
 		expect(response.statusCode).toBe(200);
 		expect(response.headers['content-security-policy']).toBe('sandbox');

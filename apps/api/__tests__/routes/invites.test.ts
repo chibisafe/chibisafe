@@ -182,3 +182,39 @@ test('the CLI emits a usable link with an expiry override and rejects invalid ar
 	expect(() => run('--origin', 'not-a-url')).toThrow();
 	expect(db.select().from(invites).all()).toHaveLength(count);
 });
+
+test('an invitation issued by a subsequently banned administrator cannot create an account', async () => {
+	const issued = await manage('POST', '', {});
+	expect(issued.statusCode).toBe(200);
+	db.update(users).set({ banned: true }).where(eq(users.username, 'admin')).run();
+	try {
+		const signup = await register('revocation_check', issued.json().inviteCode);
+		expect(signup.statusCode).toBe(409);
+		expect(db.select().from(users).where(eq(users.username, 'revocation_check')).get()).toBeUndefined();
+	} finally {
+		db.update(users).set({ banned: false }).where(eq(users.username, 'admin')).run();
+	}
+});
+
+test('invites cannot grant a default role that exceeds the issuing credential at creation or redemption', async () => {
+	const { roles, rolesToUsers } = await import('@/db/schema/roles.ts');
+	const { ensureDefaultAppRole } = await import('@/services/role.ts');
+	const defaultRole = await ensureDefaultAppRole();
+	const member = db.select().from(users).where(eq(users.uuid, 'member')).get()!;
+	const issuer = db
+		.insert(roles)
+		.values({ uuid: 'invite-manager', name: 'invite-manager', can_manage_users: true })
+		.returning()
+		.get()!;
+	db.insert(rolesToUsers).values({ role_id: issuer.id, user_id: member.id }).run();
+	const issued = await manage('POST', '', {}, memberCookie);
+	expect(issued.statusCode, issued.body).toBe(200);
+	db.update(roles).set({ can_manage_settings: true }).where(eq(roles.id, defaultRole.id)).run();
+	try {
+		expect((await manage('POST', '', {}, memberCookie)).statusCode).toBe(403);
+		expect((await register('ceiling_check', issued.json().inviteCode)).statusCode).toBe(409);
+		expect(db.select().from(users).where(eq(users.username, 'ceiling_check')).get()).toBeUndefined();
+	} finally {
+		db.update(roles).set({ can_manage_settings: false }).where(eq(roles.id, defaultRole.id)).run();
+	}
+});

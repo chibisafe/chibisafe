@@ -8,6 +8,8 @@ import { authMiddleware } from '@/middlewares/auth.ts';
 import { badRequestSchema, internalServerErrorSchema, unauthorizedSchema } from '@/schemas/error.ts';
 import { invitesGetResponseSchema, invitesPostBodySchema, invitesPostResponseSchema } from '@/schemas/invites.ts';
 import { createInvite, inviteSelection } from '@/services/invite.ts';
+import { ensureDefaultAppRole } from '@/services/role.ts';
+import { currentRequestPermissions } from '@/util/requestAuthorization.ts';
 import { normalizeUserSummary } from '@/util/responseMappers.ts';
 
 const route: FastifyPluginAsyncZodOpenApi = async (app) => {
@@ -35,9 +37,17 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
 				return reply.status(400).send({ message: 'Invite expiry must be in the future.' });
 			}
+			await ensureDefaultAppRole();
+			const permissions = currentRequestPermissions(request);
+			if (!permissions?.canManageUsers) return reply.status(401).send({ message: 'Unauthorized' });
 			return reply.send(
 				createInvite({
 					expiresAt: expiresAt === undefined ? undefined : expiresAt === null ? null : new Date(expiresAt),
+					grant: {
+						permissions,
+						...(request.apiKey ? { apiKeyId: request.apiKey.id } : {}),
+						...(request.oauth ? { oauthGrantId: request.oauth.id } : {}),
+					},
 					actor: {
 						actorUserId: request.userId,
 						actorAuthMethod: request.authMethod ?? 'session',

@@ -28,6 +28,17 @@ allowBuilds:
   unrs-resolver: true
 
 overrides:
+  'fflate@>=0.7.0 <0.7.5': ^0.7.5
+  'seroval@<1.6.11': ^1.6.11
+  'seroval-plugins@<1.6.11': ^1.6.11
+  'zod@4.6.5': ^4.6.7
+  '@modelcontextprotocol/sdk>hono': ^4.13.16
+  '@modelcontextprotocol/sdk>@hono/node-server': ^2.1.6
+  'glob@>=9 <=14.0.1': ^14.0.2
+  'minimatch@>=7 <11.0.1': ^11.0.1
+  'source-map-js@<1.2.2': ^1.2.2
+  # The workspace uses the Oxlint presets and has no Svelte sources.
+  'eslint-config-neon>eslint-plugin-svelte3': '-'
   # Keep Vite+ tests on its Vite core while the frontend uses the upstream Vite CLI.
   '@vitest/browser>vite': npm:@voidzero-dev/vite-plus-core@1.4.0
   '@vitest/browser-preview>vite': npm:@voidzero-dev/vite-plus-core@1.4.0

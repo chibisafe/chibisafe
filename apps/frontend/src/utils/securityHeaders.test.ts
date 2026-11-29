@@ -151,3 +151,13 @@ test('only successful homepage and public share responses may be indexed', () =>
 		assert.equal(response.headers.get('content-signal'), 'ai-train=no, ai-input=no');
 	}
 });
+
+test('proxied consent HTML keeps its upstream script and form restrictions', () => {
+	const policy = "default-src 'none'; form-action 'self'";
+	const upstream = new Response('Consent', {
+		headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': policy }
+	});
+	const result = secureResponse(new Request('https://frontend.test/oauth/authorize'), upstream);
+	assert.ok(result.headers.get('Content-Security-Policy')?.split(',').includes(policy));
+	assert.match(result.headers.get('Content-Security-Policy') ?? '', /frame-ancestors 'none'/);
+});

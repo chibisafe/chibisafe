@@ -2,7 +2,13 @@ import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { Zip, ZipPassThrough } from 'fflate';
 
+export const MAX_ZIP_ENTRIES = 65_535;
+let activeStreams = 0;
+
 export function publicZipStream(entries: readonly { filename: string; path: string }[]) {
+	if (entries.length > MAX_ZIP_ENTRIES)
+		throw Object.assign(new Error('Folder exceeds the ZIP entry limit'), { statusCode: 413 });
+	if (activeStreams >= 4) throw Object.assign(new Error('ZIP downloads are busy'), { statusCode: 429 });
 	async function* archive() {
 		const output: Uint8Array[] = [];
 		const zip = new Zip((error, data) => {
@@ -33,5 +39,10 @@ export function publicZipStream(entries: readonly { filename: string; path: stri
 			zip.terminate();
 		}
 	}
-	return Readable.from(archive(), { objectMode: false });
+	const stream = Readable.from(archive(), { objectMode: false });
+	activeStreams++;
+	stream.once('close', () => {
+		activeStreams--;
+	});
+	return stream;
 }

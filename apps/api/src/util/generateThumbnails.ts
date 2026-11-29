@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { db } from '@/db/db.ts';
-import { fileMetadata } from '@/db/schema/files.ts';
+import { fileMetadata, mediaCleanup } from '@/db/schema/files.ts';
 import { exifTool } from '@/util/exifTool.ts';
+import { isMediaAvailable } from '@/util/mediaAvailability.ts';
 import { runFfmpeg } from '@/util/runFfmpeg.ts';
 import { getSetting } from '@/util/settings.ts';
 import { createTaskLimiter, TaskLimitError } from '@/util/taskLimiter.ts';
@@ -147,6 +148,13 @@ export async function generateThumbnails(options: Parameters<typeof generateThum
 			setStatus('pending');
 			using _slot = await acquireThumbnail();
 			const generated = await generateThumbnailFiles(options);
+			// An encoder can finish after the original deletion or quarantine cleanup.
+			if (generated && id !== undefined && !isMediaAvailable(options.filename)) {
+				db.insert(mediaCleanup)
+					.values(['webp', 'webm'].map((ext) => ({ path: `uploads/thumbnails/${options.identifier}.${ext}` })))
+					.onConflictDoNothing()
+					.run();
+			}
 			setStatus(generated ? 'completed' : 'failed');
 			return generated;
 		} catch (error) {

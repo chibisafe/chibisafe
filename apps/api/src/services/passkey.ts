@@ -76,8 +76,12 @@ export const createPasskey = (
 		})
 		.get();
 
-export const updatePasskeyCounter = (id: number, counter: number) =>
-	db.update(passkeys).set({ counter }).where(eq(passkeys.id, id)).run();
+export const updatePasskeyCounter = (id: number, previousCounter: number, counter: number) =>
+	db
+		.update(passkeys)
+		.set({ counter })
+		.where(and(eq(passkeys.id, id), eq(passkeys.counter, previousCounter)))
+		.run().changes === 1;
 
 export const deletePasskey = (passkeyUuid: string, userId: number) =>
 	db

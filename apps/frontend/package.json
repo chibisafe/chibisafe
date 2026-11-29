@@ -28,8 +28,8 @@
 		"@simplewebauthn/browser": "^14.0.0",
 		"@tailwindcss/forms": "^0.5.10",
 		"@tanstack/react-query": "^5.71.1",
-		"@tanstack/react-router": "^1.170.39",
-		"@tanstack/react-start": "^1.168.58",
+		"@tanstack/react-router": "^1.170.46",
+		"@tanstack/react-start": "1.169.5",
 		"@tremor/react": "^3.18.7",
 		"@zoom-image/react": "^0.5.2",
 		"change-case": "^5.4.4",
@@ -53,7 +53,7 @@
 		"sonner": "^2.0.3",
 		"tailwind-merge": "^3.1.0",
 		"ulid": "^3.0.0",
-		"undici": "^8.11.2",
+		"undici": "^8.12.2",
 		"usehooks-ts": "^3.1.1",
 		"valibot": "^1.5.0"
 	},
@@ -75,7 +75,7 @@
 		"tsx": "^4.23.15",
 		"tw-animate-css": "^1.3.0",
 		"typescript": "^5.9.3",
-		"vite": "^8.3.1"
+		"vite": "^8.3.3"
 	},
 	"type": "module"
 }

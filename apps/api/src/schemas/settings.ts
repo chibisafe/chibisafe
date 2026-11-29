@@ -39,7 +39,7 @@ const booleanSettingPatchSchema = strictObject({
 
 const numberSettingPatchSchema = (value: z.ZodNumber) => strictObject({ value });
 const positiveIntegerSettingPatchSchema = numberSettingPatchSchema(z.number().int().positive());
-const identifierLengthSettingPatchSchema = numberSettingPatchSchema(z.number().int().min(4).max(64));
+const identifierLengthSettingPatchSchema = numberSettingPatchSchema(z.number().int().min(26).max(64));
 
 export const DEFAULT_SETTINGS = {
 	siteName: { type: 'string', value: 'change me', public: true },
@@ -54,8 +54,8 @@ export const DEFAULT_SETTINGS = {
 	uploadDisallowNoFileExtension: { type: 'boolean', value: true, public: true },
 	zippingEnabled: { type: 'boolean', value: true, public: true },
 	publicZipDownloadsEnabled: { type: 'boolean', value: false, public: true },
-	fileIdentifierLength: { type: 'number', value: 12, public: false },
-	folderIdentifierLength: { type: 'number', value: 6, public: false },
+	fileIdentifierLength: { type: 'number', value: 26, public: false },
+	folderIdentifierLength: { type: 'number', value: 26, public: false },
 	postProcessingConcurrency: {
 		type: 'number',
 		value: Math.max(1, Math.floor(availableParallelism() / 2)),
@@ -158,5 +158,9 @@ export const applySettingsDefaults = (
 		};
 	}
 
+	for (const key of ['folderIdentifierLength', 'fileIdentifierLength'] as const) {
+		if (typeof mergedSettings[key].value === 'number')
+			mergedSettings[key].value = Math.max(26, mergedSettings[key].value);
+	}
 	return allSettingsSchema.parse(mergedSettings);
 };

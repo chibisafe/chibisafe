@@ -54,13 +54,13 @@ export const instanceSettingDetails: Record<SettingKey, SettingDetails> = {
 	fileIdentifierLength: {
 		label: 'File identifier length',
 		description: 'Number of random characters in newly generated file URLs. Existing URLs keep their identifiers.',
-		min: 4,
+		min: 26,
 		max: 64
 	},
 	folderIdentifierLength: {
 		label: 'Folder share identifier length',
 		description: 'Number of random characters in new folder share links. Existing links keep their identifiers.',
-		min: 4,
+		min: 26,
 		max: 64
 	},
 	postProcessingConcurrency: {

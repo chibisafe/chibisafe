@@ -781,3 +781,14 @@ test('expiry cleanup retains refresh replay protection for active connections', 
 	expect((await refresh(connection.refresh_token)).json().error).toBe('invalid_grant');
 	expect((await rpc(rotated.access_token, 'tools/list')).statusCode).toBe(401);
 });
+
+test('OAuth cleanup expires abandoned registrations and retains recent clients', async () => {
+	const { registerOAuthClient, cleanExpiredOAuthState, getOAuthClient } = await import('@/services/oauth.ts');
+	const { oauthClients } = await import('@/db/schema/oauth.ts');
+	const old = registerOAuthClient({ name: 'old registration', redirectUris: [callback] });
+	const recent = registerOAuthClient({ name: 'new registration', redirectUris: [callback] });
+	db.update(oauthClients).set({ created_at: 0 }).where(eq(oauthClients.id, old.id)).run();
+	cleanExpiredOAuthState();
+	expect(getOAuthClient(old.id)).toBeUndefined();
+	expect(getOAuthClient(recent.id)).toBeDefined();
+});

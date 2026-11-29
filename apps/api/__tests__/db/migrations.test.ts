@@ -59,7 +59,7 @@ test('Drizzle 1.0 upgrades an existing SQLite migration journal after migration 
 		expect(activeInvite).toMatchObject({
 			token_hash: createHash('sha256').update('legacy-active-code').digest('hex'),
 			redeemed_at: null,
-			revoked_at: null,
+			revoked_at: expect.any(Number),
 			expires_at: 4102444800000,
 		});
 		expect(sqlite.prepare("SELECT * FROM user_invites WHERE uuid = 'legacy-used'").get()).toMatchObject({

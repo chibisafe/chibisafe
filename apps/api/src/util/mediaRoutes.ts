@@ -1,7 +1,10 @@
 import staticPlugin from '@fastify/static';
 import type { FastifyPluginAsync } from 'fastify';
 
-export const mediaRoutes: FastifyPluginAsync<{ root: URL }> = async (app, { root }) => {
+export const mediaRoutes: FastifyPluginAsync<{ root: URL; isAvailable: (name: string) => boolean }> = async (
+	app,
+	{ root, isAvailable },
+) => {
 	// Quarantine and restore reuse media URLs, so cached responses must be revalidated.
 	app.addHook('onSend', async (request, reply, payload) => {
 		if (request.url.startsWith('/api/media/')) {
@@ -27,6 +30,7 @@ export const mediaRoutes: FastifyPluginAsync<{ root: URL }> = async (app, { root
 			reply.callNotFound();
 			return reply;
 		}
+		if (!isAvailable(pathName)) return reply.status(404).send({ message: 'Not found' });
 		return reply.sendFile(pathName);
 	});
 };

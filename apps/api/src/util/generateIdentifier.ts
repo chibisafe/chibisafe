@@ -7,10 +7,11 @@ export function generateIdentifier({
 	readonly customAlphabet?: string;
 	readonly length: number;
 }) {
+	const size = Math.max(26, length);
 	if (customAlphabet) {
 		const customNanoid = nanoCustomAlphabet(customAlphabet);
-		return customNanoid(length);
+		return customNanoid(size);
 	}
 
-	return nanoid(length);
+	return nanoid(size);
 }

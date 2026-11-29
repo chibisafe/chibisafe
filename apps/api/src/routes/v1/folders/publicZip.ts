@@ -8,7 +8,7 @@ import { filesToFolders, folderShare, folders } from '@/db/schema/folders.ts';
 import { forbiddenSchema, notFoundSchema, internalServerErrorSchema } from '@/schemas/error.ts';
 import { folderGetPublicParamsSchema } from '@/schemas/folders.ts';
 import { publicZipDownloadsEnabled } from '@/util/publicZipPolicy.ts';
-import { publicZipStream } from '@/util/publicZipStream.ts';
+import { publicZipStream, MAX_ZIP_ENTRIES } from '@/util/publicZipStream.ts';
 
 const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 	app.get(
@@ -55,6 +55,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.leftJoin(quarantineFiles, eq(files.id, quarantineFiles.file_id))
 				.where(and(eq(filesToFolders.folder_id, folder.id), isNull(quarantineFiles.file_id)))
 				.orderBy(files.id)
+				.limit(MAX_ZIP_ENTRIES + 1)
 				.all();
 			const stream = publicZipStream(entries.map(({ filename }) => ({ filename, path: `../../uploads/${filename}` })));
 			return reply.send(stream as never);

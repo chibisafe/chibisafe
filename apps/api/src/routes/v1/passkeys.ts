@@ -42,12 +42,14 @@ import {
 	updatePasskeyCounter,
 } from '@/services/passkey.ts';
 import { consumeChallenge, storeChallenge } from '@/services/passkeyChallenge.ts';
-import { createSession } from '@/services/session.ts';
+import { createSession, getSessionByToken } from '@/services/session.ts';
 import { AUDIT_ACTIONS, recordAuditLogFromRequest } from '@/util/auditLogs.ts';
 import { clearAuthFailures, getAuthThrottleRemainingMs, recordAuthFailure } from '@/util/authThrottle.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
 import { ADMIN_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS } from '@/util/cookie.ts';
 import { getWebAuthnConfig } from '@/util/webauthn.ts';
+
+const MAX_ENROLLMENT_SESSION_AGE_MS = 10 * 60_000;
 
 const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 	await app.register(ipBanMiddleware);
@@ -121,6 +123,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				return reply.status(401).send({ message: 'Passkey not recognized.' });
 			}
 
+			let counter: number;
 			try {
 				const verification = await verifyAuthenticationResponse({
 					response: credential,
@@ -143,35 +146,28 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					return await reply.status(401).send({ message: 'Passkey verification failed.' });
 				}
 
-				updatePasskeyCounter(dbPasskey.id, verification.authenticationInfo.newCounter);
+				counter = verification.authenticationInfo.newCounter;
 			} catch {
 				recordAuthFailure(throttleKey);
 				return reply.status(401).send({ message: 'Passkey verification failed.' });
 			}
 
-			const dbUser = db
-				.select({
-					id: users.id,
-					uuid: users.uuid,
-					username: users.username,
-					banned: users.banned,
-				})
-				.from(users)
-				.where(eq(users.id, dbPasskey.user_id))
-				.get();
-
-			if (!dbUser) {
-				recordAuthFailure(throttleKey);
-				return reply.status(401).send({ message: 'User not found.' });
-			}
-
-			if (dbUser.banned) {
-				return reply.status(401).send({ message: 'Your account has been banned.' });
-			}
-
+			const authenticated = db.transaction(
+				() => {
+					const user = db
+						.select({ id: users.id, uuid: users.uuid, username: users.username, banned: users.banned })
+						.from(users)
+						.where(eq(users.id, dbPasskey.user_id))
+						.get();
+					if (!user || user.banned || !updatePasskeyCounter(dbPasskey.id, dbPasskey.counter, counter)) return null;
+					return { user, session: createSession(user.id, request.ip ?? null, request.headers['user-agent'] ?? null) };
+				},
+				{ behavior: 'immediate' },
+			);
+			if (!authenticated)
+				return reply.status(401).send({ message: 'Passkey or account access changed. Sign in again.' });
+			const { user: dbUser, session } = authenticated;
 			clearAuthFailures(throttleKey);
-
-			const session = createSession(dbUser.id, request.ip ?? null, request.headers['user-agent'] ?? null);
 			reply.clearCookie(ADMIN_SESSION_COOKIE_NAME, { path: '/' });
 			reply.setCookie(SESSION_COOKIE_NAME, session.token, SESSION_COOKIE_OPTIONS);
 
@@ -206,7 +202,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 
 			if (
 				request.method !== 'GET' &&
-				(!request.sessionCreatedAt || Date.now() - request.sessionCreatedAt.getTime() > 10 * 60_000)
+				(!request.sessionCreatedAt || Date.now() - request.sessionCreatedAt.getTime() > MAX_ENROLLMENT_SESSION_AGE_MS)
 			) {
 				void reply.status(403).send({ message: 'Sign in again before changing passkeys.' });
 				return;
@@ -310,18 +306,33 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 
 					const { registrationInfo } = verification;
 
-					const passkey = createPasskey(request.userId!, {
-						credentialId: registrationInfo.credential.id,
-						publicKey: Buffer.from(registrationInfo.credential.publicKey).toString('base64url'),
-						counter: registrationInfo.credential.counter,
-						transports: registrationInfo.credential.transports,
-						deviceType: registrationInfo.credentialDeviceType,
-						backedUp: registrationInfo.credentialBackedUp,
-						name,
-					});
+					const passkey = db.transaction(
+						() => {
+							const session = request.sessionToken && getSessionByToken(request.sessionToken);
+							if (
+								!session ||
+								session.id !== request.sessionId ||
+								session.user_id !== request.userId ||
+								session.impersonated_by !== null ||
+								!session.created_at ||
+								Date.now() - session.created_at.getTime() > MAX_ENROLLMENT_SESSION_AGE_MS
+							)
+								return null;
+							return createPasskey(session.user_id, {
+								credentialId: registrationInfo.credential.id,
+								publicKey: Buffer.from(registrationInfo.credential.publicKey).toString('base64url'),
+								counter: registrationInfo.credential.counter,
+								transports: registrationInfo.credential.transports,
+								deviceType: registrationInfo.credentialDeviceType,
+								backedUp: registrationInfo.credentialBackedUp,
+								name,
+							});
+						},
+						{ behavior: 'immediate' },
+					);
 
 					if (!passkey) {
-						return await reply.status(500).send({ message: 'Failed to store passkey.' });
+						return await reply.status(401).send({ message: 'Session changed. Sign in again.' });
 					}
 
 					recordAuditLogFromRequest(request, {

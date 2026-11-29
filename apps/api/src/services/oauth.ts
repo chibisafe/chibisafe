@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { and, eq, gt, isNull, lt } from 'drizzle-orm';
+import { and, count, eq, gt, isNull, lt, notExists } from 'drizzle-orm';
 import { db } from '@/db/db.ts';
 import { oauthClients, oauthCodes, oauthConsents, oauthGrants, oauthTokens } from '@/db/schema/oauth.ts';
 import { sessions } from '@/db/schema/users.ts';
@@ -25,7 +25,14 @@ export class OAuthError extends Error {
 
 export function registerOAuthClient(input: { name: string; redirectUris: string[] }) {
 	const client = { id: oauthSecret(), name: input.name, redirect_uris: input.redirectUris, created_at: Date.now() };
-	db.insert(oauthClients).values(client).run();
+	db.transaction(
+		() => {
+			if ((db.select({ total: count() }).from(oauthClients).where(unusedClient()).get()?.total ?? 0) >= 4_096)
+				throw new OAuthError('temporarily_unavailable', 'Client registration capacity reached.', 429);
+			db.insert(oauthClients).values(client).run();
+		},
+		{ behavior: 'immediate' },
+	);
 	return client;
 }
 
@@ -114,7 +121,7 @@ export function decideOAuthConsent(input: {
 	);
 }
 
-function activeGrant(id: string) {
+export function activeGrant(id: string) {
 	const grant = db
 		.select()
 		.from(oauthGrants)
@@ -259,6 +266,15 @@ export function revokeOAuthConnection(id: string, userId: number) {
 		.get();
 }
 
+function unusedClient() {
+	return and(
+		notExists(db.select({ id: oauthGrants.id }).from(oauthGrants).where(eq(oauthGrants.client_id, oauthClients.id))),
+		notExists(
+			db.select({ hash: oauthConsents.hash }).from(oauthConsents).where(eq(oauthConsents.client_id, oauthClients.id)),
+		),
+	);
+}
+
 export function cleanExpiredOAuthState() {
 	db.transaction(() => {
 		const now = Date.now();
@@ -268,5 +284,8 @@ export function cleanExpiredOAuthState() {
 			.where(and(eq(oauthTokens.kind, 'access'), lt(oauthTokens.expires_at, now)))
 			.run();
 		db.delete(oauthGrants).where(lt(oauthGrants.expires_at, now)).run();
+		db.delete(oauthClients)
+			.where(and(lt(oauthClients.created_at, now - GRANT_MS), unusedClient()))
+			.run();
 	});
 }

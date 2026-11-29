@@ -19,9 +19,11 @@ import { logger } from '@/logger.ts';
 import { oauthChallenge } from '@/mcp/authorization.ts';
 import { findMcpOperation } from '@/mcp/catalogue.ts';
 import { isMcpOriginAllowed } from '@/mcp/config.ts';
+import { cronMiddleware } from '@/middlewares/cron.ts';
 import { registerRoutes, type ApiApp } from '@/registerRoutes.ts';
 import { ADMIN_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/util/cookie.ts';
 import { exifTool } from '@/util/exifTool.ts';
+import { isMediaAvailable, retryMediaCleanup } from '@/util/mediaAvailability.ts';
 import { mediaRoutes } from '@/util/mediaRoutes.ts';
 import { getTrustProxy } from '@/util/trustProxy.ts';
 import { getTrustedOrigins, isTrustedOrigin } from '@/util/trustedOrigins.ts';
@@ -127,7 +129,17 @@ export async function buildApp(): Promise<ApiApp> {
 		logger.debug({ trustedOrigins, trustProxy }, 'Using trusted proxy and origin settings');
 	}
 
-	await app.register(mediaRoutes, { root: new URL('../../../uploads', import.meta.url) });
+	await app.register(mediaRoutes, {
+		root: new URL('../../../uploads', import.meta.url),
+		isAvailable: isMediaAvailable,
+	});
+	await app.register(async (cleanupApp) => {
+		await cleanupApp.register(cronMiddleware, {
+			name: 'retryMediaCleanup',
+			pattern: '* * * * *',
+			run: retryMediaCleanup,
+		});
+	});
 
 	app.addHook('onClose', async () => {
 		await exifTool.end();

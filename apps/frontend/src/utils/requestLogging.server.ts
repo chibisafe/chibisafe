@@ -4,25 +4,53 @@ const context = new AsyncLocalStorage<string>();
 type RequestScope = 'request' | 'backend' | 'proxy';
 type ResolveServerFunctionMetadata = (id: string) => Promise<unknown>;
 
+const knownSegments = new Set([
+	'api',
+	'v1',
+	'auth',
+	'login',
+	'register',
+	'logout',
+	'files',
+	'folders',
+	'tags',
+	'users',
+	'me',
+	'share',
+	'og',
+	'public',
+	'media',
+	'thumbnails',
+	'zip',
+	'dashboard',
+	'uploads',
+	'settings',
+	'admin',
+	'roles',
+	'upload',
+	'upload-sessions',
+	'health',
+	'ready',
+	'oauth',
+	'mcp',
+	'sse'
+]);
+
 export function requestLogUrl(value: string) {
 	const url = new URL(value);
 	url.username = '';
 	url.password = '';
 	url.hash = '';
-	const segments = url.pathname.split('/');
-	const decoded = segments.map(segment => {
-		try {
-			return decodeURIComponent(segment).toLowerCase();
-		} catch {
-			return '';
-		}
-	});
-	if (decoded[1] === 'share' && segments[2]) segments[2] = '[redacted]';
-	if (decoded.slice(1, 5).join('/') === 'api/v1/folders/public' && segments[5]) segments[5] = '[redacted]';
-	url.pathname = segments.join('/');
-	for (const key of [...url.searchParams.keys()]) {
-		if (/token|password|secret|key|signature|credential|authorization|invite|share|redirect|return/i.test(key))
-			url.searchParams.set(key, '[redacted]');
+	// Only fixed route segments and bounded pagination values belong in request logs.
+	url.pathname = url.pathname
+		.split('/')
+		.map(segment => (!segment || knownSegments.has(segment) ? segment : '[redacted]'))
+		.join('/');
+	const original = new URLSearchParams(url.search);
+	url.search = '';
+	for (const key of ['limit', 'offset']) {
+		const value = original.get(key);
+		if (value && /^\d{1,8}$/.test(value)) url.searchParams.set(key, value);
 	}
 	return url.toString();
 }
@@ -50,24 +78,26 @@ export async function requestLogTarget(value: string, resolveServerFunction?: Re
 	try {
 		const id = decodeURIComponent((match[1] ?? '').split('/')[0]);
 		if (!/^[\w-]{1,4096}$/.test(id)) return 'serverFn:unknown';
-		try {
-			const decoded: unknown = JSON.parse(Buffer.from(id, 'base64url').toString('utf8'));
-			if (
-				decoded &&
-				typeof decoded === 'object' &&
-				'file' in decoded &&
-				'export' in decoded &&
-				typeof decoded.file === 'string' &&
-				typeof decoded.export === 'string'
-			) {
-				const target = serverFunctionLogTarget({
-					name: decoded.export.replace(/_createServerFn_handler$/, ''),
-					filename: decoded.file
-				});
-				if (target) return target;
+		if (process.env.NODE_ENV !== 'production') {
+			try {
+				const decoded: unknown = JSON.parse(Buffer.from(id, 'base64url').toString('utf8'));
+				if (
+					decoded &&
+					typeof decoded === 'object' &&
+					'file' in decoded &&
+					'export' in decoded &&
+					typeof decoded.file === 'string' &&
+					typeof decoded.export === 'string'
+				) {
+					const target = serverFunctionLogTarget({
+						name: decoded.export.replace(/_createServerFn_handler$/, ''),
+						filename: decoded.file
+					});
+					if (target) return target;
+				}
+			} catch {
+				/* Production IDs are hashes rather than encoded metadata. */
 			}
-		} catch {
-			/* Production IDs are hashes rather than encoded metadata. */
 		}
 		if (resolveServerFunction) {
 			const target = serverFunctionLogTarget(await resolveServerFunction(id));

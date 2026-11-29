@@ -164,3 +164,8 @@ export const quarantineFiles = sqliteTable(
 	},
 	(table) => [unique('quarantine_files_unique_file_id').on(table.file_id)],
 );
+
+// Deletion triggers enqueue committed paths so filesystem failures can be retried.
+export const mediaCleanup = sqliteTable('media_cleanup', {
+	path: text('path').primaryKey(),
+});

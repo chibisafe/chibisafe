@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZodOpenApi, FastifyZodOpenApiSchema } from 'fastify-zod-openapi';
 import { ulid } from 'ulid';
@@ -19,11 +20,16 @@ import { claimInviteForUser, getValidInvite } from '@/services/invite.ts';
 import { hashPassword, verifyPassword } from '@/services/password.ts';
 import { ensureDefaultAppRole } from '@/services/role.ts';
 import { createSession, logoutSession } from '@/services/session.ts';
+import { PermissionGrantError } from '@/util/adminAccess.ts';
 import { AUDIT_ACTIONS, recordAuditLog } from '@/util/auditLogs.ts';
 import { clearAuthFailures, getAuthThrottleRemainingMs, recordAuthFailure } from '@/util/authThrottle.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
 import { ADMIN_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS } from '@/util/cookie.ts';
 import { getSetting } from '@/util/settings.ts';
+import { createTaskLimiter } from '@/util/taskLimiter.ts';
+
+// Bound concurrent expensive verifications during distributed password guessing.
+const acquireThrottledVerification = createTaskLimiter({ concurrency: 4, maxQueued: 8 });
 
 const getSessionResponse = (user: { uuid: string; username: string; banned: boolean | null; id: number }) => {
 	const authorization = getUserAuthorization(user.id);
@@ -62,10 +68,16 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const throttleKey = `password-ip:${request.ip ?? 'unknown'}`;
 			const accountThrottleKey = `password-account:${username.toLowerCase()}`;
 
-			if (getAuthThrottleRemainingMs(throttleKey) > 0 || getAuthThrottleRemainingMs(accountThrottleKey) > 0) {
+			const accountThrottled = getAuthThrottleRemainingMs(accountThrottleKey) > 0;
+			if (getAuthThrottleRemainingMs(throttleKey) > 0) {
 				return reply.status(429).send({ message: 'Too many login attempts' });
 			}
 
+			using slot = accountThrottled ? await acquireThrottledVerification().catch(() => null) : null;
+			if (accountThrottled) {
+				if (!slot) return await reply.status(429).send({ message: 'Too many login attempts' });
+				await delay(1_000);
+			}
 			const dbUser = db
 				.select({
 					id: users.id,
@@ -81,14 +93,16 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (!dbUser) {
 				recordAuthFailure(throttleKey);
 				recordAuthFailure(accountThrottleKey);
-				return reply.status(401).send({ message: 'Wrong username/password.' });
+				if (accountThrottled) return await reply.status(429).send({ message: 'Too many login attempts' });
+				return await reply.status(401).send({ message: 'Wrong username/password.' });
 			}
 
 			const isValidPassword = await verifyPassword(password, dbUser.password);
 			if (!isValidPassword) {
 				recordAuthFailure(throttleKey);
 				recordAuthFailure(accountThrottleKey);
-				return reply.status(401).send({ message: 'Wrong username/password.' });
+				if (accountThrottled) return await reply.status(429).send({ message: 'Too many login attempts' });
+				return await reply.status(401).send({ message: 'Wrong username/password.' });
 			}
 
 			const authenticated = db.transaction((tx) => {
@@ -104,7 +118,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				};
 			});
 			if (!authenticated)
-				return reply.status(401).send({ message: 'Your credentials or account access changed. Sign in again.' });
+				return await reply.status(401).send({ message: 'Your credentials or account access changed. Sign in again.' });
 			clearAuthFailures(throttleKey);
 			clearAuthFailures(accountThrottleKey);
 			const { session } = authenticated;
@@ -112,7 +126,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			reply.clearCookie(ADMIN_SESSION_COOKIE_NAME, { path: '/' });
 			reply.setCookie(SESSION_COOKIE_NAME, session.token, SESSION_COOKIE_OPTIONS);
 
-			return reply.send(getSessionResponse(authenticated.user));
+			return await reply.send(getSessionResponse(authenticated.user));
 		},
 	);
 
@@ -171,7 +185,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 						.returning({ id: users.id, uuid: users.uuid, username: users.username, banned: users.banned })
 						.get()!;
 					tx.insert(rolesToUsers).values({ user_id: user.id, role_id: role.id }).run();
-					if (invite && !claimInviteForUser(invite.id, user.id)) throw new InviteUnavailableError();
+					if (invite && !claimInviteForUser(invite.id, user.id, role.id)) throw new InviteUnavailableError();
 					recordAuditLog({
 						action: AUDIT_ACTIONS.USER_SIGNED_UP,
 						actorAuthMethod: 'session',
@@ -184,7 +198,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					return user;
 				});
 			} catch (error) {
-				if (error instanceof InviteUnavailableError) {
+				if (error instanceof InviteUnavailableError || error instanceof PermissionGrantError) {
 					return reply.status(409).send({ message: 'Invite is no longer available.' });
 				}
 				if (db.select({ id: users.id }).from(users).where(eq(users.username, username.toLowerCase())).get()) {

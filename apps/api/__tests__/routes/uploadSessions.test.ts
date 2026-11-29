@@ -99,3 +99,23 @@ test('cancels pending and failed sessions and removes stored chunks', async () =
 		expect(db.select().from(sessions).where(eq(sessions.uuid, status)).get()).toBeUndefined();
 	}
 });
+
+test('staging reservations count against the account quota before additional files are written', async () => {
+	const { roles, rolesToUsers } = await import('@/db/schema/roles.ts');
+	const { users } = await import('@/db/schema/users.ts');
+	const user = db.select().from(users).where(eq(users.uuid, 'owner')).get()!;
+	const role = db
+		.insert(roles)
+		.values({ uuid: 'upload-role', name: 'upload-role', can_upload_files: true, storage_quota: 24 })
+		.returning()
+		.get()!;
+	db.insert(rolesToUsers).values({ user_id: user.id, role_id: role.id }).run();
+	const result = await app.inject({
+		method: 'POST',
+		url: '/api/v1/upload-sessions',
+		headers,
+		payload: { filename: 'sample.txt', chunkSize: 4, totalSize: 12 },
+	});
+	expect(result.statusCode).toBe(400);
+	expect(result.json().message).toContain('quota');
+});

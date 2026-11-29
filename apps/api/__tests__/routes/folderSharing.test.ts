@@ -61,6 +61,7 @@ beforeAll(async () => {
 		import('@/routes/v1/tags/files.ts'),
 		import('@/routes/v1/folders/public.ts'),
 		import('@/routes/v1/folders/publicZip.ts'),
+		import('@/routes/v1/folders/zip.ts'),
 		import('@/routes/v1/folders/root.ts'),
 		import('@/routes/v1/folders/files.ts'),
 		import('@/routes/v1/settings.ts'),
@@ -607,6 +608,14 @@ test('public ZIP downloads require both settings and link consent, preserve expi
 		await request('DELETE', edit);
 		expect((await head()).statusCode).toBe(404);
 		expect((await request('GET', `${publicPath}/zip`, undefined, '')).statusCode).toBe(404);
+		const memberZip = () => request('GET', '/api/v1/folders/zip-policy/zip');
+		const first = await memberZip();
+		expect(first.statusCode).toBe(200);
+		expect(Object.keys(unzipSync(first.rawPayload))).toEqual(['private-original-name.txt']);
+		db.delete(tables.filesToFolders).where(eq(tables.filesToFolders.folder_id, row.id)).run();
+		const second = await memberZip();
+		expect(second.headers['cache-control']).toContain('no-store');
+		expect(Object.keys(unzipSync(second.rawPayload))).toEqual([]);
 		const empty = folder('zip-empty');
 		const emptyShare = (
 			await request('POST', `/api/v1/folders/${empty.uuid}/share`, { allowZipDownload: true })
