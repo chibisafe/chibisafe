@@ -100,6 +100,34 @@ async function detail(uuid: string) {
 	return response.json();
 }
 
+test.each(['/api/v1/upload', '/api/v1/bulk-upload'])('guest uploads preserve credential scope on %s', async (url) => {
+	const create = await app.inject({
+		method: 'POST',
+		url: '/api/v1/users/me/api-keys',
+		headers: { cookie: ownerCookie },
+		payload: { name: 'Restricted upload fixture', scope: [] },
+	});
+	expect(create.statusCode).toBe(200);
+	const send = (headers: Record<string, string>, content: string) =>
+		app.inject({
+			method: 'POST',
+			url,
+			headers: { ...headers, 'content-type': 'multipart/form-data; boundary=source-test' },
+			payload: multipart(content),
+		});
+	expect((await send({ 'x-api-key': create.json<{ key: string }>().key }, url)).statusCode).toBe(401);
+	expect((await send({ cookie: otherCookie }, url)).statusCode).toBe(401);
+	for (const guest of [true, false]) {
+		const response = await send(guest ? {} : { cookie: ownerCookie }, `upload-scope-${url}-${guest}`);
+		expect(response.statusCode, response.body).toBe(201);
+		const result = response.json();
+		const { uuid } = Array.isArray(result) ? result[0] : result;
+		const file = db.select().from(tables.files).where(eq(tables.files.uuid, uuid)).get();
+		expect(file).toBeDefined();
+		expect(file?.user_id === null).toBe(guest);
+	}
+});
+
 test('multipart accepts free text before or after the file, trims it, and defaults absent/blank sources to null', async () => {
 	for (const after of [false, true]) {
 		const response = await upload(`multipart-${after}`, ['  Artist archive: drawing 42  '], ownerCookie, after);

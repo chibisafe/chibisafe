@@ -43,9 +43,10 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			validatorCompiler: multipartValidatorCompiler,
 		},
 		async (request, reply) => {
-			const anonymousUploadsEnabled = await getSetting('anonymousUploadsEnabled');
 			const { headers, userId, permissions, ip } = request;
-			if (!anonymousUploadsEnabled && !permissions?.canUploadFiles) {
+			const canUpload =
+				userId === undefined ? await getSetting('anonymousUploadsEnabled') : permissions?.canUploadFiles;
+			if (!canUpload) {
 				return reply.status(401).send({ message: 'Unauthorized' });
 			}
 
