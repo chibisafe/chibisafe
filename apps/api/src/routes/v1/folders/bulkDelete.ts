@@ -28,21 +28,26 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const { uuids } = request.body;
 			const { userId, permissions } = request;
 
-			db.transaction((tx) => {
+			const deleted = db.transaction((tx) => {
 				const foldersToDeleteFromDb = tx
 					.delete(folders)
 					.where(
 						and(permissions?.canManageFolders ? undefined : eq(folders.user_id, userId!), inArray(folders.uuid, uuids)),
 					)
-					.returning({ id: folders.id })
+					.returning({ id: folders.id, uuid: folders.uuid })
 					.all();
 
 				const folderIds = foldersToDeleteFromDb.map((folders) => folders.id);
 				tx.delete(usersToFolders).where(inArray(usersToFolders.folder_id, folderIds)).run();
 				tx.delete(filesToFolders).where(inArray(filesToFolders.folder_id, folderIds)).run();
+				return foldersToDeleteFromDb;
 			});
 
-			await bumpRevision(getFoldersRevisionKey(userId), ...uuids.map((uuid) => getFolderRevisionKey(userId, uuid)));
+			if (deleted.length)
+				await bumpRevision(
+					getFoldersRevisionKey(userId),
+					...deleted.map(({ uuid }) => getFolderRevisionKey(userId, uuid)),
+				);
 
 			return reply.status(204).send();
 		},

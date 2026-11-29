@@ -82,7 +82,7 @@ const DEFAULT_RESPONSE_CACHE_NAMESPACE = process.env.API_RESPONSE_CACHE_NAMESPAC
 const DEFAULT_RESPONSE_CACHE_TTL_SECONDS = Number(process.env.API_RESPONSE_CACHE_TTL_SECONDS ?? '300');
 const DEFAULT_RESPONSE_REPRESENTATION_VERSION = 'json-v1';
 
-const memoryRevisionStore = new Map<string, string>();
+const memoryRevisionStore = new LRUCache<string, string>({ max: Math.max(1, DEFAULT_RESPONSE_CACHE_MAX_ENTRIES) });
 const responseCache = new LRUCache<string, any>({
 	max: Math.max(1, DEFAULT_RESPONSE_CACHE_MAX_ENTRIES),
 	maxSize: Math.max(1, DEFAULT_RESPONSE_CACHE_MAX_BYTES),
@@ -191,13 +191,13 @@ function createMemoryBackend(): CacheBackend {
 		},
 		revisionStore: {
 			async getMany(keys) {
+				const revisions = new Map<string, string>();
 				for (const key of keys) {
-					if (!memoryRevisionStore.has(key)) {
-						memoryRevisionStore.set(key, createRevisionValue());
-					}
+					const revision = memoryRevisionStore.get(key) ?? createRevisionValue();
+					memoryRevisionStore.set(key, revision);
+					revisions.set(key, revision);
 				}
-
-				return new Map(keys.map((key) => [key, memoryRevisionStore.get(key)!]));
+				return revisions;
 			},
 			async setMany(entries) {
 				for (const entry of entries) {

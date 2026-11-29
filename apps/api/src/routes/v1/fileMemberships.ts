@@ -35,34 +35,21 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const fileUuids = [...new Set(request.body.fileUuids)];
 			const { userId } = request;
 
-			if (targetType === 'folder') {
-				const results = mutateFoldersMembership({
-					mode: operation,
-					folderUuids: targetUuids,
-					fileUuids,
-					userId: userId!,
-				});
+			const mutation = { mode: operation, fileUuids, userId: userId! };
+			const isFolder = targetType === 'folder';
+			const results = isFolder
+				? mutateFoldersMembership({ ...mutation, folderUuids: targetUuids })
+				: mutateTagsMembership({ ...mutation, tagUuids: targetUuids });
+			const changed = results.filter((result) => result.succeededFileUuids.length > 0);
+			if (changed.length) {
+				const resourceKey = isFolder ? getFolderRevisionKey : getTagRevisionKey;
 				await bumpRevision(
 					getViewerRevisionKey(userId),
 					getFilesRevisionKey(userId),
-					getFoldersRevisionKey(userId),
-					...targetUuids.map((uuid) => getFolderRevisionKey(userId, uuid)),
+					isFolder ? getFoldersRevisionKey(userId) : getTagsRevisionKey(userId),
+					...changed.map(({ targetUuid }) => resourceKey(userId, targetUuid)),
 				);
-				return reply.send({ results });
 			}
-
-			const results = mutateTagsMembership({
-				mode: operation,
-				tagUuids: targetUuids,
-				fileUuids,
-				userId: userId!,
-			});
-			await bumpRevision(
-				getViewerRevisionKey(userId),
-				getFilesRevisionKey(userId),
-				getTagsRevisionKey(userId),
-				...targetUuids.map((uuid) => getTagRevisionKey(userId, uuid)),
-			);
 			return reply.send({ results });
 		},
 	);

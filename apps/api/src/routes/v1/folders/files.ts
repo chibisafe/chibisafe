@@ -10,13 +10,12 @@ import { folderGetFilesParamsSchema } from '@/schemas/folders.ts';
 import { paginationQuerySchema } from '@/schemas/query.ts';
 import {
 	createResponseCacheKey,
-	getCachedValue,
 	getFilesRevisionKey,
 	getFolderRevisionKey,
 	getFoldersRevisionKey,
 	getRevisionToken,
 	getViewerScope,
-	sendJsonResponse,
+	sendCachedJsonResponse,
 } from '@/util/cache.ts';
 import { markNSFWFiles } from '@/util/contentWarnings.ts';
 import { getThumbnailVersions } from '@/util/mediaCache.ts';
@@ -44,6 +43,16 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const { uuid } = request.params;
 			const { limit = 50, offset = 0 } = request.query;
 			const { userId, permissions } = request;
+			const dbFolder = db
+				.select({
+					id: folders.id,
+				})
+				.from(usersToFolders)
+				.innerJoin(folders, eq(folders.id, usersToFolders.folder_id))
+				.where(and(eq(usersToFolders.user_id, userId!), eq(folders.uuid, uuid)))
+				.get();
+			if (!dbFolder) return reply.status(404).send({ message: 'Folder not found' });
+
 			const cacheKey = createResponseCacheKey({
 				scope: getViewerScope(userId),
 				route: '/api/v1/folders/:uuid/files',
@@ -55,23 +64,13 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				),
 			});
 
-			const payload = await getCachedValue({
+			return sendCachedJsonResponse({
+				audience: 'private',
+				reply,
+				request,
 				cacheKey,
 				logger: request.log,
 				load: async () => {
-					const dbFolder = db
-						.select({
-							id: folders.id,
-						})
-						.from(usersToFolders)
-						.innerJoin(folders, eq(folders.id, usersToFolders.folder_id))
-						.where(and(eq(usersToFolders.user_id, userId!), eq(folders.uuid, uuid)))
-						.get();
-
-					if (!dbFolder) {
-						return null;
-					}
-
 					const paginationSubquery = db
 						.select({
 							fileId: filesToFolders.file_id,
@@ -152,19 +151,6 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 
 					return { count: countQuery?.count ?? 0, results: markNSFWFiles(formattedResults) };
 				},
-			});
-
-			if (!payload) {
-				return reply.status(404).send({ message: 'Folder not found' });
-			}
-
-			return sendJsonResponse({
-				audience: 'private',
-				cacheKey,
-				logger: request.log,
-				payload,
-				reply,
-				request,
 			});
 		},
 	);

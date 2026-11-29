@@ -194,6 +194,25 @@ test.each(['folder', 'tag'] as const)(
 	},
 );
 
+test.each(['folder', 'tag'] as const)('failed %s mutations preserve cache revisions', async (kind) => {
+	const { getRevisionToken, getFolderRevisionKey, getTagRevisionKey, getViewerRevisionKey } =
+		await import('@/util/cache.ts');
+	const uuid = 'absent-collection';
+	const resourceKey = kind === 'folder' ? getFolderRevisionKey : getTagRevisionKey;
+	const revisions = () => getRevisionToken(resourceKey(ownerId, uuid), getViewerRevisionKey(ownerId));
+	const before = await revisions();
+	const mutation = await request('POST', '/api/v1/file-memberships', {
+		targetType: kind,
+		operation: 'add',
+		targetUuids: [uuid],
+		fileUuids: ['absent-file'],
+	});
+	expect(mutation.json()).toMatchObject({ results: [{ status: 'failed' }] });
+	expect(await revisions()).toEqual(before);
+	expect((await request('POST', `/api/v1/${kind}s/bulk-delete`, { uuids: [uuid] })).statusCode).toBe(204);
+	expect(await revisions()).toEqual(before);
+});
+
 test('owners can edit and clear folder fields, while collaborators cannot edit or delete', async () => {
 	folder('editable');
 	const edited = await request('PATCH', '/api/v1/folders/editable', {

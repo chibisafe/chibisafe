@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import fastify from 'fastify';
-import { expect, test } from 'vite-plus/test';
+import { expect, test, vi } from 'vite-plus/test';
 import { db } from '@/db/db.ts';
 import { createResponseCacheKey, sendCachedJsonResponse } from '@/util/cache.ts';
 
@@ -45,5 +45,25 @@ test('returns a fresh body and ETag after a database write', async () => {
 	} finally {
 		await app.close();
 		db.run(sql`DROP TABLE cache_response_probe`);
+	}
+});
+
+test('evicted in-memory revisions receive a fresh token even when a batch exceeds capacity', async () => {
+	vi.stubEnv('API_CACHE_BACKEND', 'memory');
+	vi.stubEnv('API_RESPONSE_CACHE_MAX_ENTRIES', '2');
+	vi.resetModules();
+	try {
+		const { getRevisionToken, bumpRevision } = await import('@/util/cache.ts');
+		const first = await getRevisionToken('folder-a');
+		expect(await getRevisionToken('folder-a')).toEqual(first);
+		const batch = await getRevisionToken('folder-a', 'folder-b', 'folder-c');
+		expect(batch[0]).toBe(first[0]);
+		expect(await getRevisionToken('folder-a')).not.toEqual(first);
+		const current = await getRevisionToken('folder-a');
+		await bumpRevision('folder-a');
+		expect(await getRevisionToken('folder-a')).not.toEqual(current);
+	} finally {
+		vi.unstubAllEnvs();
+		vi.resetModules();
 	}
 });

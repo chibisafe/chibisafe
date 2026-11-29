@@ -9,13 +9,12 @@ import { paginationQuerySchema } from '@/schemas/query.ts';
 import { tagGetFilesParamsSchema } from '@/schemas/tags.ts';
 import {
 	createResponseCacheKey,
-	getCachedValue,
 	getFilesRevisionKey,
 	getRevisionToken,
 	getTagRevisionKey,
 	getTagsRevisionKey,
 	getViewerScope,
-	sendJsonResponse,
+	sendCachedJsonResponse,
 } from '@/util/cache.ts';
 import { loadTaggedFiles } from '@/util/taggedFiles.ts';
 
@@ -41,6 +40,15 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const { uuid } = request.params;
 			const { limit = 50, offset = 0 } = request.query;
 			const { userId, permissions } = request;
+			const dbTag = db
+				.select({
+					id: tags.id,
+				})
+				.from(tags)
+				.where(and(eq(tags.user_id, userId!), eq(tags.uuid, uuid)))
+				.get();
+			if (!dbTag) return reply.status(404).send({ message: 'Tag not found' });
+
 			const cacheKey = createResponseCacheKey({
 				scope: getViewerScope(userId),
 				route: '/api/v1/tags/:uuid/files',
@@ -52,43 +60,20 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				),
 			});
 
-			const payload = await getCachedValue({
+			return sendCachedJsonResponse({
+				audience: 'private',
+				reply,
+				request,
 				cacheKey,
 				logger: request.log,
-				load: async () => {
-					const dbTag = db
-						.select({
-							id: tags.id,
-						})
-						.from(tags)
-						.where(and(eq(tags.user_id, userId!), eq(tags.uuid, uuid)))
-						.get();
-
-					if (!dbTag) {
-						return null;
-					}
-
-					return loadTaggedFiles({
+				load: async () =>
+					loadTaggedFiles({
 						tagIds: [dbTag.id],
 						userId: userId!,
 						canManageFiles: Boolean(permissions?.canManageFiles),
 						limit,
 						offset,
-					});
-				},
-			});
-
-			if (!payload) {
-				return reply.status(404).send({ message: 'Tag not found' });
-			}
-
-			return sendJsonResponse({
-				audience: 'private',
-				cacheKey,
-				logger: request.log,
-				payload,
-				reply,
-				request,
+					}),
 			});
 		},
 	);

@@ -49,7 +49,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				scope: getViewerScope(userId),
 				route: '/api/v1/tags/:uuid',
 				query: { uuid },
-				revisions: await getRevisionToken(getTagsRevisionKey(userId), getTagRevisionKey(userId, uuid)),
+				revisions: await getRevisionToken(getTagsRevisionKey(userId)),
 			});
 
 			const payload = await getCachedValue({

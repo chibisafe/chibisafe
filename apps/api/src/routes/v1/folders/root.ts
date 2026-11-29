@@ -47,7 +47,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				scope: getViewerScope(userId),
 				route: '/api/v1/folders/:uuid',
 				query: { uuid },
-				revisions: await getRevisionToken(getFoldersRevisionKey(userId), getFolderRevisionKey(userId, uuid)),
+				revisions: await getRevisionToken(getFoldersRevisionKey(userId)),
 			});
 
 			const payload = await getCachedValue({
