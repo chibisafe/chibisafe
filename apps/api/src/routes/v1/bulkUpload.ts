@@ -122,7 +122,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 						.all();
 					await removeDeletedFiles(removed, []);
 				}
-				if (error instanceof UploadPolicyError) {
+				if (error instanceof UploadPolicyError || error instanceof UploadTargetAccessError) {
 					return reply.status(error.statusCode).send({ message: error.message });
 				}
 				throw error;

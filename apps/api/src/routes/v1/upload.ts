@@ -125,7 +125,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					ip,
 				});
 			} catch (error) {
-				if (error instanceof UploadPolicyError) {
+				if (error instanceof UploadPolicyError || error instanceof UploadTargetAccessError) {
 					return reply.status(error.statusCode).send({ message: error.message });
 				}
 				throw error;

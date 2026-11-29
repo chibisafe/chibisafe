@@ -397,7 +397,16 @@ export function insertFile({
 					.returning({ id: fileMetadata.id })
 					.get();
 
-				if (folderId) {
+				if (folderId !== undefined) {
+					const membership =
+						userId === undefined
+							? undefined
+							: tx
+									.select({ folderId: usersToFolders.folder_id })
+									.from(usersToFolders)
+									.where(and(eq(usersToFolders.folder_id, folderId), eq(usersToFolders.user_id, userId)))
+									.get();
+					if (!membership) throw new UploadTargetAccessError('Folder not found', 404);
 					tx.insert(filesToFolders).values({ file_id: returningFile.id, folder_id: folderId }).run();
 					tx.update(folders).set({ updated_at: new Date() }).where(eq(folders.id, folderId)).run();
 				}

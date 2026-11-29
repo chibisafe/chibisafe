@@ -346,6 +346,33 @@ test('collaborators can leave but cannot manage others or sharing; nonmembers ca
 	expect((await request('DELETE', `${path}/collaborators/owner`)).statusCode).toBe(400);
 });
 
+test('file insertion rolls back when a resolved folder membership has been removed', async () => {
+	const { insertFile, resolveUploadTargets } = await import('@/util/processFile.ts');
+	const { files } = await import('@/db/schema/files.ts');
+	const row = db
+		.insert(tables.folders)
+		.values({ uuid: 'revoked-upload', name: 'Uploads', user_id: memberId })
+		.returning()
+		.get()!;
+	db.insert(tables.usersToFolders).values({ folder_id: row.id, user_id: ownerId }).run();
+	const target = await resolveUploadTargets({ folderUuid: row.uuid, userId: ownerId });
+	const removal = await request('DELETE', `/api/v1/folders/${row.uuid}/collaborators/owner`, undefined, memberCookie);
+	expect(removal.statusCode, removal.body).toBe(204);
+	expect(() =>
+		insertFile({
+			...target,
+			userId: ownerId,
+			uuid: 'revoked-file',
+			identifier: 'revoked-file',
+			filename: 'revoked-file.txt',
+			fileSize: 1,
+			hash: 'revoked-file',
+		}),
+	).toThrow('Folder not found');
+	expect(db.select().from(files).where(eq(files.uuid, 'revoked-file')).get()).toBeUndefined();
+	expect(db.select().from(tables.filesToFolders).where(eq(tables.filesToFolders.folder_id, row.id)).all()).toEqual([]);
+});
+
 test('ownership is sufficient to remove a collaborator even without an owner membership row', async () => {
 	const row = folder('owner-without-membership', false);
 	db.insert(tables.usersToFolders).values({ folder_id: row.id, user_id: memberId }).run();
