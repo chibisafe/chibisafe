@@ -1,0 +1,4 @@
+*.pem
+# Public test-only localhost TLS fixtures.
+!/tests/fixtures/http2-test-cert.pem
+!/tests/fixtures/http2-test-key.pem

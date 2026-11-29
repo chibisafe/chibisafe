@@ -56,6 +56,12 @@ git-info.js
 **/playwright-report
 database
 uploads
+/migration-output
+/v6
+/docker/compose.env
+/apps/frontend/.tanstack
+/apps/frontend/docs
+/apps/frontend/tests
 .commitlintrc
 .lintstagedrc.js
 .lintstagedrc.cjs
@@ -64,4 +70,3 @@ README.md
 LICENSE
 tsconfig.eslint.json
 .vite-hooks
-docker

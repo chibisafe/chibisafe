@@ -1,16 +1,73 @@
-# Files
+<p align="center">
+  <img src="apps/frontend/public/og/site.png" width="900" alt="Chibisafe. Your files, your space.">
+</p>
 
-Self-hosted file library with a Fastify API and SQLite database. The workspace uses pnpm 12 and Node 26 LTS (26.13 or later).
+<p align="center">
+  <a href="#whats-new-in-v7"><img src="https://img.shields.io/badge/chibisafe-v7-4169e1?style=flat-square" alt="Chibisafe v7"></a>
+  <a href="apps/api/package.json"><img src="https://img.shields.io/badge/API%20license-Apache%202.0-blue?style=flat-square" alt="API license Apache 2.0"></a>
+  <a href="https://discord.gg/5g6vgwn"><img src="https://img.shields.io/badge/Chat%20%2F%20Support-Discord-5865F2?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Chat and support on Discord"></a>
+  <a href="https://www.patreon.com/pitu"><img src="https://img.shields.io/badge/Support-Patreon-ff424d?style=flat-square&amp;logo=patreon&amp;logoColor=white" alt="Support Chibisafe on Patreon"></a>
+  <a href="https://buymeacoffee.com/kana"><img src="https://img.shields.io/badge/Support-Buy%20me%20a%20coffee-ffdd00?style=flat-square&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support Chibisafe on Buy Me a Coffee"></a>
+</p>
+
+# Chibisafe
+
+## What is Chibisafe?
+
+Chibisafe is a self-hosted file library and sharing service. Upload a screenshot, video, document, or archive and get a link you can send to anyone. Organize your files with folders and tags, browse them in a media gallery, or share a collection with one link.
+
+Run it as a personal library, an invite-only instance, or a public uploader. Manage accounts, quotas, upload rules, and instance settings from the dashboard.
+
+## Features
+
+- **Upload and share.** Drop files into the library or a collection, share direct links, and download shared folders as ZIP archives when enabled.
+- **Browse your media.** Switch between masonry and list views, preview images, video, audio, and text, and filter files by name, type, date, or tags.
+- **Organize in bulk.** Select multiple files to update folder and tag memberships or delete them together.
+- **Manage your instance.** Configure registration and anonymous uploads, issue invitations, assign roles and quotas, and quarantine files from the admin dashboard.
+- **Connect your tools.** Generate a ShareX configuration from the dashboard or integrate other uploaders using API keys and the REST API.
+
+## What's new in v7?
+
+- **Rebuilt library and upload queue.** Paste files from the clipboard, resume interrupted uploads, and follow upload progress and thumbnail status.
+- **Collaborative folders and richer shares.** Add collaborators to a folder, set expiry dates on public links, and share links with generated social previews. Sensitive folders can hide previews until the viewer chooses to reveal them.
+- **Source and creator details.** Record a source link or reference, creator, publication date, and notes. Find related uploads by source or creator.
+- **Account and access controls.** Sign in with passkeys, manage active sessions, scope API keys, and review administrative actions in the audit log.
+- **Statistics and automation.** See your library's storage, upload activity, and duplicates. The API also includes an [OAuth-protected MCP server](#api-keys) for scoped access from compatible clients.
+
+---
+
+## Install with Docker
+
+Chibisafe runs in one image from Docker Hub (`chibisafe/chibisafe`) or GHCR (`ghcr.io/chibisafe/chibisafe`). The container applies SQLite migrations and starts the application on HTTP port 24424.
+
+Copy the [example environment file](docker/compose.env.example) to `chibisafe.env`. Set `PUBLIC_ORIGIN`, `INSTANCE_ADMIN_USERNAME`, and `INSTANCE_ADMIN_PASSWORD`, and use `openssl rand -hex 32` to generate `JWT_SECRET`. Replace `v7.0.0` below with the v7 release tag you want to deploy.
+
+```sh
+docker run -d --name chibisafe --restart unless-stopped \
+  --env-file chibisafe.env \
+  -p 127.0.0.1:24424:24424 \
+  -v chibisafe-database:/app/database \
+  -v chibisafe-uploads:/app/uploads \
+  ghcr.io/chibisafe/chibisafe:v7.0.0
+```
+
+Point your HTTPS reverse proxy at port 24424. The [Docker deployment guide](apps/frontend/docs/docker.md) covers proxy settings, Compose, and builds from source.
+
+### Migrate from v6
+
+The bundled `migrate-v6` service reads your v6 database and media through read-only mounts. It exports a fresh v7 SQLite database, a consistent v6 backup, and a migration report. Follow the [v6 migration guide](apps/frontend/docs/docker.md#export-a-v6-database) to prepare the export and move your uploads.
 
 ## Development
 
+Use Node.js 26.13 or later within Node 26 and pnpm 12.16.1.
+
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm db:migrate
 pnpm dev
 ```
 
-The API listens on `http://localhost:3001`. The checked-in development environment files provide local defaults. Set `DATABASE_FILE` to use a different SQLite database; the default is `database/local.db` at the repository root.
+The frontend runs at `http://localhost:24424` and the API runs at `http://localhost:3001`. The checked-in API development environment provides local defaults. Use `DATABASE_FILE` to select a different SQLite database. The default is `database/local.db` at the repository root.
 
 ```sh
 pnpm build
@@ -18,20 +75,29 @@ pnpm lint
 pnpm test
 ```
 
-The API serves its interactive reference at `/api/docs` and the OpenAPI document at `/api/docs/json`.
-
-Shared dependency versions live in the workspace catalog. Drizzle ORM and Kit use the same 1.0 RC version. Create migrations with `pnpm db:generate descriptive_name`; the name is required, and each migration lives in a timestamped folder under `apps/api/drizzle`.
-
-The workspace uses TypeScript 7. Vite+ supplies the TypeScript Go checker for static checks. Node types use version 26 to match the runtime images.
+The API reference is available at `/api/docs` and its OpenAPI document at `/api/docs/json`. See [frontend development](apps/frontend/docs/development.md) for API overrides, package-level checks, and standalone builds.
 
 ## Architecture
 
-- `apps/api`: Fastify REST API, Zod request/response schemas, OpenAPI, Drizzle ORM, SQLite, file processing, and authentication. Password and passkey login share the same session cookie.
-- `docker/` and `docker-compose.coolify.yml`: production images and Coolify service definition. The API uses `pnpm deploy` and has a separate migration target.
+- **Frontend** ([`apps/frontend`](apps/frontend)) uses TanStack Start, React, Vite, and Nitro. It serves the UI, proxies browser API requests, and forwards clean media URLs to the API.
+- **API** ([`apps/api`](apps/api)) uses Fastify, Zod, Drizzle ORM, and SQLite. It owns authorization, storage, uploads, and background media processing.
+- **Deployment** uses the [full-stack Compose configuration](docker/compose.yml). One image starts the frontend and a loopback-only API. The container applies database migrations before starting either process.
 
-The API owns database access and authorization. Database models live in `apps/api/src/db/schema` and HTTP schemas in `apps/api/src/schemas`.
+Database models live in [`apps/api/src/db/schema`](apps/api/src/db/schema). HTTP schemas live in [`apps/api/src/schemas`](apps/api/src/schemas). For more detail, see the [frontend architecture notes](apps/frontend/docs/architecture.md) and [feature documentation](apps/frontend/docs/README.md).
 
-## API caching
+### Development tooling
+
+Shared dependency versions live in the pnpm workspace catalog. Drizzle ORM and Kit use the same release candidate. Create a migration with `pnpm db:generate descriptive_name`. Each migration lives in a timestamped folder under `apps/api/drizzle`.
+
+The API uses TypeScript 7 and Vite+ for type checking, formatting, and tests. The frontend uses TypeScript, Vite, Biome, and Node's test runner. Run `pnpm test:coverage` for API coverage, or `pnpm exec vp run --no-cache -r build` to force a workspace build.
+
+Vite+ also manages Git hooks. The pre-commit hook formats and lints staged files according to the workspace configuration, then runs workspace type checks and builds. The commit-message hook validates commit messages. Set `VP_GIT_HOOKS=0` when installing in CI or containers.
+
+When upgrading a checkout whose `core.hooksPath` still points to Husky, run `git config --unset core.hooksPath` and then `pnpm run prepare` to install the Vite+ dispatcher.
+
+## API and operations reference
+
+### API caching
 
 Search results and public shared-folder summaries and file pages use the existing API response cache. `API_CACHE_BACKEND` selects `memory` by default, or `redis` or `cloudflare`. `API_RESPONSE_CACHE_TTL_SECONDS` defaults to 300; `API_RESPONSE_CACHE_ENABLED=false` bypasses response caching.
 
@@ -43,15 +109,13 @@ Internal `getSetting()` calls share one parsed settings snapshot in each API pro
 
 Both response caches and the internal settings snapshot use the SQLite change token. Writes from this process or another database connection invalidate their entries, including direct metadata, membership, or settings edits. The token covers the whole database, so unrelated writes also cause cache misses.
 
-## File lists
+### File lists
 
 `GET /api/v1/files` uses `scope=personal` by default. Use `scope=all` to list every file or `scope=uploader&uploaderUuid=<uuid>` to list one uploader's files. All-files scope requires `canManageFiles`; uploader scope requires `canManageUsers`. The response includes the selected `user` for uploader scope. Use `sort=newest|oldest|name-asc|name-desc|largest|smallest` to sort before pagination; the default is `newest`. The optional `ip` parameter filters within the selected scope; using it with uploader scope also requires `canManageFiles`. The `admin=true` query parameter and `GET /api/v1/users/:uuid/files` route are removed.
 
 `POST /api/v1/search` accepts the same scopes in its JSON body as `{"scope":{"kind":"all"}}` or `{"scope":{"kind":"uploader","uploaderUuid":"<uuid>"}}`. Omit `scope` to search your own files. Search applies filename, type, upload date, IP address, and sort options before pagination, and `count` reports the number of matching files. Use `{"ip":"192.0.2.1"}` for your own uploads, or combine `ip` with `scope`. In a shared folder, users without `canManageFiles` can search by IP only among files they uploaded. Searching one uploader by IP requires both `canManageUsers` and `canManageFiles`; searching all files by IP requires `canManageFiles`.
 
-For deployment and upgrades, see [the Coolify runbook](ops/coolify/README.md).
-
-## Invitations
+### Invitations
 
 Users with `canManageUsers` can issue and revoke invitations. Each invitation creates one account with the normal user role.
 
@@ -74,7 +138,7 @@ Copy the code when it is created. Recipients submit it as `inviteCode` with a us
 
 Run `pnpm db:migrate` before starting this version. The invite migration hashes existing codes while preserving their validity and redemption state, and removes old invite codes from audit metadata. Use the repository migration command (also used by the deployment migration image), which supplies the hash function required by the migration. The API returns `inviteCode` only from invite creation; invite reads no longer return `identifier`. `DELETE /api/v1/invites/:uuid` now revokes an invitation while retaining its history.
 
-## Folder sharing and sensitive content
+### Folder sharing and sensitive content
 
 Creating public folder links requires `canCreateFolderLinks`. Clients can read public metadata at `/api/v1/folders/public/:shareIdentifier`. Revoking a share preserves direct file URLs.
 
@@ -84,9 +148,9 @@ Collaborators can view the folder, add and remove their own files, and leave the
 
 Folders support a sensitive-content flag for clients displaying previews.
 
-## API keys
+### API keys
 
-For delegated access from ChatGPT or another MCP client, use the [OAuth-protected MCP server](docs/security/mcp.md). It exposes named read and write tools, per-user consent, and revocable connections at `/api/oauth/connections`.
+The [OAuth-protected MCP server](docs/security/mcp.md) exposes scoped tools, per-user consent, and revocable connections at `/api/oauth/connections`. The frontend routes MCP, OAuth, and OAuth discovery requests on the public origin to the API.
 
 Create a named API key and copy its secret immediately. Send it in the `X-API-Key` request header.
 
@@ -96,7 +160,7 @@ Selected capabilities are intersected with the account's current role permission
 
 Key creation now returns a one-time `key` field. List and update responses include `inheritsPermissions` to distinguish inherited permissions from an explicit empty `scope`. Send `scope: null` to inherit permissions, or an array to select capabilities. Only hashes are stored, and key-management responses disable caching. No database migration is required for this change.
 
-## User and role administration
+### User and role administration
 
 Managing users requires `canManageUsers`. Assigning roles requires `canManageRoles`; leaving roles unselected during account creation assigns the default `user` role, while clearing an existing account's selection removes its roles.
 
@@ -104,31 +168,31 @@ Roles support named permission sets and storage quotas in bytes, MiB, GiB, or un
 
 **Purge content** requires both `canManageUsers` and `canManageFiles` and confirmation by typing the username. It deletes that user's owned files, folders, and tags, including their files in other people's shared collections, but preserves the account and files owned by other users. Purges are audited and invalidate affected usage and collection caches. There is no database migration for these changes.
 
-## Audit log
+### Audit log
 
 Accounts with `canManageUsers` can filter audit events by action, target type, actor user ID, and inclusive UTC dates.
 
 System events and events whose actor or API key has been deleted remain readable. This displays the API's recorded events, not a complete history of every file operation. API-key event IDs now use the key's public UUID, pagination has deterministic ordering, and audit responses disable caching. The instance secret is redacted from historical settings-event responses and from new audit records. No migration is required.
 
-## Quarantine
+### Quarantine
 
 Accounts with the Manage all files permission (`canManageFiles`) can quarantine and restore files.
 
 Quarantine preserves folder and tag membership, replaces library previews with an unavailable indicator, excludes collection covers and ZIP exports, and records quarantine, restore, and bulk-delete actions in the audit log. Restoring makes the original links available again. Previously downloaded or externally cached copies cannot be recalled.
 
-## IP bans
+### IP bans
 
 Accounts with `canManageIPBans` can manage bans for exact IPv4 and IPv6 addresses. Network ranges are not supported. Bans block uploads and authentication from the address; existing files remain available.
 
 **Purge uploads** also requires `canManageFiles`. It permanently removes all uploads recorded against the address, including anonymous and quarantined files, while keeping the ban active. Review the uploads first, then type the address to confirm. Creation, edits, unbanning, and purging are recorded in the audit log.
 
-## Thumbnail regeneration
+### Thumbnail regeneration
 
 Quarantined files, unsupported formats, and files the caller cannot manage are skipped.
 
 The bulk regeneration API returns HTTP 200 with `regenerated`, `failed`, and `skipped` UUID arrays. It accepts up to 1,000 UUIDs and requires ownership or `canManageFiles`. Thumbnail generation must be enabled in settings, and FFmpeg must be available to the API.
 
-## File sources
+### File sources
 
 Files can store an optional free-form source, such as a post URL, artwork URL, artist name, or archive reference. Send `source` as a text field with `POST /api/v1/upload`, or as a JSON property when creating `POST /api/v1/upload-sessions`. Resumable uploads preserve it until completion. Existing clients can omit the field. Bulk upload does not accept source metadata.
 
@@ -155,19 +219,19 @@ Source text supports a case-insensitive substring match or an exact, case-sensit
 
 `POST /api/v1/search` accepts `source: { "kind": "contains", "value": "artist" }`, or `source: { "kind": "exact", "value": "https://example.com/post/123" }`, plus optional `sourceDomain: "example.com"` and `sourceCreator: { "kind": "exact", "value": "Artist name" }` filters. Creator filters support `contains` and `exact`; both ignore case. These filters apply before counting and pagination and use the existing search scope permissions. The MCP `files_search` tool accepts the same fields. Existing sources remain searchable without reindexing.
 
-## Resumable uploads
+### Resumable uploads
 
 Resumable uploads use chunks. Sessions expire after 24 hours.
 
-## URL uploads and media limits
+### URL uploads and media limits
 
 `POST /api/v1/upload-from-url` requires upload permission and accepts public HTTPS URLs on port 443. Downloads have a two-minute deadline, including DNS resolution, at most three redirects, and a 90 MiB limit or the lower instance limit. Each redirect is validated and each connection uses a pinned public IP address. The API permits four URL uploads at once, with at most two per account. Excess requests return `429` with `Retry-After: 5`.
 
 Post-processing and thumbnail generation each permit two active jobs and 32 queued jobs per API process. Queue overflow marks processing as failed; the stored file remains available for retry. FFmpeg uses an allowlist of input formats and the local-file protocol, rejects frames above 40 million pixels, and limits each invocation to 30 seconds with forced termination after one additional second. Thumbnails fit within 320 × 320 pixels. Large or unsupported media can remain stored even when preview generation fails.
 
-The Coolify and staging Compose definitions cap the API container at 256 processes and threads, 1 GiB of memory, and two CPUs. These limits take effect when the API container is recreated. Deployments outside these Compose definitions need equivalent runtime limits.
+The full-stack Compose configuration caps the application container at 256 processes and threads, 1 GiB of memory, and two CPUs. These limits take effect when the API container is recreated.
 
-## Live processing updates
+### Live processing updates
 
 The API emits upload assembly and file-processing events.
 
@@ -175,20 +239,6 @@ Preview processing status is stored in file metadata and returned by file lists,
 
 The processing-status change includes a database migration. Run the normal API migration command before starting the updated server.
 
-### Development tooling
+## Contributors
 
-Vite+ provides the build, test, lint, and format commands. Run `pnpm test`,
-`pnpm test:coverage`, `pnpm lint`, or `pnpm format` from the workspace root.
-Lint and formatting settings live inline in the root and package `vite.config.ts` files,
-including the Neon presets and package-specific rules. Vite+ also manages the Git hooks in `.vite-hooks`: pre-commit
-formats and lints staged files, then runs workspace type checks and builds. The commit-msg hook validates the commit message.
-`pnpm install` installs the hook dispatcher; set `VP_GIT_HOOKS=0` to skip it in CI or containers.
-When upgrading an existing checkout using Husky, run `git config --unset core.hooksPath`
-once, then `pnpm run prepare` to install the Vite+ dispatcher.
-
-Keep `vite-plus`, the Vite core override, and `@vitest/coverage-v8` aligned when upgrading.
-`build:check` uses Vite+ type checking. TypeScript 7 provides editor tooling. `tsx` runs the API in development and production.
-
-Workspace commands use `vp run`. Type-check tasks are cached; changing their inputs
-invalidates the cache. Dev servers, database commands,
-formatting, and tests run without task caching. Use `pnpm exec vp run --no-cache -r build` to force a build.
+Chibisafe was created by [Pitu](https://github.com/Pitu). See [everyone who has contributed](https://github.com/chibisafe/chibisafe/graphs/contributors).

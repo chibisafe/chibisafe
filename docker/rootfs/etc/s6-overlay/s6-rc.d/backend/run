@@ -1,0 +1,6 @@
+#!/command/with-contenv sh
+set -eu
+export TRUSTED_ORIGINS="${TRUSTED_ORIGINS:-$PUBLIC_ORIGIN}"
+exec /command/s6-notifyoncheck -d -n 0 -t 6000 \
+	-c 'node /usr/local/lib/chibisafe/check-http.mjs http://127.0.0.1:3001/api/ready' \
+	/command/s6-setuidgid node /command/cd /app/apps/api node --import=tsx src/main.ts

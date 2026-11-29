@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/local/lib/chibisafe/service-finish.sh "$@"

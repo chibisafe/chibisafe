@@ -1,0 +1,43 @@
+'use client';
+
+import { login } from '@/actions/login';
+import { Link } from '@/components/Link';
+import { PasskeyLoginButton } from '@/components/PasskeyLoginButton';
+import { useActionState } from 'react';
+import { Button } from './ui/Button';
+import { TextField } from './ui/TextField';
+
+export const LoginForm = ({ redirectPath }: { readonly redirectPath: string }) => {
+	const [state, formAction, isPending] = useActionState(login, { error: null });
+
+	return (
+		<form action={formAction} className="flex w-full max-w-md flex-col gap-4 card p-6 sm:p-8">
+			<h1 className="text-2xl font-semibold text-highlight">Welcome back</h1>
+			<input type="hidden" name="redirect_url" value={redirectPath} />
+			{state.error ? (
+				<p role="alert" className="text-sm text-red-600">
+					{state.error}
+				</p>
+			) : null}
+			<TextField label="Username" name="username" autoComplete="username" isRequired />
+			<TextField
+				label="Password"
+				type="password"
+				isRevealable
+				name="password"
+				autoComplete="current-password"
+				isRequired
+			/>
+			<Button type="submit" variant="filled" isDisabled={isPending}>
+				{isPending ? 'Logging in...' : 'Login'}
+			</Button>
+			<PasskeyLoginButton redirectPath={redirectPath} isDisabled={isPending} />
+			<Link
+				href={`/auth/register?${new URLSearchParams({ redirect_url: redirectPath })}`}
+				className="text-center text-sm text-accent"
+			>
+				Create an account
+			</Link>
+		</form>
+	);
+};

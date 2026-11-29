@@ -1,0 +1,171 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./components.css";
+
+@plugin "@tailwindcss/forms";
+@plugin 'tailwindcss-react-aria-components';
+
+@theme {
+	--font-fallback: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+		"Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--font-noto-sans: "Noto Sans Variable", var(--font-fallback);
+	--font-inter: "Inter Variable", var(--font-fallback);
+
+	--color-background: #101114;
+	--color-card: hsl(240, 8%, 10%);
+	--color-accent: #a8ccf0;
+	--color-accent-hover: #c4dff8;
+
+	--color-default: hsl(240, 9%, 59%);
+	--color-highlight: hsl(240, 9%, 86%);
+
+	--color-border: hsl(240, 8%, 13%);
+	--color-input: hsl(240, 8%, 12%);
+
+	--shadow-floating: inset 0 1px 0 rgb(255 255 255 / 5%), 0 2px 3px
+		rgb(0 0 0 / 20%), 0 8px 20px -8px rgb(0 0 0 / 45%);
+
+	--color-divider: hsl(240, 8%, 30%);
+
+	--shadow-base-sm: 0 1px 4px 0 #19191929;
+	--shadow-base-md: 0 3px 3px 0 #19191929;
+	--shadow-base-lg: 0 3px 6px 0 #1919193d;
+	--shadow-base-xl: 0 6px 6px 0 #1919193d;
+	--shadow-base-2xl: 0 8px 8px 0 #19191952;
+
+	--color-base-neutral-0: #ffffff;
+	--color-base-neutral-40: #fcfcfc;
+	--color-base-neutral-60: #fafafa;
+	--color-base-neutral-80: #f0f0f0;
+	--color-base-neutral-100: #e6e6e6;
+	--color-base-neutral-200: #cccccc;
+	--color-base-neutral-300: #b3b3b3;
+	--color-base-neutral-400: #999999;
+	--color-base-neutral-500: #808080;
+	--color-base-neutral-600: #666666;
+	--color-base-neutral-700: #4c4c4c;
+	--color-base-neutral-800: #333333;
+	--color-base-neutral-900: #191919;
+
+	--color-base-tangerine-100: #fdefd2;
+	--color-base-tangerine-200: #fce0a5;
+	--color-base-tangerine-300: #fad078;
+	--color-base-tangerine-400: #f9c14b;
+	--color-base-tangerine-500: #f7b11e;
+	--color-base-tangerine-600: #c68e18;
+	--color-base-tangerine-700: #946a12;
+	--color-base-tangerine-800: #63470c;
+	--color-base-tangerine-900: #312306;
+
+	--color-base-sunset-100: #ffe1df;
+	--color-base-sunset-200: #ffc3bf;
+	--color-base-sunset-300: #ffa69e;
+	--color-base-sunset-400: #ff887e;
+	--color-base-sunset-500: #ff6a5e;
+	--color-base-sunset-600: #cc554b;
+	--color-base-sunset-700: #994038;
+	--color-base-sunset-800: #662a26;
+	--color-base-sunset-900: #331513;
+
+	--shadow-base-sm: 0 1px 4px 0 #19191929;
+	--shadow-base-md: 0 3px 3px 0 #19191929;
+	--shadow-base-lg: 0 3px 6px 0 #1919193d;
+	--shadow-base-xl: 0 6px 6px 0 #1919193d;
+	--shadow-base-2xl: 0 8px 8px 0 #19191952;
+}
+
+html {
+	color-scheme: dark;
+	/* @apply text-highlight; */
+	/* @apply font-inter; */
+	/* @apply font-medium; */
+
+	::selection {
+		color: rgb(17, 17, 17);
+		background: rgb(255, 255, 255);
+	}
+}
+
+@layer base {
+	* {
+		font-family: var(--font-noto-sans);
+		font-feature-settings: "rlig", "calt";
+		font-variation-settings: "opsz" 850;
+		text-rendering: optimizeLegibility;
+
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(
+				in srgb,
+				var(--color-default) 70%,
+				var(--color-background)
+			)
+			transparent;
+		font-weight: 500;
+		color: var(--color-highlight);
+	}
+}
+
+/* Older WebKit/Chromium engines do not support the standard scrollbar colors. */
+@supports not (scrollbar-color: auto) {
+	@layer base {
+		::-webkit-scrollbar {
+			width: 8px;
+			height: 8px;
+		}
+
+		::-webkit-scrollbar-track,
+		::-webkit-scrollbar-corner {
+			background: transparent;
+		}
+
+		::-webkit-scrollbar-thumb {
+			border: 2px solid transparent;
+			border-radius: 999px;
+			background: var(--color-default);
+			background-clip: padding-box;
+		}
+
+		::-webkit-scrollbar-thumb:hover {
+			background-color: var(--color-highlight);
+		}
+	}
+}
+
+@media (forced-colors: active) {
+	html {
+		color-scheme: light dark;
+	}
+
+	* {
+		scrollbar-color: auto;
+	}
+}
+
+@utility scrollbar-hidden {
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+@layer components {
+	.card {
+		@apply bg-card border shadow-floating rounded-lg;
+		border-color: rgb(255 255 255 / 7%);
+	}
+}
+
+table > tbody[data-empty] {
+	text-align: center;
+	font-style: italic;
+	tr > td {
+		padding-top: 3rem;
+		padding-bottom: 2rem;
+	}
+}
+
+/* Toast descendants must inherit Sonner's foreground instead of the global text color. */
+[data-sonner-toast] * {
+	color: inherit;
+}

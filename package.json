@@ -20,7 +20,7 @@
 	"scripts": {
 		"build": "vp run -r build",
 		"dev": "vp run -r --parallel dev",
-		"test": "vp test run --project api-unit",
+		"test": "pnpm run test:unit && pnpm --filter @chibisafe/frontend test",
 		"test:unit": "vp test run --project api-unit",
 		"test:coverage": "vp test run --coverage --project api-unit",
 		"db:generate": "vp run @files/api#db:generate",

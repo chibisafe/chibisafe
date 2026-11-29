@@ -20,6 +20,7 @@ catalog:
   vite-plus: '1.4.0'
   zod: '^4.6.7'
 allowBuilds:
+  '@biomejs/biome': true
   better-sqlite3: true
   esbuild: true
   sharp: true
@@ -27,8 +28,17 @@ allowBuilds:
   unrs-resolver: true
 
 overrides:
-  'vite@*': npm:@voidzero-dev/vite-plus-core@1.4.0
+  # Keep Vite+ tests on its Vite core while the frontend uses the upstream Vite CLI.
+  '@vitest/browser>vite': npm:@voidzero-dev/vite-plus-core@1.4.0
+  '@vitest/browser-preview>vite': npm:@voidzero-dev/vite-plus-core@1.4.0
+  '@vitest/mocker>vite': npm:@voidzero-dev/vite-plus-core@1.4.0
+  'vitest>vite': npm:@voidzero-dev/vite-plus-core@1.4.0
   'vitest@*': 5.0.5
+  '@redocly/openapi-core>js-yaml': ^4.3.2
+  '@redocly/openapi-core>minimatch': ^5.1.8
+  'minimatch@5>brace-expansion': ^2.1.7
+  'recharts>lodash': ^4.18.1
+  'xmlbuilder2>js-yaml': ^4.3.2
 
 # Vite+ core uses the toolchain version rather than Vite's version.
 peerDependencyRules:

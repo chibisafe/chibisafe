@@ -53,11 +53,19 @@ export default {
 			'**/node_modules/**',
 			'**/.output/**',
 			'apps/api/drizzle/**',
+			'apps/frontend/**',
 		],
 	},
 	lint: {
 		extends: [common, node, typescript, prettier],
-		ignorePatterns: ['**/node_modules/**', '**/dist/**', '**/coverage/**', '**/.output/**', 'apps/api/drizzle/**'],
+		ignorePatterns: [
+			'**/node_modules/**',
+			'**/dist/**',
+			'**/coverage/**',
+			'**/.output/**',
+			'apps/api/drizzle/**',
+			'apps/frontend/**',
+		],
 		rules: {
 			'no-restricted-globals': 0,
 			'typescript/method-signature-style': 0,

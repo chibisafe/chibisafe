@@ -39,6 +39,10 @@ playwright-report/
 .vitest-attachments/
 /database/
 /uploads/
+/v6/
+/migration-output/
+/docker/compose.env
+.tanstack/
 
 # pnpm
 .pnp.*

@@ -1,0 +1,38 @@
+{
+	"files": {
+		"ignoreUnknown": false,
+		"ignore": [
+			"node_modules",
+			".next",
+			".output",
+			"src/routeTree.gen.ts",
+			"src/utils/openapiSchema.ts"
+		]
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"recommended": true,
+			"style": {
+				"noNonNullAssertion": "off"
+			}
+		}
+	},
+	"formatter": {
+		"enabled": true,
+		"useEditorconfig": true
+	},
+	"javascript": {
+		"globals": ["window"],
+		"formatter": {
+			"arrowParentheses": "asNeeded",
+			"bracketSpacing": true,
+			"jsxQuoteStyle": "double",
+			"quoteStyle": "single",
+			"quoteProperties": "asNeeded",
+			"semicolons": "always",
+			"trailingCommas": "none",
+			"lineWidth": 120
+		}
+	}
+}

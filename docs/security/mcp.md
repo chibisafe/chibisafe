@@ -4,9 +4,9 @@ Files exposes a remote MCP server at `https://files.example.com/api/mcp`. It sup
 
 ## Deploy the server
 
-1. Set `PUBLIC_ORIGIN` to the public HTTPS API origin, such as `https://files.example.com`. Keep `TRUSTED_ORIGINS` configured for browser access as described in the [Coolify runbook](../../ops/coolify/README.md).
-2. Run `pnpm db:migrate` before starting the updated API. The `oauth_mcp` migration adds OAuth clients, consent requests, grants, authorization codes, and tokens.
-3. Route the public HTTPS origin to the API on port 3001.
+1. Set `PUBLIC_ORIGIN` to the public HTTPS origin, such as `https://files.example.com`, in the [Chibisafe deployment](../../apps/frontend/docs/docker.md).
+2. Start the Chibisafe container. It applies the database migrations before starting the API, including the OAuth tables.
+3. Forward the public HTTPS origin to the application on port 24424. The frontend handles the MCP, OAuth, and discovery paths.
 4. Check `https://files.example.com/.well-known/oauth-protected-resource/api/mcp` and `https://files.example.com/.well-known/oauth-authorization-server`. Both return JSON. An unauthenticated request to `/api/mcp` returns HTTP 401 with a `WWW-Authenticate` discovery header.
 
 HTTP loopback origins are supported in development. Hosted chat apps need a reachable HTTPS deployment.

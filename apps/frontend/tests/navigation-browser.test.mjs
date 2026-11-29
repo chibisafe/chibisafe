@@ -1,0 +1,233 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+// Opt in against tests/fixtures/navigation-backend.mjs and an isolated production frontend.
+const baseURL = process.env.NAVIGATION_TEST_BASE_URL;
+const fixtureURL = process.env.NAVIGATION_FIXTURE_URL;
+const playwrightModule = process.env.NAVIGATION_PLAYWRIGHT_MODULE;
+
+test(
+	'impersonation banner avoids ordinary-session requests and preserves backup-session recovery',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		const stats = async () => (await (await fetch(`${fixtureURL}/__fixture`)).json()).requests;
+		try {
+			for (const scenario of [
+				{ session: 'fixture', backup: false },
+				{ session: 'fixture-impersonated', backup: true },
+				{ session: 'fixture-impersonated', backup: false },
+				{ session: 'fixture-expired', backup: true }
+			]) {
+				await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
+				const context = await browser.newContext();
+				try {
+					await context.addCookies(
+						[
+							{ name: 'files.session_token', value: scenario.session },
+							...(scenario.backup ? [{ name: 'files.admin_session_token', value: 'fixture-admin' }] : [])
+						].map(cookie => ({ ...cookie, domain: new URL(baseURL).hostname, path: '/', httpOnly: true }))
+					);
+					const page = await context.newPage();
+					await page.clock.install({ time: Date.now() });
+					await page.goto(`${baseURL}/dashboard`);
+					if (scenario.session === 'fixture-expired') await page.waitForURL('**/auth/login**');
+					else
+						await page.waitForFunction(
+							() => document.querySelector('button[aria-label="Upload files"]')?.disabled === false
+						);
+					const banner = page.getByLabel('Impersonation session');
+					if (scenario.backup) {
+						await banner.getByRole('button', { name: 'Return to admin' }).waitFor();
+						assert.equal(await banner.getByRole('button', { name: 'Return to admin' }).isEnabled(), true);
+						assert.equal((await stats()).filter(r => r.path === '/api/v1/auth/impersonation').length, 1);
+					} else {
+						if (scenario.session === 'fixture-impersonated') {
+							await banner.getByRole('link', { name: 'Sign in to your admin account' }).waitFor();
+							assert.equal(
+								await banner.getByRole('button', { name: 'Return to admin' }).isEnabled(),
+								false
+							);
+						} else assert.equal(await banner.count(), 0);
+						await page.clock.fastForward(61_000);
+						await page.evaluate(() => {
+							for (const visibilityState of ['hidden', 'visible']) {
+								Object.defineProperty(document, 'visibilityState', {
+									configurable: true,
+									value: visibilityState
+								});
+								document.dispatchEvent(new Event('visibilitychange'));
+							}
+							window.dispatchEvent(new Event('offline'));
+							window.dispatchEvent(new Event('online'));
+						});
+						await page.waitForTimeout(150);
+						assert.equal((await stats()).filter(r => r.path === '/api/v1/auth/impersonation').length, 0);
+						if (scenario.session === 'fixture') {
+							const status = page.waitForResponse(response =>
+								response.url().endsWith('/api/v1/auth/impersonation')
+							);
+							await page.goto(`${baseURL}/dashboard?admin=impersonation`);
+							assert.equal((await status).status(), 200);
+							assert.equal(
+								(await stats()).filter(r => r.path === '/api/v1/auth/impersonation').length,
+								1
+							);
+						}
+					}
+				} finally {
+					await context.close();
+				}
+			}
+		} finally {
+			await browser.close();
+		}
+	}
+);
+
+test(
+	'navigation renders immediately, reuses prefetched data, and handles session expiry',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
+			const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+			await context.addCookies([
+				{ name: 'files.session_token', value: 'fixture', domain: new URL(baseURL).hostname, path: '/' }
+			]);
+			const page = await context.newPage();
+			const errors = [];
+			page.on('pageerror', error => errors.push(error.message));
+			await page.goto(baseURL, { waitUntil: 'networkidle' });
+			const stats = async () => (await (await fetch(`${fixtureURL}/__fixture`)).json()).requests;
+			assert.equal((await stats()).filter(r => r.path === '/api/v1/users/me').length, 1);
+
+			// React Aria link hover must preload, then navigation must join the same request.
+			const prefetchStarted = page.waitForRequest(request => request.url().includes('/api/v1/search'), {
+				timeout: 3000
+			});
+			await page.getByRole('link', { name: 'Open your dashboard' }).hover();
+			await prefetchStarted;
+			const start = performance.now();
+			await page.getByRole('link', { name: 'Open your dashboard' }).click();
+			await page.getByRole('heading', { name: 'Your library', exact: true }).waitFor();
+			assert.ok(performance.now() - start < 1000, 'Destination shell must not wait for the 1400ms file query');
+			await page.getByText('56 files · 1 folder · 1 tag', { exact: true }).waitFor();
+			assert.equal(
+				(await stats()).filter(r => r.path === '/api/v1/search').length,
+				1,
+				'Prefetch and component must share data'
+			);
+
+			await page.locator('nav[aria-label="Dashboard navigation"] a[href="/folders"]').first().click();
+			await page.getByRole('searchbox', { name: 'Search folders' }).waitFor();
+			await page.getByRole('link', { name: 'Open Weekend projects' }).waitFor();
+			const requestsBeforeReturn = (await stats()).length;
+			await page.locator('nav[aria-label="Dashboard navigation"] a[href="/dashboard"]').first().click();
+			await page.getByRole('heading', { name: 'Your library', exact: true }).waitFor();
+			await page.waitForTimeout(150);
+			assert.equal(
+				(await stats()).length,
+				requestsBeforeReturn,
+				'Returning to cached overview must not fetch again'
+			);
+			assert.equal(
+				(await stats()).filter(r => r.path === '/api/v1/users/me').length,
+				1,
+				'Navigation must reuse the verified viewer'
+			);
+
+			// A refresh error retains the destination and offers retry, rather than looking empty.
+			await page.route('**/api/v1/tags?*', route =>
+				route.fulfill({
+					status: 503,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'Fixture unavailable' })
+				})
+			);
+			await page.locator('nav[aria-label="Dashboard navigation"] a[href="/tags"]').first().click();
+			await page.getByRole('heading', { name: 'Find your files', exact: true }).waitFor();
+			await page.getByText('Fixture unavailable', { exact: true }).waitFor();
+			await page.unroute('**/api/v1/tags?*');
+			await page.getByRole('button', { name: /try again|retry/i }).click();
+			await page.getByRole('link', { name: 'Open Inspiration' }).waitFor();
+
+			// A cached viewer never bypasses backend authorization.
+			await page.route('**/api/v1/search?*', route =>
+				route.fulfill({
+					status: 401,
+					contentType: 'application/json',
+					body: JSON.stringify({ message: 'Unauthorized' })
+				})
+			);
+			await page
+				.locator('nav[aria-label="Dashboard navigation"] a[href="/uploads"]')
+				.first()
+				.evaluate(link => link.click());
+			await page.waitForURL('**/auth/login**');
+			assert.equal(new URL(page.url()).searchParams.get('redirect_url'), '/uploads');
+			assert.deepEqual(errors, []);
+		} finally {
+			await browser.close();
+		}
+	}
+);
+
+test(
+	'SSR hydration, mobile back navigation, and cross-tab identity changes keep caches coherent',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
+			const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+			await context.addCookies([
+				{ name: 'files.session_token', value: 'fixture', domain: new URL(baseURL).hostname, path: '/' }
+			]);
+			const page = await context.newPage();
+			await page.goto(`${baseURL}/dashboard`);
+			await page.waitForFunction(
+				() => document.querySelector('button[aria-label="Upload files"]')?.disabled === false
+			);
+			const stats = async () => (await (await fetch(`${fixtureURL}/__fixture`)).json()).requests;
+			assert.equal(
+				(await stats()).filter(r => r.path === '/api/v1/search').length,
+				1,
+				'Hydration must not fetch SSR data again'
+			);
+			await page.goto(baseURL, { waitUntil: 'networkidle' });
+			await page.evaluate(() => {
+				window.navigationMismatches = [];
+				const sample = () => {
+					const home = document.querySelector('main h1')?.textContent?.includes('beautiful home');
+					const overview = document.querySelector('main h1')?.textContent === 'Your library';
+					const sidebar = !!document.querySelector('nav[aria-label="Dashboard navigation"]');
+					if ((home && sidebar) || (overview && !sidebar))
+						window.navigationMismatches.push({ home, overview, sidebar });
+					requestAnimationFrame(sample);
+				};
+				requestAnimationFrame(sample);
+			});
+			await page.getByRole('link', { name: 'Open your dashboard' }).click();
+			await page.getByRole('heading', { name: 'Your library', exact: true }).waitFor();
+			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+			await page.goBack();
+			await page.getByRole('heading', { name: /chibisafe is a beautiful home/ }).waitFor();
+			assert.deepEqual(await page.evaluate(() => window.navigationMismatches), []);
+			const otherTab = await context.newPage();
+			await otherTab.goto(baseURL, { waitUntil: 'networkidle' });
+			const requestsBeforeSwitch = (await stats()).filter(r => r.path === '/api/v1/users/me').length;
+			const reload = page.waitForEvent('framenavigated', { predicate: frame => frame === page.mainFrame() });
+			await otherTab.evaluate(() => localStorage.setItem('chibisafe:identity-changed', String(Date.now())));
+			await reload;
+			await page.getByRole('heading', { name: /chibisafe is a beautiful home/ }).waitFor();
+			assert.equal((await stats()).filter(r => r.path === '/api/v1/users/me').length, requestsBeforeSwitch + 1);
+		} finally {
+			await browser.close();
+		}
+	}
+);

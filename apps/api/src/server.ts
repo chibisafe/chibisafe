@@ -50,7 +50,7 @@ export async function startApi() {
 		}
 
 		await app.ready();
-		await app.listen({ port: Number(process.env.API_PORT ?? 3_001), host: '0.0.0.0' });
+		await app.listen({ port: Number(process.env.API_PORT ?? 3_001), host: process.env.API_HOST ?? '0.0.0.0' });
 		const interrupted = failInterruptedProcessing();
 		if (interrupted) app.log.warn({ interrupted }, 'Marked interrupted preview jobs as failed');
 		return app;
