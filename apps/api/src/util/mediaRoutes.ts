@@ -18,6 +18,13 @@ export const mediaRoutes: FastifyPluginAsync<{ root: URL; isAvailable: (name: st
 		root,
 		serve: false,
 		index: false,
+		setHeaders: (reply) => {
+			const { preview } = reply.request.query as { preview?: string };
+			const { '*': pathName } = reply.request.params as { '*': string };
+			// Apply after the file server's extension-based type, only for existing files.
+			// A fixed PDF MIME type selects the PDF parser even for an original .bin extension.
+			if (preview === 'pdf' && !pathName.startsWith('thumbnails/')) reply.type('application/pdf');
+		},
 	});
 
 	// Validate here: wildcard routing and allowedPath trigger directory scans for path spelling.

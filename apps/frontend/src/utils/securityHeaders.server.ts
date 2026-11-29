@@ -3,9 +3,10 @@ import { isMediaPath } from '@/utils/publicMedia';
 import { isSensitiveAccountRoute } from '@/utils/sensitiveAccountRoutes';
 
 const MEDIA_RESOURCE_POLICY =
-	"default-src 'none'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+	"default-src 'none'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+const UNFRAMED_MEDIA_POLICY = `${MEDIA_RESOURCE_POLICY}; frame-ancestors 'none'`;
 // Sandbox uploaded documents even when their MIME type permits active content.
-export const MEDIA_CONTENT_SECURITY_POLICY = `sandbox; ${MEDIA_RESOURCE_POLICY}`;
+export const MEDIA_CONTENT_SECURITY_POLICY = `sandbox; ${UNFRAMED_MEDIA_POLICY}`;
 
 const PLAYABLE_MEDIA_TYPES = new Set([
 	'video/mp4',
@@ -37,17 +38,24 @@ export function secureResponse(request: Request, response: Response): Response {
 	headers.set('X-Content-Type-Options', 'nosniff');
 	if (media) {
 		const contentType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() ?? '';
+		const pdf = contentType === 'application/pdf' && (response.ok || response.status === 304);
 		// An opaque sandbox origin breaks the browser's native player when it fetches its source again.
 		if (response.status === 304 && !contentType) {
 			// A typeless revalidation must retain the cached representation's MIME-specific policy.
 			headers.delete('Content-Security-Policy');
+			headers.delete('X-Frame-Options');
 		} else {
+			// Native PDF viewers need an unsandboxed frame, limited to our own origin.
 			headers.set(
 				'Content-Security-Policy',
-				PLAYABLE_MEDIA_TYPES.has(contentType) ? MEDIA_RESOURCE_POLICY : MEDIA_CONTENT_SECURITY_POLICY
+				pdf
+					? `${MEDIA_RESOURCE_POLICY}; frame-ancestors 'self'`
+					: PLAYABLE_MEDIA_TYPES.has(contentType)
+						? UNFRAMED_MEDIA_POLICY
+						: MEDIA_CONTENT_SECURITY_POLICY
 			);
+			headers.set('X-Frame-Options', pdf ? 'SAMEORIGIN' : 'DENY');
 		}
-		headers.set('X-Frame-Options', 'DENY');
 		headers.set('Referrer-Policy', 'no-referrer');
 	} else {
 		headers.set('Cache-Control', 'private, no-store');

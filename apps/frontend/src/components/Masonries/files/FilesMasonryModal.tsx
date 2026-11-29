@@ -22,6 +22,7 @@ import { useEventListener } from 'usehooks-ts';
 import { FileAudioPreview } from './FileAudioPreview';
 import { FileDetailsPreview } from './FileDetailsPreview';
 import { FileImagePreview } from './FileImagePreview';
+import { FilePdfPreview } from './FilePdfPreview';
 import { FileTextPreview } from './FileTextPreview';
 import { FileVideoPreview } from './FileVideoPreview';
 import { FilesMasonryModalToolbar } from './FilesMasonryModalToolbar';
@@ -39,6 +40,7 @@ export function FilesMasonryModal({
 	const isImage = modalItem?.data.fileMetadata?.mimeType?.startsWith('image/');
 	const isVideo = modalItem?.data.fileMetadata?.mimeType?.startsWith('video/');
 	const isAudio = modalItem?.data.fileMetadata?.mimeType?.startsWith('audio/');
+	const isPdf = modalItem?.data.fileMetadata?.mimeType?.split(';', 1)[0].trim().toLowerCase() === 'application/pdf';
 	const [loadedUuid, setLoadedUuid] = useState<string | null>(null);
 	const [failedUuid, setFailedUuid] = useState<string | null>(null);
 	const mediaFailed = modalItem !== null && failedUuid === modalItem.data.uuid;
@@ -240,6 +242,8 @@ export function FilesMasonryModal({
 										/>
 									) : isAudio ? (
 										<FileAudioPreview data={modalItem.data} onError={onMediaError} />
+									) : isPdf ? (
+										<FilePdfPreview data={modalItem.data} isAdmin={isAdmin} />
 									) : (
 										<FileTextPreview data={modalItem.data} isAdmin={isAdmin} />
 									)}

@@ -150,3 +150,52 @@ test.each(['html', 'svg'])('active %s documents receive an enforced sandbox', as
 		await rm(root, { recursive: true, force: true });
 	}
 });
+
+test('PDF previews pin the MIME type without changing normal downloads, ranges, or availability checks', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'files-media-pdf-'));
+	const app = fastify();
+	let available = true;
+	try {
+		await writeFile(join(root, 'document.bin'), '%PDF-1.7\nfixture');
+		await mkdir(join(root, 'thumbnails'));
+		await writeFile(join(root, 'thumbnails/document.webp'), 'thumbnail');
+		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => available });
+		const url = '/api/media/document.bin?preview=pdf';
+		const original = await app.inject({ url: '/api/media/document.bin' });
+		expect(original.headers['content-type']).toBe('application/octet-stream');
+		const preview = await app.inject({ url });
+		expect(preview.statusCode).toBe(200);
+		expect(preview.headers['content-type']).toBe('application/pdf');
+		expect(preview.headers['content-security-policy']).toBe('sandbox');
+		expect(preview.body).toBe(original.body);
+		expect((await app.inject({ url: '/api/media/document.bin?preview=html' })).headers['content-type']).toBe(
+			'application/octet-stream',
+		);
+		expect((await app.inject({ url: '/api/media/thumbnails/document.webp?preview=pdf' })).headers['content-type']).toBe(
+			'image/webp',
+		);
+		const head = await app.inject({ method: 'HEAD', url });
+		expect(head.statusCode).toBe(200);
+		expect(head.headers['content-type']).toBe('application/pdf');
+		expect(head.body).toBe('');
+		const range = await app.inject({ url, headers: { range: 'bytes=0-4' } });
+		expect(range.statusCode).toBe(206);
+		expect(range.headers['content-type']).toBe('application/pdf');
+		expect(range.headers['content-range']).toBe(`bytes 0-4/${preview.body.length}`);
+		expect(range.body).toBe('%PDF-');
+		expect((await app.inject({ url, headers: { 'if-none-match': String(preview.headers.etag) } })).statusCode).toBe(
+			304,
+		);
+		const missing = await app.inject({ url: '/api/media/missing.bin?preview=pdf' });
+		expect(missing.statusCode).toBe(404);
+		expect(missing.headers['content-type']).toContain('application/json');
+		expect((await app.inject({ url: '/api/media/tmp/secret.bin?preview=pdf' })).statusCode).toBe(404);
+		available = false;
+		expect((await app.inject({ url, headers: { 'if-none-match': String(preview.headers.etag) } })).statusCode).toBe(
+			404,
+		);
+	} finally {
+		await app.close();
+		await rm(root, { recursive: true, force: true });
+	}
+});

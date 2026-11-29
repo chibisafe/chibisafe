@@ -28,6 +28,8 @@ Recognized audio/video response MIME types use the same restrictive resource pol
 
 A 304 response without a MIME type omits CSP so revalidation retains the cached representation's policy. Applying a new blanket sandbox to that response would break a previously playable cached video. Active documents retain the sandbox from their original response.
 
+Native PDF previews use a MIME-specific exception for successful `application/pdf` responses: no CSP sandbox, `frame-ancestors 'self'`, and `X-Frame-Options: SAMEORIGIN`. The remaining resource restrictions and `nosniff` stay in place. The same-origin media preview URL pins the MIME type to PDF even when the stored extension differs; it never serves an HTML document with a relaxed HTML policy. HTML, SVG, unknown MIME types and error responses remain sandboxed. Typeless 304s also omit X-Frame-Options so a cached PDF retains its same-origin framing policy. See [file previews](file-preview.md#pdf-previews).
+
 The browser proof covers directly opened HTML and SVG documents through both entry points, and an SVG rendered as an image. Range responses retain 206 status and `Content-Range`. Backend quarantine cache revalidation is preserved. Media served from a configured external `VITE_BASE_API_URL` does not pass through these controls and requires isolation or equivalent headers at that service.
 
 ## Administration and account guards

@@ -2,6 +2,18 @@
 
 The shared dashboard file browser opens the selected file in `FilesMasonryModal`. Images support zoom and swipe navigation; video and audio use Media Chrome controls. Readable text opens a read-only source viewer, and unsupported files show file details. The fixed toolbar exposes download, information, open in new tab, and delete controls.
 
+## PDF previews
+
+Files detected as `application/pdf` open in `FilePdfPreview` using the browser's native PDF viewer. The iframe uses same-origin `/api/media/{filename}?preview=pdf`, independent of `VITE_BASE_API_URL`. The preview parameter pins the response MIME type to `application/pdf`, including PDFs stored with another extension, without changing the original URL's type. It uses the same file availability and quarantine checks, streams bytes, and preserves HEAD, ranges and conditional requests. The API retains its sandbox policy; the frontend replaces it with the PDF response policy at the public ingress.
+
+Successful PDF media responses omit CSP sandboxing, permit only same-origin framing with `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`, and retain `nosniff` and the restrictive resource policy. HTML, SVG, unknown types and errors keep their sandbox and framing denial. Typeless 304 responses omit both CSP and X-Frame-Options so cached representations retain their original policy.
+
+The iframe intentionally has no sandbox attribute because it blocks native PDF viewers. No PDF.js dependency or full-file blob download is needed. Browsers reporting `navigator.pdfViewerEnabled === false` show file details and download controls without first loading an iframe. Native viewer behavior, including pagination, search, zoom and password prompts, depends on the browser. Download and Open in new tab remain available in the existing toolbar because iframe load events do not reliably report viewer failures. Quarantined files never mount the preview. Closing or changing files unmounts the iframe.
+
+Focused media and header tests cover MIME pinning, errors, quarantine denial, byte ranges, HEAD and cached response policy. `tests/pdf-preview-browser.test.mjs` uses the isolated navigation fixture (`/__fixture?count=1&pdf=true`) and the environment variables in [navigation performance](navigation-performance.md). It checks a real native Chromium PDF load, desktop/mobile bounds, toolbar recovery controls, dismissal and the disabled-viewer fallback. Use the full Chromium channel; headless shell does not include the native viewer. `PDF_PREVIEW_SCREENSHOT_DIR` optionally saves desktop/mobile captures to an existing directory.
+
+The production frontend was also checked with Firefox's built-in PDF viewer enabled (`pdfjs.disabled: false` in Playwright), confirming a rendered PDF canvas. Playwright's default Firefox settings disable that viewer and exercise the download fallback instead. WebKit automation mounted the PDF iframe but could not inspect or capture its native PDF surface; Safari rendering still needs a manual check.
+
 ## Downloads
 
 The toolbar and unsupported-file download links use `/api/v1/files/{uuid}/download` on the frontend origin. The API proxy forwards the session cookie and streams the backend response, preserving `Content-Disposition` and the original filename. The backend currently restricts this endpoint to the file owner and rejects quarantined files; a collaborator or administrator viewing another owner's file can receive a download error.

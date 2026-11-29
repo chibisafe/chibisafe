@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 // Isolated backend for browser navigation checks. Never point these tests at a real instance.
 import http from 'node:http';
+import { pdfFixture } from './pdf.mjs';
 import { emptyStatisticsFixture, statisticsFixture } from './statistics.ts';
 const user = {
 	uuid: 'navigation-fixture',
@@ -129,6 +130,11 @@ http.createServer(async (req, res) => {
 			file.tags = [];
 			file.filename = file.fileMetadata.originalFilename = membershipMode ? 'fixture.png' : 'fixture.txt';
 			file.fileMetadata.mimeType = membershipMode ? 'image/png' : 'text/plain';
+			if (url.searchParams.get('pdf') === 'true') {
+				file.filename = 'fixture.bin';
+				file.fileMetadata.originalFilename = 'fixture.pdf';
+				file.fileMetadata.mimeType = 'application/pdf';
+			}
 			thumbnailMode = url.searchParams.get('thumbnails') === 'true';
 			thumbnailVersion = 0;
 		}
@@ -136,6 +142,15 @@ http.createServer(async (req, res) => {
 	}
 	const entry = { path, search: url.search, method: req.method };
 	requests.push(entry);
+	if (path === '/api/media/fixture.bin') {
+		res.setHeader(
+			'Content-Type',
+			url.searchParams.get('preview') === 'pdf' ? 'application/pdf' : 'application/octet-stream'
+		);
+		res.setHeader('Content-Security-Policy', 'sandbox');
+		res.setHeader('Content-Length', pdfFixture.length);
+		return res.end(req.method === 'HEAD' ? undefined : pdfFixture);
+	}
 	if (path.startsWith('/api/media/thumbnails/')) {
 		const video = path.endsWith('.webm');
 		if (video) await new Promise(resolve => setTimeout(resolve, 200));

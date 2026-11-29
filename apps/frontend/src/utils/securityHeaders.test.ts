@@ -85,17 +85,67 @@ test('media sandbox exemptions use the actual MIME type, including errors and mi
 	}
 });
 
+test('PDF responses permit only same-origin framing and preserve streaming and range metadata', () => {
+	for (const contentType of ['application/pdf', 'APPLICATION/PDF; version=1.7']) {
+		for (const status of [200, 206, 304]) {
+			const upstream = new Response(status === 304 ? null : '%PDF-1.7', {
+				status,
+				headers: {
+					'Content-Type': contentType,
+					'Content-Range': 'bytes 0-7/100',
+					'Cache-Control': 'public, no-cache, must-revalidate',
+					ETag: '"pdf"',
+					'Content-Security-Policy': 'sandbox',
+					'X-Frame-Options': 'DENY'
+				}
+			});
+			const response = secureResponse(
+				new Request('https://frontend.test/api/media/file.bin?preview=pdf'),
+				upstream
+			);
+			assert.equal(response.status, status);
+			assert.equal(response.body, upstream.body);
+			const policy = response.headers.get('content-security-policy') ?? '';
+			assert.doesNotMatch(policy, /sandbox/);
+			assert.match(policy, /default-src 'none'/);
+			assert.match(policy, /frame-ancestors 'self'/);
+			assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
+			assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+			for (const name of ['content-type', 'content-range', 'cache-control', 'etag'])
+				assert.equal(response.headers.get(name), upstream.headers.get(name));
+		}
+	}
+});
+
+test('PDF filenames and preview parameters cannot exempt active content or error responses', () => {
+	for (const contentType of ['text/html', 'image/svg+xml', 'application/octet-stream', '']) {
+		const response = secureResponse(
+			new Request('https://frontend.test/api/media/file.pdf?preview=pdf'),
+			new Response(null, { headers: contentType ? { 'Content-Type': contentType } : {} })
+		);
+		assert.match(response.headers.get('content-security-policy') ?? '', /^sandbox;/);
+		assert.equal(response.headers.get('x-frame-options'), 'DENY');
+	}
+	const error = secureResponse(
+		new Request('https://frontend.test/api/media/file.pdf?preview=pdf'),
+		new Response(null, { status: 404, headers: { 'Content-Type': 'application/pdf' } })
+	);
+	assert.match(error.headers.get('content-security-policy') ?? '', /^sandbox;/);
+	assert.equal(error.headers.get('x-frame-options'), 'DENY');
+});
+
 test('typeless 304 responses retain the cached media policy instead of reinstating an upstream sandbox', () => {
-	for (const pathname of ['/video.mp4', '/api/media/video.mp4', '/active.html']) {
+	for (const pathname of ['/video.mp4', '/api/media/video.mp4', '/active.html', '/api/media/file.bin?preview=pdf']) {
 		const response = secureResponse(
 			new Request(`https://frontend.test${pathname}`),
 			new Response(null, {
 				status: 304,
-				headers: { ETag: '"fixture"', 'Content-Security-Policy': 'sandbox' }
+				headers: { ETag: '"fixture"', 'Content-Security-Policy': 'sandbox', 'X-Frame-Options': 'DENY' }
 			})
 		);
 		assert.equal(response.status, 304);
 		assert.equal(response.headers.get('content-security-policy'), null);
+		assert.equal(response.headers.get('x-frame-options'), null);
 		assert.equal(response.headers.get('etag'), '"fixture"');
 	}
 });
