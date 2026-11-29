@@ -157,16 +157,45 @@ function timestamp(value: number | string | null, label: string): number | null 
 	return checkedInteger(parsed, label);
 }
 
-function filenameForV7(name: string, id: number): { filename: string; identifier: string } {
-	if (!name || name === '.' || name === '..' || /[/\\\r\n\0]/.test(name)) {
-		throw new Error(`Unsafe v6 filename for file ${id}: ${JSON.stringify(name)}`);
+function legacyStem(name: string) {
+	return basename(name, extname(name));
+}
+
+export function createMediaNameAllocator(legacyNames: Iterable<{ name: string }>) {
+	const reservedStems = new Set<string>();
+	const sharedStems = new Set<string>();
+	const assignedFilenames = new Set<string>();
+	for (const { name } of legacyNames) {
+		const stem = legacyStem(name);
+		if (reservedStems.has(stem)) sharedStems.add(stem);
+		reservedStems.add(stem);
 	}
-	if (!/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?$/.test(name)) {
-		const extension = /\.(?<extension>[A-Za-z0-9]+)$/.exec(name)?.groups?.extension ?? 'bin';
-		return { filename: `v6_${id}.${extension}`, identifier: `v6_${id}` };
-	}
-	const dot = name.lastIndexOf('.');
-	return dot < 0 ? { filename: `${name}.bin`, identifier: name } : { filename: name, identifier: name.slice(0, dot) };
+
+	return (name: string, id: number) => {
+		if (!name || name === '.' || name === '..' || /[/\\\r\n\0]/.test(name)) {
+			throw new Error(`Unsafe v6 filename for file ${id}: ${JSON.stringify(name)}`);
+		}
+		const stem = legacyStem(name);
+		const keepFilename = /^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(name) && !assignedFilenames.has(name);
+		// Originals are served by filename. Shared stems cannot identify one file’s thumbnail.
+		const keepIdentifier = keepFilename && !sharedStems.has(stem);
+		let filename = name;
+		let identifier = stem;
+		if (!keepIdentifier) {
+			let replacement: string;
+			do {
+				replacement = randomUUID();
+			} while (reservedStems.has(replacement));
+			reservedStems.add(replacement);
+			if (!keepFilename) {
+				const suffix = /\.[A-Za-z0-9]+$/.exec(name)?.[0] ?? '.bin';
+				filename = replacement + (replacement.length + suffix.length <= 255 ? suffix : '.bin');
+			}
+			identifier = replacement;
+		}
+		assignedFilenames.add(filename);
+		return { filename, identifier };
+	};
 }
 
 function settingExtensions(raw: string): string[] {
@@ -324,21 +353,20 @@ function importRows(source: Database.Database, target: Database.Database) {
 		'INSERT INTO file_metadata (file_id, uuid, original_filename, mime_type, size, processing_status, hash, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
 	);
 	const renamedFiles: { id: number; from: string; to: string }[] = [];
-	const fileIdentifiers = new Set<string>();
-	const fileNames = new Set<string>();
+	const originalNames = createMediaNameAllocator(rows<{ name: string }>(source, 'SELECT name FROM files'));
+	const thumbnailsToRegenerate: { id: number; filename: string; identifier: string }[] = [];
 	const fileProgress = progress('Importing files', count(source, 'files'));
 	let importedFiles = 0;
 	fileProgress(0, true);
-	for (const file of rows<V6File>(source, 'SELECT * FROM files ORDER BY id')) {
-		let { filename, identifier } = filenameForV7(file.name, file.id);
-		if (fileIdentifiers.has(identifier) || fileNames.has(filename)) {
-			identifier = `v6_${file.id}`;
-			filename = `${identifier}.${filename.split('.').at(-1)}`;
-			if (fileIdentifiers.has(identifier) || fileNames.has(filename))
-				throw new Error(`File identifier collision for ${file.id}`);
+	for (const file of rows<V6File>(source, 'SELECT * FROM files ORDER BY quarantine, id')) {
+		const { filename, identifier } = originalNames(file.name, file.id);
+		if (
+			!file.quarantine &&
+			(file.type.startsWith('image/') || file.type.startsWith('video/')) &&
+			identifier !== legacyStem(file.name)
+		) {
+			thumbnailsToRegenerate.push({ id: file.id, filename, identifier });
 		}
-		fileIdentifiers.add(identifier);
-		fileNames.add(filename);
 		if (filename !== file.name) renamedFiles.push({ id: file.id, from: file.name, to: filename });
 		insertFile.run(
 			file.id,
@@ -445,8 +473,7 @@ function importRows(source: Database.Database, target: Database.Database) {
 		'INSERT INTO quarantine_files (file_id, uuid, identifier, filename, path, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
 	);
 	const renamedQuarantineFiles: { id: number; from: string; to: string }[] = [];
-	const quarantineIdentifiers = new Set<string>();
-	const quarantineNames = new Set<string>();
+	const quarantineNames = createMediaNameAllocator(rows<{ name: string }>(source, 'SELECT name FROM quarantineFiles'));
 	for (const file of rows<{
 		id: number;
 		name: string;
@@ -456,19 +483,11 @@ function importRows(source: Database.Database, target: Database.Database) {
 		createdAt: number;
 	}>(
 		source,
-		'SELECT files.id, files.name, files.quarantine, quarantineFiles.name AS quarantineName, quarantineFiles.reason, files.createdAt FROM files LEFT JOIN quarantineFiles ON quarantineFiles.fileId = files.uuid WHERE files.quarantine = 1 OR quarantineFiles.fileId IS NOT NULL',
+		'SELECT files.id, files.name, files.quarantine, quarantineFiles.name AS quarantineName, quarantineFiles.reason, files.createdAt FROM files LEFT JOIN quarantineFiles ON quarantineFiles.fileId = files.uuid WHERE files.quarantine = 1 OR quarantineFiles.fileId IS NOT NULL ORDER BY files.id',
 	)) {
 		if (!file.quarantineName) throw new Error(`Missing quarantine metadata for file ${file.id}`);
 		if (!file.quarantine) throw new Error(`Quarantine metadata exists for unquarantined file ${file.id}`);
-		let { filename, identifier } = filenameForV7(file.quarantineName, file.id);
-		if (quarantineIdentifiers.has(identifier) || quarantineNames.has(filename)) {
-			identifier = `v6_${file.id}`;
-			filename = `${identifier}.${filename.split('.').at(-1)}`;
-			if (quarantineIdentifiers.has(identifier) || quarantineNames.has(filename))
-				throw new Error(`Quarantine identifier collision for ${file.id}`);
-		}
-		quarantineIdentifiers.add(identifier);
-		quarantineNames.add(filename);
+		const { filename, identifier } = quarantineNames(file.quarantineName, file.id);
 		if (filename !== file.quarantineName)
 			renamedQuarantineFiles.push({ id: file.id, from: file.quarantineName, to: filename });
 		insertQuarantine.run(
@@ -506,7 +525,7 @@ function importRows(source: Database.Database, target: Database.Database) {
 			timestamp(invite.editedAt, 'invite editedAt') ?? 0,
 		);
 	}
-	return { renamedFiles, renamedQuarantineFiles, renamedFolders };
+	return { renamedFiles, renamedQuarantineFiles, renamedFolders, thumbnailsToRegenerate };
 }
 
 type Dimensions = { width: number; height: number };
@@ -583,6 +602,7 @@ async function importDimensions(
 	uploadsPath: string,
 	reader: ExifTool,
 	concurrency: number,
+	thumbnailsToRegenerate: ReadonlySet<number>,
 ): Promise<DimensionReport> {
 	const report: DimensionReport = {
 		filesChecked: 0,
@@ -666,9 +686,8 @@ async function importDimensions(
 				} catch (error) {
 					recordIssue(file, 'original', originalPath, error);
 				}
-				if (media && !file.quarantine) {
-					const extension = extname(file.name);
-					const identifier = extension ? file.name.slice(0, -extension.length) : file.name;
+				if (media && !file.quarantine && !thumbnailsToRegenerate.has(file.id)) {
+					const identifier = legacyStem(file.name);
 					// Prefer the actual still image used by cards; video previews are a fallback.
 					const candidates = [
 						join(uploadsPath, 'thumbnails', `${identifier}.webp`),
@@ -781,7 +800,14 @@ export async function migrateV6(options: MigrationOptions) {
 		status('Importing v6 records and relations');
 		const migrationResult = target.transaction(() => importRows(source!, target!))();
 		status(`Reading originals and existing thumbnails with ${concurrency} workers; uploads are read only`);
-		const dimensions = await importDimensions(source, target, uploadsPath, reader, concurrency);
+		const dimensions = await importDimensions(
+			source,
+			target,
+			uploadsPath,
+			reader,
+			concurrency,
+			new Set(migrationResult.thumbnailsToRegenerate.map((file) => file.id)),
+		);
 		status('Verifying database integrity, imported counts and relations');
 		const integrity = target.pragma('integrity_check', { simple: true });
 		if (integrity !== 'ok') throw new Error(`Migrated database integrity check failed: ${String(integrity)}`);
@@ -833,6 +859,7 @@ export async function migrateV6(options: MigrationOptions) {
 			renamedFiles: migrationResult.renamedFiles,
 			renamedQuarantineFiles: migrationResult.renamedQuarantineFiles,
 			renamedFolders: migrationResult.renamedFolders,
+			thumbnailsToRegenerate: migrationResult.thumbnailsToRegenerate,
 			disabledFolderLinks: (
 				source.prepare('SELECT count(*) AS value FROM links WHERE enabled = 0').get() as { value: number }
 			).value,
@@ -892,8 +919,9 @@ Stop v6 and v7 before migrating so the database and media remain consistent.
 This migration requires a fresh v7 destination. Existing exports are never overwritten.
 The export includes database/local.db, legacy-v6.sqlite and migration-report.json.
 Uploads are read only: no files are copied, renamed, linked or regenerated.
-Mount the v6 uploads directory at /app/uploads in v7 yourself.
-The report lists filenames changed in the database; those files need manual renaming to load.
+Prepare the v7 uploads mount from the v6 source using the report from the same export.
+Keep quarantined bytes in uploads/quarantine; use renamedQuarantineFiles for their names.
+Regenerate the listed thumbnails from their originals after installing the export.
 Copy thumbs to thumbnails and flatten thumbs/preview into thumbnails yourself.
 Original and actual thumbnail dimensions are read with ExifTool; missing or unreadable
 media are reported and keep null dimensions. Non-image/video files have no dimensions.
@@ -1007,7 +1035,11 @@ function printSummary(report: Awaited<ReturnType<typeof migrateV6>>, options: Mi
 	const renamed = report.renamedFiles.length + report.renamedQuarantineFiles.length;
 	if (renamed)
 		console.log(
-			`\n${number(renamed)} stored filenames changed in the database. See the report for manual media renames.`,
+			`\n${number(renamed)} stored filenames changed in the database. Copy from the v6 source to the names in this export's report.`,
+		);
+	if (report.thumbnailsToRegenerate.length)
+		console.log(
+			`Regenerate thumbnails for the ${number(report.thumbnailsToRegenerate.length)} files listed in thumbnailsToRegenerate.`,
 		);
 	if (report.renamedFolders) console.log(`${number(report.renamedFolders)} duplicate folder names adjusted.`);
 	console.log(
@@ -1023,7 +1055,7 @@ function printSummary(report: Awaited<ReturnType<typeof migrateV6>>, options: Mi
 			'',
 			'Uploads were read only. No media was copied, renamed, linked or regenerated.',
 			'Install database/local.db into a fresh v7 database directory while v7 is stopped.',
-			'Mount the existing uploads in v7; prepare thumbnails and flatten the preview directory yourself.',
+			'Prepare the v7 uploads mount using the matching report. Keep quarantined bytes under uploads/quarantine.',
 		].join('\n'),
 	);
 }
