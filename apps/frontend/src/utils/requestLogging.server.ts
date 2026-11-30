@@ -44,7 +44,10 @@ export function requestLogUrl(value: string) {
 	// Only fixed route segments and bounded pagination values belong in request logs.
 	url.pathname = url.pathname
 		.split('/')
-		.map(segment => (!segment || knownSegments.has(segment) ? segment : '[redacted]'))
+		.map((segment, index, segments) => {
+			if (segment && index === 2 && segments[1] === 'a') return '[redacted]';
+			return !segment || knownSegments.has(segment) ? segment : '[redacted]';
+		})
 		.join('/');
 	const original = new URLSearchParams(url.search);
 	url.search = '';

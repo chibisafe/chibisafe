@@ -1,5 +1,6 @@
 import { proxyBackend } from '@/lib/backendProxy.server';
 import { publicMediaTarget } from '@/utils/publicMedia';
+import { legacyShareTarget } from '@/utils/publicSharePath';
 import { createFileRoute } from '@tanstack/react-router';
 
 const oauthDiscoveryPaths = new Set([
@@ -10,6 +11,10 @@ const oauthDiscoveryPaths = new Set([
 
 async function proxyPublicResource({ request }: { request: Request }) {
 	const incoming = new URL(request.url);
+	const legacyShare = legacyShareTarget(incoming.pathname);
+	if (legacyShare)
+		return new Response(null, { status: 308, headers: { Location: `${legacyShare}${incoming.search}` } });
+
 	if (oauthDiscoveryPaths.has(incoming.pathname)) {
 		const headers = new Headers(request.headers);
 		headers.delete('cookie');

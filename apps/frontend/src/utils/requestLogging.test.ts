@@ -94,12 +94,14 @@ test('redacts URL credentials and secret query parameters, retaining useful requ
 	assert.ok(!result.includes('secret'));
 	assert.equal(new URL(result).searchParams.get('limit'), '50');
 	assert.equal(new URL(result).searchParams.get('token'), null);
+	assert.ok(!requestLogUrl('https://frontend.test/a/public').includes('public'));
 });
 
 test('invite, share and nested redirect capabilities never reach lifecycle logs', async () => {
 	const secret = 'private-capability';
 	const paths = [
 		`/auth/register?invite=${secret}&limit=25`,
+		`/a/${secret}?sort=new`,
 		`/share/${secret}?sort=new`,
 		`/og/share/${secret}.png`,
 		`/api/media/${secret}.jpg`,

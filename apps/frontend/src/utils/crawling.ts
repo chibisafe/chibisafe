@@ -1,3 +1,6 @@
+// Vite imports this module before its source alias is configured.
+import { legacyShareTarget } from './publicSharePath';
+
 // Google/Apple Extended are robots-only controls, not separate HTTP identities.
 export const AI_CRAWLERS = [
 	'GPTBot',
@@ -74,7 +77,7 @@ const renderAsset = new RegExp(RENDER_ASSET_PATTERN);
 const previewMedia = new RegExp(PREVIEW_MEDIA_PATTERN, 'i');
 
 export function isPublicPage(pathname: string): boolean {
-	return publicPage.test(pathname);
+	return publicPage.test(pathname) || legacyShareTarget(pathname) !== undefined;
 }
 
 export function denyCrawler(pathname: string, userAgent: string): boolean {
@@ -91,6 +94,7 @@ const publicRules = [
 	'Allow: /$',
 	'Allow: /?*',
 	'Allow: /share/',
+	'Allow: /a/',
 	'Allow: /assets/',
 	'Allow: /og/',
 	'Allow: /favicon',

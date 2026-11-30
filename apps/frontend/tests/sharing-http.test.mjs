@@ -274,6 +274,31 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 		assert.deepEqual(requests.slice(start), [{ path: '/api/v1/folders/public/public', cookie: null }]);
 	});
 
+	test('v6 album links redirect on the same origin, including social previews and HEAD requests', async () => {
+		const start = requests.length;
+		for (const [method, path] of [
+			['GET', '/a/public?page=2'],
+			['HEAD', '/a/public/?page=2']
+		]) {
+			const response = await fetch(`${baseURL}${path}`, {
+				method,
+				redirect: 'manual',
+				headers: { 'User-Agent': 'Discordbot/2.0' }
+			});
+			assert.equal(response.status, 308);
+			assert.equal(response.headers.get('location'), '/share/public?page=2');
+			assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+		}
+		const invalid = await fetch(`${baseURL}/a/bad.identifier`, { redirect: 'manual' });
+		assert.equal(invalid.status, 404);
+		assert.equal(requests.length, start);
+
+		const response = await fetch(`${baseURL}/a/public`, { headers: { 'User-Agent': 'Discordbot/2.0' } });
+		assert.equal(response.status, 200);
+		assert.match(await response.text(), /<h1[^>]*>Photos &lt;summer&gt; &amp; friends<\/h1>/);
+		assert.deepEqual(requests.slice(start), [{ path: '/api/v1/folders/public/public', cookie: null }]);
+	});
+
 	test('sensitive and empty folders get generated album cards', async () => {
 		for (const identifier of ['nsfw', 'empty']) {
 			const html = await (await fetch(`${baseURL}/share/${identifier}`)).text();
@@ -338,6 +363,7 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 			assert.ok(meta(html, 'robots').every(value => value.includes('noindex')));
 			assert.match(html, /This link is unavailable or expired/);
 		}
+		assert.equal((await fetch(`${baseURL}/a/revoke`)).status, 404);
 	});
 
 	test('backend failures remain errors rather than empty or indexable folders', async () => {
@@ -505,6 +531,7 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 			for (const agent of AI_CRAWLERS) {
 				for (const path of [
 					'/',
+					'/a/public',
 					'/share/public',
 					'/api/media/cover.png',
 					'/cover.png',
