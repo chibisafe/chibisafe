@@ -14,6 +14,7 @@ WORKDIR /app/apps/api
 ENV NODE_ENV=production DATABASE_FILE=/app/database/local.db TSX_TSCONFIG_PATH=/app/apps/api/tsconfig.runtime.json
 RUN mkdir -p /app/database /app/uploads && chown -R node:node /app/database /app/uploads /app/apps
 COPY --from=workspace --chown=node:node /out/api ./
+COPY LICENSE /app/LICENSE
 USER node
 
 FROM runtime AS migrate

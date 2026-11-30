@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { type SharingCard, renderSharingCard } from '../src/utils/sharingCard.server';
 import { loadSharingFonts } from '../src/utils/sharingCardFonts.server';
 
-const destination = new URL('../docs/previews/sharing/', import.meta.url);
+const destination = new URL('../out/sharing-cards/', import.meta.url);
 await mkdir(destination, { recursive: true });
 const cover = await readFile(new URL('../tests/fixtures/sharing-cover.jpg', import.meta.url));
 const fonts = await loadSharingFonts(filename =>

@@ -4,13 +4,15 @@
 
 <p align="center">
   <a href="#whats-new-in-v7"><img src="https://img.shields.io/badge/chibisafe-v7-4169e1?style=flat-square" alt="Chibisafe v7"></a>
-  <a href="apps/api/package.json"><img src="https://img.shields.io/badge/API%20license-Apache%202.0-blue?style=flat-square" alt="API license Apache 2.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
   <a href="https://discord.gg/5g6vgwn"><img src="https://img.shields.io/badge/Chat%20%2F%20Support-Discord-5865F2?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Chat and support on Discord"></a>
   <a href="https://www.patreon.com/pitu"><img src="https://img.shields.io/badge/Support-Patreon-ff424d?style=flat-square&amp;logo=patreon&amp;logoColor=white" alt="Support Chibisafe on Patreon"></a>
   <a href="https://buymeacoffee.com/kana"><img src="https://img.shields.io/badge/Support-Buy%20me%20a%20coffee-ffdd00?style=flat-square&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support Chibisafe on Buy Me a Coffee"></a>
 </p>
 
 # Chibisafe
+
+[Documentation](https://chibisafe.app/docs/intro) · [Upgrade from v6](https://chibisafe.app/docs/installation/upgrade-from-v6)
 
 ## What is Chibisafe?
 
@@ -51,11 +53,11 @@ docker run -d --name chibisafe --restart unless-stopped \
   ghcr.io/chibisafe/chibisafe:v7.0.0
 ```
 
-Point your HTTPS reverse proxy at port 24424. The [Docker deployment guide](apps/frontend/docs/docker.md) covers proxy settings, Compose, and builds from source.
+Point your HTTPS reverse proxy at port 24424. The [Docker deployment guide](https://chibisafe.app/docs/installation/running-with-docker) covers proxy settings, Compose, and builds from source.
 
 ### Migrate from v6
 
-The bundled `migrate-v6` service reads your v6 database and media through read-only mounts. It exports a fresh v7 SQLite database, a consistent v6 backup, and a migration report. Follow the [v6 migration guide](apps/frontend/docs/docker.md#export-a-v6-database) to prepare the export and move your uploads.
+The bundled `migrate-v6` service reads your v6 database and media through read-only mounts. It exports a fresh v7 SQLite database, a consistent v6 backup, and a migration report. Follow the [v6 migration guide](https://chibisafe.app/docs/installation/upgrade-from-v6) to prepare the export and move your uploads.
 
 ## Development
 
@@ -63,11 +65,17 @@ Use Node.js 26.13 or later within Node 26 and pnpm 12.16.1.
 
 ```sh
 pnpm install --frozen-lockfile
+(umask 077; cp -n apps/api/.env.example apps/api/.env.development)
+```
+
+Fill in `INSTANCE_ADMIN_PASSWORD` (at least 12 characters and at most 72 UTF-8 bytes) and generate a unique `JWT_SECRET` with `openssl rand -hex 32` for this checkout. Use a separate environment for production.
+
+```sh
 pnpm db:migrate
 pnpm dev
 ```
 
-The frontend runs at `http://localhost:24424` and the API runs at `http://localhost:3001`. The checked-in API development environment provides local defaults. Use `DATABASE_FILE` to select a different SQLite database. The default is `database/local.db` at the repository root.
+The frontend runs at `http://localhost:24424` and the API listens on loopback at port 3001. Use `DATABASE_FILE` in `apps/api/.env.development` to select a different SQLite database. The default is `database/local.db` at the repository root.
 
 ```sh
 pnpm build
@@ -75,7 +83,7 @@ pnpm lint
 pnpm test
 ```
 
-The API reference is available at `/api/docs` and its OpenAPI document at `/api/docs/json`. See [frontend development](apps/frontend/docs/development.md) for API overrides, package-level checks, and standalone builds.
+The API reference is available at `/api/docs` and its OpenAPI document at `/api/docs/json`. See [frontend development](https://chibisafe.app/docs/contributing/development) for API overrides, package-level checks, and standalone builds.
 
 ## Architecture
 
@@ -83,7 +91,7 @@ The API reference is available at `/api/docs` and its OpenAPI document at `/api/
 - **API** ([`apps/api`](apps/api)) uses Fastify, Zod, Drizzle ORM, and SQLite. It owns authorization, storage, uploads, and background media processing.
 - **Deployment** uses the [full-stack Compose configuration](docker/compose.yml). One image starts the frontend and a loopback-only API. The container applies database migrations before starting either process.
 
-Database models live in [`apps/api/src/db/schema`](apps/api/src/db/schema). HTTP schemas live in [`apps/api/src/schemas`](apps/api/src/schemas). For more detail, see the [frontend architecture notes](apps/frontend/docs/architecture.md) and [feature documentation](apps/frontend/docs/README.md).
+Database models live in [`apps/api/src/db/schema`](apps/api/src/db/schema). HTTP schemas live in [`apps/api/src/schemas`](apps/api/src/schemas). For more detail, see the [frontend architecture notes](https://chibisafe.app/docs/contributing/architecture) and [feature documentation](https://chibisafe.app/docs/intro).
 
 ### Development tooling
 
@@ -150,7 +158,7 @@ Folders support a sensitive-content flag for clients displaying previews.
 
 ### API keys
 
-The [OAuth-protected MCP server](docs/security/mcp.md) exposes scoped tools, per-user consent, and revocable connections at `/api/oauth/connections`. The frontend routes MCP, OAuth, and OAuth discovery requests on the public origin to the API.
+The [OAuth-protected MCP server](https://chibisafe.app/docs/integrations/mcp) exposes scoped tools, per-user consent, and revocable connections at `/api/oauth/connections`. The frontend routes MCP, OAuth, and OAuth discovery requests on the public origin to the API.
 
 Create a named API key and copy its secret immediately. Send it in the `X-API-Key` request header.
 

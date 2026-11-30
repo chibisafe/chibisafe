@@ -2,6 +2,7 @@
 	"name": "@chibisafe/frontend",
 	"version": "0.1.0",
 	"private": true,
+	"license": "MIT",
 	"author": {
 		"name": "Pitu",
 		"email": "heyitspitu@gmail.com",
@@ -17,7 +18,7 @@
 		"typecheck": "tsc --noEmit --incremental false",
 		"build:check": "pnpm run typecheck",
 		"lint": "biome check .",
-		"build:openapi": "openapi-typescript https://staging-files.crwl.dev/api/docs/json --output=src/utils/openapiSchema.ts --array-length --empty-objects-unknown --export-type --default-non-nullable false",
+		"build:openapi": "openapi-typescript --output=src/utils/openapiSchema.ts --array-length --empty-objects-unknown --export-type --default-non-nullable false",
 		"update:deps": "pnpm dlx npm-check-updates -i"
 	},
 	"dependencies": {

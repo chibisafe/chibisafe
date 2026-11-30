@@ -44,9 +44,11 @@ git-info.js
 
 # Docker specific
 .git
+.codex
 **/.env
 **/.env.*
 !**/.env.example
+/chibisafe.env
 **/node_modules
 **/dist
 **/.output
@@ -60,13 +62,11 @@ uploads
 /v6
 /docker/compose.env
 /apps/frontend/.tanstack
-/apps/frontend/docs
 /apps/frontend/tests
 .commitlintrc
 .lintstagedrc.js
 .lintstagedrc.cjs
 .lintstagedrc.json
 README.md
-LICENSE
 tsconfig.eslint.json
 .vite-hooks

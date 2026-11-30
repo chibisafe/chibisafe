@@ -15,6 +15,7 @@ pids
 .env
 .env.*
 !.env.example
+/chibisafe.env
 
 # Dist
 dist/

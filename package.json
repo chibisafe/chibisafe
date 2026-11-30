@@ -5,16 +5,17 @@
 	"private": true,
 	"description": "",
 	"keywords": [],
-	"homepage": "https://crawl.gg",
+	"homepage": "https://chibisafe.app",
 	"bugs": {
-		"url": "https://github.com/iCrawl/files/issues"
+		"url": "https://github.com/chibisafe/chibisafe/issues"
 	},
+	"license": "MIT",
 	"contributors": [
 		"Crawl <icrawltogo@gmail.com>"
 	],
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/iCrawl/files.git"
+		"url": "https://github.com/chibisafe/chibisafe.git"
 	},
 	"type": "module",
 	"scripts": {

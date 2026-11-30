@@ -1,6 +1,8 @@
-# Coolify deployment
+# Coolify API deployment
 
-Create a Git-backed **Application** in Coolify, select this API branch and the **Docker Compose** build pack, set **Base Directory** to `/`, and set **Docker Compose Location** to `docker-compose.coolify.yml`. Use the repository root as the build context. In the parsed Compose services, set **Domains for api** to `https://files.example.com:3001` (replace the hostname). The `:3001` suffix selects the container port, while visitors use standard HTTPS. Let Coolify terminate HTTPS and do not enable Raw Compose Deployment.
+This runbook deploys the standalone API for a separately hosted frontend or API clients. For the combined v7 application, use the [Docker deployment guide](https://chibisafe.app/docs/installation/running-with-docker).
+
+Create a Git-backed **Application** in Coolify, select the branch or release you intend to deploy and the **Docker Compose** build pack, set **Base Directory** to `/`, and set **Docker Compose Location** to `docker-compose.coolify.yml`. Use the repository root as the build context. In the parsed Compose services, set **Domains for api** to `https://files.example.com:3001` (replace the hostname). The `:3001` suffix selects the container port, while visitors use standard HTTPS. Let Coolify terminate HTTPS and do not enable Raw Compose Deployment.
 
 Under **Environment Variables**, set `PUBLIC_ORIGIN` and `TRUSTED_ORIGINS` to the public HTTPS API origin without `:3001`, for example `https://files.example.com`. Generate a long random `JWT_SECRET`. For a fresh installation, set `INSTANCE_ADMIN_USERNAME` and `INSTANCE_ADMIN_PASSWORD` before the first deployment. The values in [`.env.example`](./.env.example) are placeholders, not production credentials. Keep `API_CACHE_BACKEND=memory` unless an external cache is deliberately configured.
 
