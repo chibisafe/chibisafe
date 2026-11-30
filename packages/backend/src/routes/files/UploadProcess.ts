@@ -21,14 +21,12 @@ export const schema = {
 	headers: z.object({
 		albumuuid: z.string().optional().describe('The uuid of the album.')
 	}),
-	body: z
-		.object({
-			identifier: z.string().describe('The identifier of the file.'),
-			name: z.string().describe('The name of the file.'),
-			type: z.string().describe('The type of the file.'),
-			sourceUrl: z.string().optional().describe('The source URL of the file.')
-		})
-		.required(),
+	body: z.object({
+		identifier: z.string().describe('The identifier of the file.'),
+		name: z.string().describe('The name of the file.'),
+		type: z.string().describe('The type of the file.'),
+		sourceUrl: z.string().optional().describe('The source URL of the file.')
+	}),
 	response: {
 		200: z.object({
 			name: z.string().describe('The name of the file.'),
