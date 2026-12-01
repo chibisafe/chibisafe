@@ -76,3 +76,43 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+
+  openapi:
+    if: github.event_name == 'release'
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VP_GIT_HOOKS: '0'
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - name: Install API dependencies
+        run: pnpm --filter @files/api install --frozen-lockfile
+
+      - name: Export the schema
+        run: pnpm --filter @files/api run export:openapi "$RUNNER_TEMP/openapi.json"
+
+      - name: Attach the schema to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          has_schema=$(gh release view "$GITHUB_REF_NAME" --json assets --jq 'any(.assets[]; .name == "openapi.json")')
+          if [[ "$has_schema" == false ]]; then
+            gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/openapi.json"
+          fi

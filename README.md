@@ -75,6 +75,8 @@ See the [architecture guide](https://chibisafe.app/docs/contributing/architectur
 
 [API and integration guides](https://chibisafe.app/docs/category/integrations) · [Administration guides](https://chibisafe.app/docs/category/administration) · [Troubleshooting](https://chibisafe.app/docs/administration/troubleshooting)
 
+The release workflow attaches `openapi.json` after publishing the tagged image. Use that tag to refresh the API reference and open a guides pull request. [Guides update instructions](https://github.com/chibisafe/guides#update-the-api-reference)
+
 ## Author
 
 **chibisafe** © [Pitu](https://github.com/Pitu), Released under the [MIT](https://github.com/chibisafe/chibisafe/blob/master/LICENSE) License.<br>
