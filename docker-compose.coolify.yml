@@ -17,7 +17,7 @@ services:
   migrate:
     build:
       context: .
-      dockerfile: docker/api/Dockerfile
+      dockerfile: docker/Dockerfile
       target: migrate
     volumes:
       - database-data:/app/database
@@ -35,7 +35,7 @@ services:
     security_opt: ['no-new-privileges:true']
     build:
       context: .
-      dockerfile: docker/api/Dockerfile
+      dockerfile: docker/Dockerfile
       target: api
     init: true
     environment:

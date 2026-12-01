@@ -3,7 +3,7 @@ services:
     image: &chibisafe-image ${CHIBISAFE_IMAGE:-chibisafe:local}
     build: &chibisafe-build
       context: ..
-      dockerfile: docker/api/Dockerfile
+      dockerfile: docker/Dockerfile
     pids_limit: 256
     mem_limit: 1g
     cpus: 2
