@@ -2,6 +2,7 @@
 
 import { FileAudioPreview } from '@/components/Masonries/files/FileAudioPreview';
 import { FileDetailsPreview } from '@/components/Masonries/files/FileDetailsPreview';
+import { DOCX_MIME_TYPE, FileDocxPreview } from '@/components/Masonries/files/FileDocxPreview';
 import { FileImagePreview } from '@/components/Masonries/files/FileImagePreview';
 import { FileInformationContent } from '@/components/Masonries/files/FileInformationContent';
 import { FilePdfPreview } from '@/components/Masonries/files/FilePdfPreview';
@@ -40,7 +41,14 @@ export function FilesMasonryModal({
 	const isImage = modalItem?.data.fileMetadata?.mimeType?.startsWith('image/');
 	const isVideo = modalItem?.data.fileMetadata?.mimeType?.startsWith('video/');
 	const isAudio = modalItem?.data.fileMetadata?.mimeType?.startsWith('audio/');
-	const isPdf = modalItem?.data.fileMetadata?.mimeType?.split(';', 1)[0].trim().toLowerCase() === 'application/pdf';
+	const mimeType = modalItem?.data.fileMetadata?.mimeType?.split(';', 1)[0].trim().toLowerCase();
+	const isPdf = mimeType === 'application/pdf';
+	const isDocx =
+		mimeType === DOCX_MIME_TYPE ||
+		((!mimeType || mimeType === 'application/octet-stream') &&
+			(modalItem?.data.fileMetadata?.originalFilename || modalItem?.data.filename)
+				?.toLowerCase()
+				.endsWith('.docx'));
 	const [loadedUuid, setLoadedUuid] = useState<string | null>(null);
 	const [failedUuid, setFailedUuid] = useState<string | null>(null);
 	const mediaFailed = modalItem !== null && failedUuid === modalItem.data.uuid;
@@ -244,6 +252,8 @@ export function FilesMasonryModal({
 										<FileAudioPreview data={modalItem.data} onError={onMediaError} />
 									) : isPdf ? (
 										<FilePdfPreview data={modalItem.data} isAdmin={isAdmin} />
+									) : isDocx ? (
+										<FileDocxPreview data={modalItem.data} isAdmin={isAdmin} />
 									) : (
 										<FileTextPreview data={modalItem.data} isAdmin={isAdmin} />
 									)}
