@@ -11,6 +11,19 @@ const { readDirectory } = await vi.hoisted(async () => {
 	return { readDirectory: vi.spyOn(fs, 'readdir') };
 });
 
+function registerMedia(
+	app: ReturnType<typeof fastify>,
+	root: string,
+	overrides: Partial<Omit<Parameters<typeof mediaRoutes>[1], 'root'>> = {},
+) {
+	return app.register(mediaRoutes, {
+		root: pathToFileURL(root),
+		isAvailable: () => true,
+		canPreviewVideo: () => false,
+		...overrides,
+	});
+}
+
 test('serves uploads and thumbnails without enumerating either directory', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'files-media-direct-'));
 	const thumbnails = join(root, 'thumbnails');
@@ -20,7 +33,7 @@ test('serves uploads and thumbnails without enumerating either directory', async
 		await writeFile(join(root, 'example.jpeg'), 'image content');
 		await writeFile(join(thumbnails, 'example.webp'), 'preview content');
 		readDirectory.mockClear();
-		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => true });
+		await registerMedia(app, root);
 		await app.ready();
 
 		for (const filename of ['example.jpeg', 'thumbnails/example.webp']) {
@@ -45,6 +58,37 @@ test('serves uploads and thumbnails without enumerating either directory', async
 	}
 });
 
+test('video previews serve the original’s matching still and require an available original', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'files-video-preview-'));
+	const app = fastify();
+	let eligible = true;
+	try {
+		await mkdir(join(root, 'thumbnails'));
+		await writeFile(join(root, 'sample.mp4'), 'video content');
+		await writeFile(join(root, 'thumbnails', 'sample.webp'), 'video thumbnail');
+		await registerMedia(app, root, {
+			canPreviewVideo: (filename, identifier) => eligible && filename === 'sample.mp4' && identifier === 'sample',
+		});
+		const url = '/api/media/video-previews/sample.mp4';
+		const response = await app.inject({ url });
+		expect(response.statusCode).toBe(200);
+		expect(response.headers['content-type']).toBe('image/webp');
+		expect(response.body).toBe('video thumbnail');
+		expect((await app.inject({ method: 'HEAD', url })).statusCode).toBe(200);
+		expect((await app.inject({ url: url + '?preview=pdf' })).headers['content-type']).toBe('image/webp');
+
+		eligible = false;
+		expect((await app.inject({ url })).statusCode).toBe(404);
+		expect((await app.inject({ url: '/api/media/sample.mp4' })).statusCode).toBe(200);
+		eligible = true;
+		await rm(join(root, 'sample.mp4'));
+		expect((await app.inject({ url })).statusCode).toBe(404);
+	} finally {
+		await app.close();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test('rejects private directories, traversal, and directory index files', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'files-media-private-'));
 	const app = fastify();
@@ -55,7 +99,7 @@ test('rejects private directories, traversal, and directory index files', async 
 			await writeFile(join(root, directory, 'index.html'), 'private index');
 		}
 		await writeFile(join(root, '.secret.jpeg'), 'hidden content');
-		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => true });
+		await registerMedia(app, root);
 		for (const path of [
 			'',
 			'tmp/secret.jpeg',
@@ -85,7 +129,7 @@ test('media is unavailable after removal and available again after restoration',
 	const root = await mkdtemp(join(tmpdir(), 'files-media-'));
 	const app = fastify();
 	try {
-		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => true });
+		await registerMedia(app, root);
 		await app.ready();
 		const path = join(root, 'example.jpeg');
 		const url = '/api/media/example.jpeg';
@@ -135,7 +179,7 @@ test.each(['html', 'svg'])('active %s documents receive an enforced sandbox', as
 	const app = fastify();
 	try {
 		await writeFile(join(root, `document.${extension}`), '<script>document.title="unsafe"</script>');
-		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => true });
+		await registerMedia(app, root);
 		const response = await app.inject({ url: `/api/media/document.${extension}` });
 		expect(response.statusCode).toBe(200);
 		expect(response.headers['content-security-policy']).toBe('sandbox');
@@ -159,7 +203,7 @@ test('PDF previews pin the MIME type without changing normal downloads, ranges, 
 		await writeFile(join(root, 'document.bin'), '%PDF-1.7\nfixture');
 		await mkdir(join(root, 'thumbnails'));
 		await writeFile(join(root, 'thumbnails/document.webp'), 'thumbnail');
-		await app.register(mediaRoutes, { root: pathToFileURL(`${root}/`), isAvailable: () => available });
+		await registerMedia(app, root, { isAvailable: () => available });
 		const url = '/api/media/document.bin?preview=pdf';
 		const original = await app.inject({ url: '/api/media/document.bin' });
 		expect(original.headers['content-type']).toBe('application/octet-stream');

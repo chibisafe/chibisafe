@@ -1,4 +1,5 @@
 // Vite imports this module before its source alias is configured.
+import { PREVIEW_VIDEO_EXTENSIONS } from './publicMedia';
 import { legacyShareTarget } from './publicSharePath';
 
 // Google/Apple Extended are robots-only controls, not separate HTTP identities.
@@ -46,11 +47,11 @@ export const SEARCH_CRAWLERS = [
 	'YandexBot',
 	'PetalBot'
 ] as const;
+export const FACEBOOK_PREVIEW_CRAWLERS = ['facebookexternalhit', 'Facebot'] as const;
 export const PREVIEW_CRAWLERS = [
 	'Discordbot',
 	'Twitterbot',
-	'facebookexternalhit',
-	'Facebot',
+	...FACEBOOK_PREVIEW_CRAWLERS,
 	'Slackbot',
 	'Slack-ImgProxy',
 	'LinkedInBot',
@@ -65,7 +66,7 @@ export const AI_CONTENT_SIGNAL = 'ai-train=no, ai-input=no';
 export const PUBLIC_PAGE_PATTERN = '^/(?:$|share/[A-Za-z0-9_-]+/?$)';
 export const RENDER_ASSET_PATTERN =
 	'^/(?:assets/|og/|favicon[^/]*$|apple-touch-icon\\.png$|android-chrome-[^/]+\\.png$|site\\.webmanifest$)';
-const PREVIEW_FILE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'mp4', 'webm', 'ogv', 'mov', 'm4v'];
+const PREVIEW_FILE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', ...PREVIEW_VIDEO_EXTENSIONS];
 const PREVIEW_THUMBNAIL_EXTENSIONS = ['webp', 'webm'];
 export const PREVIEW_MEDIA_PATTERN = `^/(?:api/media/)?(?:thumbnails/[A-Za-z0-9_-]+\\.(?:${PREVIEW_THUMBNAIL_EXTENSIONS.join('|')})|[A-Za-z0-9_-]+\\.(?:${PREVIEW_FILE_EXTENSIONS.join('|')}))$`;
 

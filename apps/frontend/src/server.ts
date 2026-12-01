@@ -4,6 +4,7 @@ import { logServerRequest } from '@/utils/requestLogging.server';
 import { secureResponse } from '@/utils/securityHeaders.server';
 import { limitServerFunctionRequest } from '@/utils/serverFunctionLimits.server';
 import { withServerRequestContext } from '@/utils/serverRequestContext.server';
+import { videoSharingResponse } from '@/utils/videoSharingResponse.server';
 import type { Register } from '@tanstack/react-router';
 import { type RequestHandler, createStartHandler, defaultStreamHandler } from '@tanstack/react-start/server';
 import { getServerFnById } from '#tanstack-start-server-fn-resolver';
@@ -21,10 +22,10 @@ const fetch: RequestHandler<Register> = (request, options) =>
 				if (/^\/(?:\.env|\.git(?:\/.*)?|wp-admin(?:\/.*)?|wp-login\.php)$/.test(new URL(request.url).pathname))
 					return new Response(null, { status: 404 });
 				const limited = await limitServerFunctionRequest(request);
-				return secureResponse(
-					request,
-					limited instanceof Response ? limited : await handleRequest(publicRequest(limited), options)
-				);
+				if (limited instanceof Response) return secureResponse(request, limited);
+				const publicFacingRequest = publicRequest(limited);
+				const preview = await videoSharingResponse(publicFacingRequest);
+				return secureResponse(request, preview ?? (await handleRequest(publicFacingRequest, options)));
 			}),
 		async id => {
 			const serverFunction = await getServerFnById(id, { origin: 'client' });

@@ -1,7 +1,8 @@
 import { unlinkSync } from 'node:fs';
 import { eq, isNull, and, sql } from 'drizzle-orm';
 import { db } from '@/db/db.ts';
-import { files, mediaCleanup, quarantineFiles } from '@/db/schema/files.ts';
+import { fileMetadata, files, mediaCleanup, quarantineFiles } from '@/db/schema/files.ts';
+import { markNSFWFiles } from '@/util/contentWarnings.ts';
 
 export function isMediaAvailable(name: string) {
 	const match = /^thumbnails\/(?<identifier>[A-Za-z0-9_-]+)\.(?:webp|webm)$/.exec(name)?.groups?.identifier;
@@ -14,6 +15,18 @@ export function isMediaAvailable(name: string) {
 			.where(and(lookup, isNull(quarantineFiles.id)))
 			.get(),
 	);
+}
+
+export function canPreviewVideo(filename: string, identifier: string): boolean {
+	const file = db
+		.select({ uuid: files.uuid, mime: fileMetadata.mime_type })
+		.from(files)
+		.innerJoin(fileMetadata, eq(fileMetadata.file_id, files.id))
+		.leftJoin(quarantineFiles, eq(quarantineFiles.file_id, files.id))
+		.where(and(eq(files.filename, filename), eq(files.identifier, identifier), isNull(quarantineFiles.id)))
+		.get();
+	if (!file?.mime?.startsWith('video/')) return false;
+	return !markNSFWFiles([file])[0]?.isNSFW;
 }
 
 export function retryMediaCleanup() {
