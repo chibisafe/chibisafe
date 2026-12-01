@@ -222,7 +222,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 
 					return {
 						count: countQuery?.count ?? 0,
-						results: usersQuery,
+						results: usersQuery.map((user) => ({ ...user, banned: Boolean(user.banned) })),
 					};
 				},
 			});

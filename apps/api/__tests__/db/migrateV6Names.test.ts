@@ -1,5 +1,29 @@
 import { expect, test } from 'vite-plus/test';
-import { createMediaNameAllocator } from '../../scripts/migrate-v6.ts';
+import { createMediaNameAllocator, createUsernameAllocator } from '../../scripts/migrate-v6.ts';
+
+test('normalizes usernames and keeps the first account at the base when there is no lowercase original', () => {
+	const names = ['Kana', 'kAna', 'KANA', 'LegacyOwner', 'member'];
+	const allocate = createUsernameAllocator(names.map((username) => ({ username })));
+	expect(names.map(allocate)).toEqual([
+		{ username: 'kana', collision: false },
+		{ username: 'kana_1', collision: true },
+		{ username: 'kana_2', collision: true },
+		{ username: 'legacyowner', collision: false },
+		{ username: 'member', collision: false },
+	]);
+});
+
+test('reserves existing lowercase names and their normalized suffixes regardless of import order', () => {
+	const names = ['Kana', 'kAna', 'kana', 'KANA_1', 'kana_3'];
+	const allocate = createUsernameAllocator(names.map((username) => ({ username })));
+	expect(names.map(allocate)).toEqual([
+		{ username: 'kana_2', collision: true },
+		{ username: 'kana_4', collision: true },
+		{ username: 'kana', collision: false },
+		{ username: 'kana_1', collision: false },
+		{ username: 'kana_3', collision: false },
+	]);
+});
 
 test('keeps distinct routable v6 originals even with weak names or a shared thumbnail stem', () => {
 	const names = ['7.jpg', 'pic.png', 'pic.jpg', 'v6_2.jpg', 'ABC_9-x.GIF'];

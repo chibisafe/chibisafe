@@ -1,9 +1,14 @@
 import { openAPIClient } from '@/lib/openAPIClient';
 import type { UploadTask } from '@/store/uploads';
+import {
+	DEFAULT_UPLOAD_CHUNK_SIZE,
+	type UploadDestination,
+	isRetryableUploadError,
+	transferUpload
+} from '@/utils/upload';
+import { fingerprintFile, matchesUpload } from '@/utils/uploadRecovery';
+import { createUploadThumbnail } from '@/utils/uploadThumbnail';
 import { ulid } from 'ulid';
-import { DEFAULT_UPLOAD_CHUNK_SIZE, type UploadDestination, isRetryableUploadError, transferUpload } from './upload';
-import { fingerprintFile, matchesUpload } from './uploadRecovery';
-import { createUploadThumbnail } from './uploadThumbnail';
 
 export const UPLOAD_CONCURRENCY = 3;
 const activeStates = ['uploading', 'assembling', 'retrying'];

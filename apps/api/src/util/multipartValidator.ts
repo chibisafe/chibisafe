@@ -8,11 +8,11 @@ import { validatorCompiler } from 'fastify-zod-openapi';
  * leaving `request.body` as `null`. The body schema is kept in the route for
  * Swagger documentation but should not be validated at runtime.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function multipartValidatorCompiler(...[args]: Parameters<FastifySchemaCompiler<any>>) {
+export const multipartValidatorCompiler: FastifySchemaCompiler<unknown> = (args) => {
 	if (args.httpPart === 'body') {
 		return () => ({ value: undefined });
 	}
 
-	return validatorCompiler(args);
-}
+	// Fastify passes the schema for the current request part even though the route type describes the entire schema.
+	return validatorCompiler(args as Parameters<typeof validatorCompiler>[0]);
+};

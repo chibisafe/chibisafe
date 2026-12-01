@@ -100,17 +100,15 @@ export const getYAxisDomain = (autoMinValue: boolean, minValue: number | undefin
 
 // Tremor Raw hasOnlyOneValueForKey [v0.1.0]
 
-// biome-ignore lint/suspicious/noExplicitAny: <explanation>
-export function hasOnlyOneValueForKey(array: any[], keyToCheck: string): boolean {
-	// biome-ignore lint/suspicious/noExplicitAny: <explanation>
-	const val: any[] = [];
+export function hasOnlyOneValueForKey(array: readonly object[], keyToCheck: PropertyKey): boolean {
+	let found = false;
 
 	for (const obj of array) {
-		if (Object.prototype.hasOwnProperty.call(obj, keyToCheck)) {
-			val.push(obj[keyToCheck]);
-			if (val.length > 1) {
+		if (Object.hasOwn(obj, keyToCheck)) {
+			if (found) {
 				return false;
 			}
+			found = true;
 		}
 	}
 

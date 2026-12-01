@@ -1,5 +1,6 @@
 'use client';
 
+import type { FolderWithFilesCountAndCoverImage } from '@/store/foldersMasonry';
 import { inputStyles } from '@/styles/ui/input';
 import { itemStyles } from '@/styles/ui/listbox';
 import { FloatingPortal, autoUpdate, useFloating } from '@floating-ui/react';
@@ -9,9 +10,12 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { twMerge } from 'tailwind-merge';
 
+type DownshiftItem = Pick<FolderWithFilesCountAndCoverImage, 'uuid' | 'name'> & {
+	readonly nearestParent?: Pick<FolderWithFilesCountAndCoverImage, 'name'> | null;
+};
+
 type DownshiftProps = {
-	// biome-ignore lint/suspicious/noExplicitAny: <explanation>
-	readonly items: any[];
+	readonly items: readonly DownshiftItem[];
 	readonly label?: string;
 	onSelectionChange(uuids: string[]): void;
 	readonly placeholder?: string;
@@ -19,8 +23,7 @@ type DownshiftProps = {
 
 export function Downshift(props: DownshiftProps) {
 	const [inputValue, setInputValue] = useState('');
-	// biome-ignore lint/suspicious/noExplicitAny: <explanation>
-	const [selectedItems, setSelectedItems] = useState<any[]>([]);
+	const [selectedItems, setSelectedItems] = useState<DownshiftItem[]>([]);
 	const filteredItems = useMemo(
 		() =>
 			props.items.filter(
@@ -87,10 +90,13 @@ export function Downshift(props: DownshiftProps) {
 				// eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check
 				switch (type) {
 					case useCombobox.stateChangeTypes.InputKeyDownEnter:
-					case useCombobox.stateChangeTypes.ItemClick:
-						setSelectedItems([...selectedItems, newSelectedItem]);
-						props.onSelectionChange([...selectedItems, newSelectedItem].map(item => item.uuid));
+					case useCombobox.stateChangeTypes.ItemClick: {
+						if (!newSelectedItem) break;
+						const nextSelectedItems = [...selectedItems, newSelectedItem];
+						setSelectedItems(nextSelectedItems);
+						props.onSelectionChange(nextSelectedItems.map(item => item.uuid));
 						break;
+					}
 					case useCombobox.stateChangeTypes.InputChange:
 						setInputValue(newInputValue ?? '');
 						break;
@@ -185,8 +191,7 @@ export function Downshift(props: DownshiftProps) {
 							)}
 						>
 							{isOpen &&
-								// biome-ignore lint/suspicious/noExplicitAny: <explanation>
-								filteredItems.map((item: any, index: number) => (
+								filteredItems.map((item, index) => (
 									<li
 										className={itemStyles({ isFocusVisible: highlightedIndex === index })}
 										key={`${item.name}-${index}`}

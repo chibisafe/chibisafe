@@ -144,7 +144,7 @@ The CLI uses the configured `DATABASE_FILE` and records the creator as the syste
 
 Copy the code when it is created. Recipients submit it as `inviteCode` with a username and password to `POST /api/v1/auth/register`. Only the hash is stored.
 
-Run `pnpm db:migrate` before starting this version. The invite migration hashes existing codes while preserving their validity and redemption state, and removes old invite codes from audit metadata. Use the repository migration command (also used by the deployment migration image), which supplies the hash function required by the migration. The API returns `inviteCode` only from invite creation; invite reads no longer return `identifier`. `DELETE /api/v1/invites/:uuid` now revokes an invitation while retaining its history.
+Run `pnpm db:migrate` before starting this version. The invite migration hashes existing codes, preserves redemption history, revokes unused invites without a verified issuer grant, and removes old invite codes from audit metadata. Unused invites imported from v6 are also revoked. Create new invites to replace them. Use the repository migration command (also used by the deployment migration image), which supplies the hash function required by the migration. The API returns `inviteCode` only from invite creation. Invite reads omit the `identifier` field. `DELETE /api/v1/invites/:uuid` revokes an invitation while retaining its history.
 
 ### Folder sharing and sensitive content
 

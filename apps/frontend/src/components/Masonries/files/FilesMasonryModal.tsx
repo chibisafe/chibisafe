@@ -1,5 +1,13 @@
 'use client';
 
+import { FileAudioPreview } from '@/components/Masonries/files/FileAudioPreview';
+import { FileDetailsPreview } from '@/components/Masonries/files/FileDetailsPreview';
+import { FileImagePreview } from '@/components/Masonries/files/FileImagePreview';
+import { FileInformationContent } from '@/components/Masonries/files/FileInformationContent';
+import { FilePdfPreview } from '@/components/Masonries/files/FilePdfPreview';
+import { FileTextPreview } from '@/components/Masonries/files/FileTextPreview';
+import { FileVideoPreview } from '@/components/Masonries/files/FileVideoPreview';
+import { FilesMasonryModalToolbar } from '@/components/Masonries/files/FilesMasonryModalToolbar';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { modalContentStyles, modalOverlayStyles } from '@/components/ui/Modal';
@@ -12,20 +20,12 @@ import {
 import { openDialogAtom } from '@/store/openDialog';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
-import { FileInformationContent } from './FileInformationContent';
 
 import type { TouchEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, ModalOverlay, composeRenderProps } from 'react-aria-components';
 import { twMerge } from 'tailwind-merge';
 import { useEventListener } from 'usehooks-ts';
-import { FileAudioPreview } from './FileAudioPreview';
-import { FileDetailsPreview } from './FileDetailsPreview';
-import { FileImagePreview } from './FileImagePreview';
-import { FilePdfPreview } from './FilePdfPreview';
-import { FileTextPreview } from './FileTextPreview';
-import { FileVideoPreview } from './FileVideoPreview';
-import { FilesMasonryModalToolbar } from './FilesMasonryModalToolbar';
 
 export function FilesMasonryModal({
 	isAdmin = false,

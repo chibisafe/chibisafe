@@ -37,6 +37,7 @@ type V6File = {
 	size: string;
 	hash: string;
 	ip: string;
+	sourceUrl?: string | null;
 	isS3: number;
 	isWatched: number;
 	quarantine: number;
@@ -159,6 +160,26 @@ function timestamp(value: number | string | null, label: string): number | null 
 
 function legacyStem(name: string) {
 	return basename(name, extname(name));
+}
+
+export function createUsernameAllocator(legacyUsers: Iterable<Pick<V6User, 'username'>>) {
+	const baseOwners = new Map<string, string>();
+	for (const { username } of legacyUsers) {
+		const base = username.toLowerCase();
+		if (username === base || !baseOwners.has(base)) baseOwners.set(base, username);
+	}
+
+	const nextSuffixes = new Map<string, number>();
+	return (original: string) => {
+		const base = original.toLowerCase();
+		if (baseOwners.get(base) === original) return { username: base, collision: false };
+
+		// Reserve every user's lowercase base before assigning suffixes.
+		let suffix = nextSuffixes.get(base) ?? 1;
+		while (baseOwners.has(`${base}_${suffix}`)) suffix++;
+		nextSuffixes.set(base, suffix + 1);
+		return { username: `${base}_${suffix}`, collision: true };
+	};
 }
 
 export function createMediaNameAllocator(legacyNames: Iterable<{ name: string }>) {
@@ -301,11 +322,18 @@ function importRows(source: Database.Database, target: Database.Database) {
 		'INSERT INTO api_keys (uuid, user_id, name, start, prefix, key, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
 	);
 	const insertAssignment = target.prepare('INSERT OR IGNORE INTO roles_to_users (role_id, user_id) VALUES (?, ?)');
+	const allocateUsername = createUsernameAllocator(
+		rows<Pick<V6User, 'username'>>(source, 'SELECT username FROM users ORDER BY id'),
+	);
+	const renamedUsers: { uuid: string; from: string; to: string; collision: boolean }[] = [];
 	for (const user of rows<V6User>(source, 'SELECT * FROM users ORDER BY id')) {
+		const { username, collision } = allocateUsername(user.username);
+		if (username !== user.username)
+			renamedUsers.push({ uuid: user.uuid, from: user.username, to: username, collision });
 		insertUser.run(
 			user.id,
 			user.uuid,
-			user.username,
+			username,
 			user.password,
 			Number(!user.enabled),
 			timestamp(user.createdAt, 'user createdAt'),
@@ -350,7 +378,7 @@ function importRows(source: Database.Database, target: Database.Database) {
 		'INSERT INTO files (id, user_id, uuid, identifier, filename, path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
 	);
 	const insertMetadata = target.prepare(
-		'INSERT INTO file_metadata (file_id, uuid, original_filename, mime_type, size, processing_status, hash, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+		'INSERT INTO file_metadata (file_id, uuid, original_filename, mime_type, size, processing_status, hash, ip, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
 	);
 	const renamedFiles: { id: number; from: string; to: string }[] = [];
 	const originalNames = createMediaNameAllocator(rows<{ name: string }>(source, 'SELECT name FROM files'));
@@ -386,6 +414,7 @@ function importRows(source: Database.Database, target: Database.Database) {
 			'unknown',
 			file.hash,
 			file.ip,
+			file.sourceUrl ?? null,
 		);
 		fileProgress(++importedFiles);
 	}
@@ -509,7 +538,7 @@ function importRows(source: Database.Database, target: Database.Database) {
 		insertBan.run(ulid(), ban.ip, ban.reason, timestamp(ban.createdAt, 'ban createdAt'));
 	const findUser = source.prepare('SELECT id FROM users WHERE uuid = ?');
 	const insertInvite = target.prepare(
-		'INSERT INTO user_invites (id, user_id, invitee_id, uuid, token_hash, redeemed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+		'INSERT INTO user_invites (id, user_id, invitee_id, uuid, token_hash, redeemed_at, revoked_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
 	);
 	for (const invite of rows<V6Invite>(source, 'SELECT * FROM invites ORDER BY id')) {
 		const creator = findUser.get(invite.createdBy) as { id: number } | undefined;
@@ -521,11 +550,12 @@ function importRows(source: Database.Database, target: Database.Database) {
 			ulid(),
 			createHash('sha256').update(invite.code).digest('hex'),
 			invite.used ? timestamp(invite.editedAt ?? invite.createdAt, 'invite redemption') : null,
+			invite.used ? null : migrationStartedAt,
 			timestamp(invite.createdAt, 'invite createdAt'),
 			timestamp(invite.editedAt, 'invite editedAt') ?? 0,
 		);
 	}
-	return { renamedFiles, renamedQuarantineFiles, renamedFolders, thumbnailsToRegenerate };
+	return { renamedUsers, renamedFiles, renamedQuarantineFiles, renamedFolders, thumbnailsToRegenerate };
 }
 
 type Dimensions = { width: number; height: number };
@@ -856,6 +886,7 @@ export async function migrateV6(options: MigrationOptions) {
 				'user_invites',
 				'ip_bans',
 			]),
+			renamedUsers: migrationResult.renamedUsers,
 			renamedFiles: migrationResult.renamedFiles,
 			renamedQuarantineFiles: migrationResult.renamedQuarantineFiles,
 			renamedFolders: migrationResult.renamedFolders,
@@ -1032,6 +1063,16 @@ function printSummary(report: Awaited<ReturnType<typeof migrateV6>>, options: Mi
 		].join('\n'),
 	);
 	if (dimensions.issues.length) console.log('  Details are in the report. Missing dimensions remain null.');
+	if (report.renamedUsers.length)
+		console.log(`\n${number(report.renamedUsers.length)} usernames normalized to lowercase.`);
+	const usernameCollisions = report.renamedUsers.filter(({ collision }) => collision);
+	if (usernameCollisions.length) {
+		console.log(`\nUsername collisions: ${number(usernameCollisions.length)} accounts received a numeric suffix.`);
+		for (const { uuid, from, to } of usernameCollisions) {
+			console.log(`  ${JSON.stringify(from)} -> ${JSON.stringify(to)} (user ${JSON.stringify(uuid)})`);
+		}
+		console.log('Review these accounts in Admin > Users (/admin/users) and share their new sign-in names.');
+	}
 	const renamed = report.renamedFiles.length + report.renamedQuarantineFiles.length;
 	if (renamed)
 		console.log(

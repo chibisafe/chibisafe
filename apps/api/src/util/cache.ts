@@ -13,10 +13,13 @@ type CacheLogger = {
 	readonly debug: (bindings: Record<string, unknown>, message: string) => void;
 };
 
-type CacheReply = {
-	readonly code: (...args: readonly any[]) => any;
-	readonly header: (...args: readonly any[]) => any;
-	readonly send: (...args: readonly any[]) => any;
+type CacheHeaders = {
+	readonly header: (name: string, value: string) => unknown;
+};
+
+type CacheReply<Value, Result> = CacheHeaders & {
+	statusCode: number;
+	readonly send: (payload: Value) => Result;
 };
 
 type CacheRequest = {
@@ -83,10 +86,10 @@ const DEFAULT_RESPONSE_CACHE_TTL_SECONDS = Number(process.env.API_RESPONSE_CACHE
 const DEFAULT_RESPONSE_REPRESENTATION_VERSION = 'json-v1';
 
 const memoryRevisionStore = new LRUCache<string, string>({ max: Math.max(1, DEFAULT_RESPONSE_CACHE_MAX_ENTRIES) });
-const responseCache = new LRUCache<string, any>({
+const responseCache = new LRUCache<string, { value: unknown }>({
 	max: Math.max(1, DEFAULT_RESPONSE_CACHE_MAX_ENTRIES),
 	maxSize: Math.max(1, DEFAULT_RESPONSE_CACHE_MAX_BYTES),
-	sizeCalculation: (value) => Math.max(1, Buffer.byteLength(JSON.stringify(value) ?? '')),
+	sizeCalculation: ({ value }) => Math.max(1, Buffer.byteLength(JSON.stringify(value) ?? '')),
 	ttlAutopurge: true,
 });
 
@@ -165,7 +168,7 @@ function requestMatchesEntityTag(ifNoneMatchHeader: string | string[] | undefine
 	});
 }
 
-function applyJsonCacheHeaders(reply: Pick<CacheReply, 'header'>, audience: CacheAudience) {
+function applyJsonCacheHeaders(reply: CacheHeaders, audience: CacheAudience) {
 	reply.header(
 		'Cache-Control',
 		audience === 'public' ? 'public, max-age=0, must-revalidate' : 'private, max-age=0, must-revalidate',
@@ -183,10 +186,12 @@ function createMemoryBackend(): CacheBackend {
 		responseStore: {
 			async get(key) {
 				const cachedValue = responseCache.get(key);
-				return cachedValue === undefined ? undefined : cloneCachedValue(cachedValue);
+				return cloneCachedValue(cachedValue?.value);
 			},
 			async set(key, value, ttlSeconds) {
-				responseCache.set(key, cloneCachedValue(value), { ttl: Math.max(1, ttlSeconds) * 1_000 });
+				responseCache.set(key, value === undefined ? undefined : { value: cloneCachedValue(value) }, {
+					ttl: Math.max(1, ttlSeconds) * 1_000,
+				});
 			},
 		},
 		revisionStore: {
@@ -559,7 +564,13 @@ export async function bumpViewerResources(
 	await bumpRevision(...keys);
 }
 
-export async function sendCachedJsonResponse<Value>({
+function sendNotModified<Result>(reply: CacheReply<never, Result>) {
+	reply.statusCode = 304;
+	// Fastify's route types require a JSON payload, but conditional 304 responses carry no body.
+	return (reply as CacheReply<undefined, Result>).send(undefined);
+}
+
+export async function sendCachedJsonResponse<Value, Result>({
 	audience,
 	cacheKey,
 	load,
@@ -571,9 +582,9 @@ export async function sendCachedJsonResponse<Value>({
 	readonly cacheKey: string;
 	readonly load: () => Promise<Value> | Value;
 	readonly logger: CacheLogger;
-	readonly reply: CacheReply;
+	readonly reply: CacheReply<NoInfer<Value>, Result>;
 	readonly request: CacheRequest;
-}): Promise<any> {
+}) {
 	applyJsonCacheHeaders(reply, audience);
 
 	if (DEFAULT_RESPONSE_CACHE_ETAG_ENABLED) {
@@ -582,7 +593,7 @@ export async function sendCachedJsonResponse<Value>({
 
 		if (requestMatchesEntityTag(request.headers['if-none-match'], entityTag)) {
 			logger.debug({ component: 'api_cache', event_name: 'cache.validator.hit' }, 'API response cache validator hit');
-			return reply.code(304).send();
+			return sendNotModified(reply);
 		}
 	}
 
@@ -595,7 +606,7 @@ export async function sendCachedJsonResponse<Value>({
 	return reply.send(payload);
 }
 
-export function sendJsonResponse<Value>({
+export function sendJsonResponse<Value, Result>({
 	audience,
 	cacheKey,
 	logger,
@@ -607,9 +618,9 @@ export function sendJsonResponse<Value>({
 	readonly cacheKey: string;
 	readonly logger: CacheLogger;
 	readonly payload: Value;
-	readonly reply: CacheReply;
+	readonly reply: CacheReply<NoInfer<Value>, Result>;
 	readonly request: CacheRequest;
-}): any {
+}) {
 	applyJsonCacheHeaders(reply, audience);
 
 	if (DEFAULT_RESPONSE_CACHE_ETAG_ENABLED) {
@@ -618,22 +629,22 @@ export function sendJsonResponse<Value>({
 
 		if (requestMatchesEntityTag(request.headers['if-none-match'], entityTag)) {
 			logger.debug({ component: 'api_cache', event_name: 'cache.validator.hit' }, 'API response cache validator hit');
-			return reply.code(304).send();
+			return sendNotModified(reply);
 		}
 	}
 
 	return reply.send(payload);
 }
 
-export function applyPrivateJsonCacheHeaders(reply: Pick<CacheReply, 'header'>) {
+export function applyPrivateJsonCacheHeaders(reply: CacheHeaders) {
 	applyJsonCacheHeaders(reply, 'private');
 }
 
-export function applyPublicJsonCacheHeaders(reply: Pick<CacheReply, 'header'>) {
+export function applyPublicJsonCacheHeaders(reply: CacheHeaders) {
 	applyJsonCacheHeaders(reply, 'public');
 }
 
-export function applyPrivateNoStoreHeaders(reply: Pick<CacheReply, 'header'>) {
+export function applyPrivateNoStoreHeaders(reply: CacheHeaders) {
 	reply.header('Cache-Control', 'private, no-store');
 	reply.header('Vary', AUTHENTICATED_JSON_VARY);
 }

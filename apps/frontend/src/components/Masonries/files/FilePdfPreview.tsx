@@ -1,6 +1,6 @@
+import { FileDetailsPreview } from '@/components/Masonries/files/FileDetailsPreview';
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
 import { useEffect, useState } from 'react';
-import { FileDetailsPreview } from './FileDetailsPreview';
 
 export function FilePdfPreview({
 	data,
