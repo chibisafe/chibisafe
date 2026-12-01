@@ -19,7 +19,7 @@ function registerMedia(
 	return app.register(mediaRoutes, {
 		root: pathToFileURL(root),
 		isAvailable: () => true,
-		findVideoPreview: () => undefined,
+		canPreviewVideo: () => false,
 		...overrides,
 	});
 }
@@ -58,31 +58,30 @@ test('serves uploads and thumbnails without enumerating either directory', async
 	}
 });
 
-test('video previews resolve the thumbnail by the stored identifier and require an available original', async () => {
+test('video previews serve the original’s matching still and require an available original', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'files-video-preview-'));
 	const app = fastify();
 	let eligible = true;
 	try {
 		await mkdir(join(root, 'thumbnails'));
-		await writeFile(join(root, 'legacy.mp4'), 'video content');
-		await writeFile(join(root, 'thumbnails', 'migrated.webp'), 'correct thumbnail');
-		await writeFile(join(root, 'thumbnails', 'legacy.webp'), 'unrelated thumbnail');
+		await writeFile(join(root, 'sample.mp4'), 'video content');
+		await writeFile(join(root, 'thumbnails', 'sample.webp'), 'video thumbnail');
 		await registerMedia(app, root, {
-			findVideoPreview: (filename) => (eligible && filename === 'legacy.mp4' ? 'migrated' : undefined),
+			canPreviewVideo: (filename, identifier) => eligible && filename === 'sample.mp4' && identifier === 'sample',
 		});
-		const url = '/api/media/video-previews/legacy.mp4';
+		const url = '/api/media/video-previews/sample.mp4';
 		const response = await app.inject({ url });
 		expect(response.statusCode).toBe(200);
 		expect(response.headers['content-type']).toBe('image/webp');
-		expect(response.body).toBe('correct thumbnail');
+		expect(response.body).toBe('video thumbnail');
 		expect((await app.inject({ method: 'HEAD', url })).statusCode).toBe(200);
 		expect((await app.inject({ url: url + '?preview=pdf' })).headers['content-type']).toBe('image/webp');
 
 		eligible = false;
 		expect((await app.inject({ url })).statusCode).toBe(404);
-		expect((await app.inject({ url: '/api/media/legacy.mp4' })).statusCode).toBe(200);
+		expect((await app.inject({ url: '/api/media/sample.mp4' })).statusCode).toBe(200);
 		eligible = true;
-		await rm(join(root, 'legacy.mp4'));
+		await rm(join(root, 'sample.mp4'));
 		expect((await app.inject({ url })).statusCode).toBe(404);
 	} finally {
 		await app.close();

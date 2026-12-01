@@ -14,48 +14,49 @@ test('public originals and previews follow committed quarantine and deletion sta
 		migrate(db, { migrationsFolder: fileURLToPath(new URL('../../drizzle', import.meta.url)) });
 		const { files, fileMetadata, quarantineFiles, mediaCleanup } = await import('@/db/schema/files.ts');
 		const { filesToFolders, folders } = await import('@/db/schema/folders.ts');
-		const { findVideoPreviewIdentifier, isMediaAvailable } = await import('@/util/mediaAvailability.ts');
+		const { canPreviewVideo, isMediaAvailable } = await import('@/util/mediaAvailability.ts');
 		const file = db
 			.insert(files)
-			.values({ uuid: 'sample', identifier: 'sample', filename: 'legacy.mp4', path: 'uploads/legacy.mp4' })
+			.values({ uuid: 'sample', identifier: 'sample', filename: 'sample.mp4', path: 'uploads/sample.mp4' })
 			.returning()
 			.get()!;
 		const available = () => [file.filename, 'thumbnails/sample.webp', 'thumbnails/sample.webm'].map(isMediaAvailable);
-		const videoPreview = () => findVideoPreviewIdentifier(file.filename);
+		const videoPreview = () => canPreviewVideo(file.filename, file.identifier);
 		expect(available()).toEqual([true, true, true]);
-		expect(videoPreview()).toBeUndefined();
+		expect(videoPreview()).toBe(false);
 		db.insert(fileMetadata)
 			.values({
 				file_id: file.id,
 				uuid: 'meta',
-				original_filename: 'legacy.mp4',
+				original_filename: 'sample.mp4',
 				mime_type: 'video/mp4',
 				hash: 'sample',
 				size: 1,
 			})
 			.run();
-		expect(videoPreview()).toBe('sample');
+		expect(videoPreview()).toBe(true);
+		expect(canPreviewVideo(file.filename, 'unrelated')).toBe(false);
 		const folder = db
 			.insert(folders)
 			.values({ uuid: 'sensitive', name: 'Sensitive', is_nsfw: true })
 			.returning()
 			.get()!;
 		db.insert(filesToFolders).values({ file_id: file.id, folder_id: folder.id }).run();
-		expect(videoPreview()).toBeUndefined();
+		expect(videoPreview()).toBe(false);
 		expect(available()).toEqual([true, true, true]);
 		db.update(folders).set({ is_nsfw: false }).where(eq(folders.id, folder.id)).run();
-		expect(videoPreview()).toBe('sample');
+		expect(videoPreview()).toBe(true);
 		db.insert(quarantineFiles)
 			.values({ file_id: file.id, uuid: 'q', identifier: 'q', filename: 'q.mp4', path: 'uploads/quarantine/q.mp4' })
 			.run();
 		expect(available()).toEqual([false, false, false]);
-		expect(videoPreview()).toBeUndefined();
+		expect(videoPreview()).toBe(false);
 		db.delete(quarantineFiles).where(eq(quarantineFiles.file_id, file.id)).run();
 		expect(available()).toEqual([true, true, true]);
-		expect(videoPreview()).toBe('sample');
+		expect(videoPreview()).toBe(true);
 		db.delete(files).where(eq(files.id, file.id)).run();
 		expect(available()).toEqual([false, false, false]);
-		expect(videoPreview()).toBeUndefined();
+		expect(videoPreview()).toBe(false);
 		expect(
 			db
 				.select()
@@ -64,8 +65,8 @@ test('public originals and previews follow committed quarantine and deletion sta
 				.map((entry) => entry.path)
 				.sort(),
 		).toEqual([
-			'uploads/legacy.mp4',
 			'uploads/quarantine/q.mp4',
+			'uploads/sample.mp4',
 			'uploads/thumbnails/sample.webm',
 			'uploads/thumbnails/sample.webp',
 		]);

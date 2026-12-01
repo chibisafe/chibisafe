@@ -4,13 +4,13 @@ import { fileURLToPath } from 'node:url';
 import staticPlugin from '@fastify/static';
 import type { FastifyPluginAsync } from 'fastify';
 
-const mediaFilename = /^[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/;
+const mediaFilename = /^([A-Za-z0-9_-]+)\.[A-Za-z0-9]+$/;
 
 export const mediaRoutes: FastifyPluginAsync<{
 	root: URL;
 	isAvailable: (name: string) => boolean;
-	findVideoPreview: (filename: string) => string | undefined;
-}> = async (app, { root, isAvailable, findVideoPreview }) => {
+	canPreviewVideo: (filename: string, identifier: string) => boolean;
+}> = async (app, { root, isAvailable, canPreviewVideo }) => {
 	const rootPath = fileURLToPath(root);
 	// Quarantine and restore reuse media URLs, so cached responses must be revalidated.
 	app.addHook('onSend', async (request, reply, payload) => {
@@ -39,10 +39,10 @@ export const mediaRoutes: FastifyPluginAsync<{
 		{ schema: { hide: true } },
 		async (request, reply) => {
 			const { filename } = request.params;
-			if (!mediaFilename.test(filename)) return reply.status(404).send({ message: 'Not found' });
+			const identifier = mediaFilename.exec(filename)?.[1];
+			if (!identifier) return reply.status(404).send({ message: 'Not found' });
 			const original = await stat(join(rootPath, filename)).catch(() => undefined);
-			const identifier = original?.isFile() ? findVideoPreview(filename) : undefined;
-			if (!identifier || !/^[A-Za-z0-9_-]+$/.test(identifier)) {
+			if (!original?.isFile() || !canPreviewVideo(filename, identifier)) {
 				return reply.status(404).send({ message: 'Not found' });
 			}
 			return reply.sendFile(`thumbnails/${identifier}.webp`);

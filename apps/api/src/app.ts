@@ -23,7 +23,7 @@ import { cronMiddleware } from '@/middlewares/cron.ts';
 import { registerRoutes, type ApiApp } from '@/registerRoutes.ts';
 import { ADMIN_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/util/cookie.ts';
 import { exifTool } from '@/util/exifTool.ts';
-import { findVideoPreviewIdentifier, isMediaAvailable, retryMediaCleanup } from '@/util/mediaAvailability.ts';
+import { canPreviewVideo, isMediaAvailable, retryMediaCleanup } from '@/util/mediaAvailability.ts';
 import { mediaRoutes } from '@/util/mediaRoutes.ts';
 import { getTrustProxy } from '@/util/trustProxy.ts';
 import { getTrustedOrigins, isTrustedOrigin } from '@/util/trustedOrigins.ts';
@@ -132,7 +132,7 @@ export async function buildApp(): Promise<ApiApp> {
 	await app.register(mediaRoutes, {
 		root: new URL('../../../uploads', import.meta.url),
 		isAvailable: isMediaAvailable,
-		findVideoPreview: findVideoPreviewIdentifier,
+		canPreviewVideo,
 	});
 	await app.register(async (cleanupApp) => {
 		await cleanupApp.register(cronMiddleware, {

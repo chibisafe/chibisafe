@@ -17,16 +17,16 @@ export function isMediaAvailable(name: string) {
 	);
 }
 
-export function findVideoPreviewIdentifier(filename: string): string | undefined {
+export function canPreviewVideo(filename: string, identifier: string): boolean {
 	const file = db
-		.select({ uuid: files.uuid, identifier: files.identifier, mime: fileMetadata.mime_type })
+		.select({ uuid: files.uuid, mime: fileMetadata.mime_type })
 		.from(files)
 		.innerJoin(fileMetadata, eq(fileMetadata.file_id, files.id))
 		.leftJoin(quarantineFiles, eq(quarantineFiles.file_id, files.id))
-		.where(and(eq(files.filename, filename), isNull(quarantineFiles.id)))
+		.where(and(eq(files.filename, filename), eq(files.identifier, identifier), isNull(quarantineFiles.id)))
 		.get();
-	if (!file?.mime?.startsWith('video/') || markNSFWFiles([file])[0]?.isNSFW) return undefined;
-	return file.identifier;
+	if (!file?.mime?.startsWith('video/')) return false;
+	return !markNSFWFiles([file])[0]?.isNSFW;
 }
 
 export function retryMediaCleanup() {
