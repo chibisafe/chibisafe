@@ -46,5 +46,9 @@ jobs:
         if: matrix.check == 'build'
         run: pnpm exec vp run -r build:check
 
+      - name: Check OpenAPI export
+        if: matrix.check == 'build'
+        run: pnpm --filter @files/api run export:openapi "$RUNNER_TEMP/openapi.json"
+
       - name: Run ${{ matrix.check }}
         run: pnpm run ${{ matrix.check }}

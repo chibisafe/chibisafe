@@ -32,6 +32,7 @@
 		"test:coverage": "vp test run --root ../.. --config vitest.config.ts --coverage --project api-unit",
 		"build": "vp run typecheck",
 		"build:check": "vp run typecheck",
+		"export:openapi": "node --import=tsx scripts/export-openapi.ts",
 		"db:generate": "pnpm exec tsx src/db/generate.ts",
 		"db:migrate": "pnpm exec tsx --env-file-if-exists=.env.development src/db/migrate.ts",
 		"db:baseline": "pnpm exec tsx --env-file-if-exists=.env.development src/db/baseline.ts",
