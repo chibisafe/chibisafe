@@ -1,0 +1,24 @@
+{
+	"$schema": "https://json.schemastore.org/tsconfig.json",
+	"extends": "../../tsconfig.json",
+	"compilerOptions": {
+		// Emit
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"noEmit": true,
+
+		// Interop Constraints
+		"skipLibCheck": true,
+
+		"paths": {
+			"@/*": ["./src/*"],
+			"@db/*": ["./src/db/*"],
+			"@middlewares/*": ["./src/middlewares/*"],
+			"@routes/*": ["./src/routes/*"],
+			"@schemas/*": ["./src/schemas/*"],
+			"@util/*": ["./src/util/*"]
+		}
+	},
+	"include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.js", "src/**/*.jsx", "src/**/*.cjs", "src/**/*.mjs"],
+	"exclude": ["node_modules"]
+}

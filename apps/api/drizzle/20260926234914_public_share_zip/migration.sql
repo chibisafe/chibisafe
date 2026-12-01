@@ -1,0 +1,1 @@
+ALTER TABLE `folder_share` ADD `allow_zip_download` integer DEFAULT false NOT NULL;

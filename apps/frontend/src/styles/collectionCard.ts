@@ -1,0 +1,3 @@
+// Shared by collection card settings triggers; labels animate in CollectionCard.
+export const collectionCardSettingsClassName =
+	'absolute bottom-4 inset-x-4 z-10 transition-[translate,opacity] duration-200 ease-out [@media(hover:hover)]:translate-y-14 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-has-[:focus-visible]:translate-y-0 [@media(hover:hover)]:group-has-[:focus-visible]:opacity-100 [@media(hover:hover)]:group-has-[:focus-visible]:pointer-events-auto motion-reduce:transition-none';

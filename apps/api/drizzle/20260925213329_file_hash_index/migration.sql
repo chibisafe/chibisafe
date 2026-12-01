@@ -1,0 +1,1 @@
+CREATE INDEX `file_metadata_idx_hash` ON `file_metadata` (`hash`);

@@ -1,0 +1,306 @@
+import { openAPIClient } from '@/lib/openAPIClient';
+import type { UploadTask } from '@/store/uploads';
+import {
+	DEFAULT_UPLOAD_CHUNK_SIZE,
+	type UploadDestination,
+	isRetryableUploadError,
+	transferUpload
+} from '@/utils/upload';
+import { fingerprintFile, matchesUpload } from '@/utils/uploadRecovery';
+import { createUploadThumbnail } from '@/utils/uploadThumbnail';
+import { ulid } from 'ulid';
+
+export const UPLOAD_CONCURRENCY = 3;
+const activeStates = ['uploading', 'assembling', 'retrying'];
+export function uploadDelay(milliseconds: number, signal: AbortSignal) {
+	return new Promise<void>((resolve, reject) => {
+		const abort = () => {
+			clearTimeout(timer);
+			signal.removeEventListener('abort', abort);
+			reject(signal.reason);
+		};
+		const timer = setTimeout(() => {
+			signal.removeEventListener('abort', abort);
+			resolve();
+		}, milliseconds);
+		if (signal.aborted) abort();
+		else signal.addEventListener('abort', abort, { once: true });
+	});
+}
+
+export function createUploadQueue({
+	get,
+	set,
+	persist,
+	refresh,
+	transfer = transferUpload
+}: {
+	get: () => UploadTask[];
+	set: (tasks: UploadTask[]) => void;
+	persist: () => void;
+	refresh: () => void;
+	transfer?: (...args: Parameters<typeof transferUpload>) => ReturnType<typeof transferUpload> | Promise<void>;
+}) {
+	const controllers = new Map<string, AbortController>();
+	const transfers = new Set<string>();
+	let generation = 0;
+	let adding = Promise.resolve();
+	const update = (id: string, patch: Partial<UploadTask>, durable = false) => {
+		set(get().map(task => (task.id === id ? { ...task, ...patch } : task)));
+		if (durable) persist();
+	};
+	const pump = () => {
+		for (const task of get()) {
+			if (transfers.size >= UPLOAD_CONCURRENCY) break;
+			if (task.status === 'queued' && task.file && !controllers.has(task.id)) void run(task.id);
+		}
+	};
+	async function run(id: string) {
+		const task = get().find(task => task.id === id);
+		if (!task?.file) return;
+		const file = task.file;
+		const controller = new AbortController();
+		const { signal } = controller;
+		const currentGeneration = generation;
+		controllers.set(id, controller);
+		transfers.add(id);
+		let succeeded = false;
+		try {
+			const execute = async () => {
+				for (let attempt = 0; ; attempt++) {
+					signal.throwIfAborted();
+					if (typeof navigator !== 'undefined' && !navigator.onLine)
+						update(id, { status: 'retrying', error: 'Offline. Waiting for a connection…', speed: 0 });
+					await waitUntilOnline(signal);
+					update(id, { status: 'uploading', error: undefined });
+					try {
+						const result = await transfer({
+							files: [file],
+							destination: task.destination,
+							chunkSize: task.chunkSize,
+							sessionUuid: get().find(item => item.id === id)?.sessionUuid,
+							signal,
+							onSession: ({ sessionUuid, totalChunks, expiresAt }) => {
+								if (!signal.aborted) update(id, { sessionUuid, totalChunks, expiresAt }, true);
+							},
+							onProgress: progress => {
+								if (!signal.aborted) update(id, progress);
+							},
+							onAssembling: error => {
+								if (signal.aborted) return;
+								update(id, {
+									status: 'assembling',
+									percent: 100,
+									transferredPercent: 100,
+									speed: 0,
+									error
+								});
+								if (transfers.delete(id)) pump();
+							}
+						});
+						signal.throwIfAborted();
+						update(
+							id,
+							{
+								...result,
+								status: 'completed',
+								percent: 100,
+								transferredPercent: 100,
+								speed: 0,
+								file: undefined
+							},
+							true
+						);
+						succeeded = true;
+						break;
+					} catch (error) {
+						signal.throwIfAborted();
+						// A lost session-creation/direct-upload response cannot safely be replayed without backend idempotency.
+						if (
+							attempt >= 4 ||
+							!get().find(item => item.id === id)?.sessionUuid ||
+							!isRetryableUploadError(error)
+						)
+							throw error;
+						update(id, {
+							status: 'retrying',
+							speed: 0,
+							error: 'Connection interrupted. Retrying automatically…'
+						});
+						await waitUntilOnline(signal);
+						await uploadDelay(Math.min(30_000, 1000 * 2 ** attempt) + Math.random() * 500, signal);
+					}
+				}
+			};
+			if (typeof navigator !== 'undefined' && navigator.locks) {
+				await navigator.locks.request(
+					`chibi-upload-${id}`,
+					{ mode: 'exclusive', ifAvailable: true },
+					async lock => {
+						if (!lock)
+							throw new Error('This upload is active in another tab. Resume here after it stops there.');
+						await execute();
+					}
+				);
+			} else await execute();
+		} catch (error) {
+			if (!signal.aborted)
+				update(
+					id,
+					{
+						status: 'failed',
+						speed: 0,
+						error:
+							!get().find(task => task.id === id)?.sessionUuid && isRetryableUploadError(error)
+								? 'The request could not be confirmed. Check your uploads before retrying; the server may have accepted it.'
+								: error instanceof Error
+									? error.message
+									: 'Upload failed.'
+					},
+					true
+				);
+		} finally {
+			if (controllers.get(id) === controller) {
+				controllers.delete(id);
+				transfers.delete(id);
+			}
+			if (currentGeneration === generation) {
+				pump();
+				if (succeeded) refresh();
+			}
+		}
+	}
+	function enqueue(files: File[], destination: UploadDestination = {}, recoveryId?: string) {
+		const currentGeneration = generation;
+		const job = adding.then(async () => {
+			for (const file of files) {
+				const fingerprint = await fingerprintFile(file);
+				const thumbnail = await createUploadThumbnail(file);
+				if (generation !== currentGeneration) return;
+				const existing = get().find(
+					task =>
+						(recoveryId
+							? task.id === recoveryId
+							: task.status === 'awaiting-file' &&
+								task.destination.folderUuid === destination.folderUuid &&
+								task.destination.tagUuid === destination.tagUuid) &&
+						matchesUpload(task, file, fingerprint)
+				);
+				if (recoveryId && !existing)
+					throw new Error(
+						'This is not the original file. Select the same file with its original name and modification date.'
+					);
+				if (existing)
+					update(
+						existing.id,
+						{ file, thumbnail, mimeType: file.type, status: 'queued', error: undefined },
+						true
+					);
+				else {
+					set([
+						...get(),
+						{
+							id: ulid(),
+							name: file.name,
+							size: file.size,
+							lastModified: file.lastModified,
+							fingerprint,
+							file,
+							thumbnail,
+							mimeType: file.type,
+							destination,
+							chunkSize: DEFAULT_UPLOAD_CHUNK_SIZE,
+							status: 'queued',
+							percent: 0,
+							speed: 0
+						}
+					]);
+					persist();
+				}
+				pump();
+			}
+		});
+		adding = job.catch(() => undefined);
+		return job;
+	}
+	function pause(id: string) {
+		const task = get().find(task => task.id === id);
+		if (!task || task.status === 'assembling') return;
+		controllers.get(id)?.abort();
+		update(id, { status: 'paused', speed: 0, error: undefined }, true);
+	}
+	function resume(id: string) {
+		const task = get().find(task => task.id === id);
+		if (!task || !['paused', 'failed', 'retrying'].includes(task.status)) return;
+		update(id, { status: task.file ? 'queued' : 'awaiting-file', error: undefined }, true);
+		pump();
+	}
+	async function cancel(id: string) {
+		const task = get().find(task => task.id === id);
+		if (!task || task.status === 'assembling') return;
+		controllers.get(id)?.abort();
+		update(id, { status: 'cancelling', speed: 0 }, true);
+		if (task.sessionUuid) {
+			try {
+				const { error, response } = await openAPIClient.DELETE('/api/v1/upload-sessions/{uuid}', {
+					params: { path: { uuid: task.sessionUuid } },
+					signal: AbortSignal.timeout(30_000)
+				});
+				if (error && response.status !== 404) throw new Error(error.message);
+			} catch {
+				update(
+					id,
+					{
+						status: 'failed',
+						error: 'Stopped locally, but server cleanup failed. Cancel again to retry cleanup.'
+					},
+					true
+				);
+				return;
+			}
+		}
+		update(id, { status: 'cancelled', file: undefined }, true);
+	}
+	function stop() {
+		generation++;
+		for (const controller of controllers.values()) controller.abort();
+		controllers.clear();
+		transfers.clear();
+		set(
+			get().map(task =>
+				activeStates.includes(task.status) || task.status === 'queued'
+					? { ...task, status: 'paused', speed: 0 }
+					: task
+			)
+		);
+		persist();
+	}
+	async function restart(id: string) {
+		const task = get().find(task => task.id === id);
+		if (!task?.file || task.status !== 'failed') return;
+		await cancel(id);
+		if (get().find(item => item.id === id)?.status === 'cancelled') await enqueue([task.file], task.destination);
+	}
+	return { enqueue, pause, resume, cancel, restart, stop, pump };
+}
+
+function waitUntilOnline(signal: AbortSignal) {
+	if (typeof window === 'undefined' || navigator.onLine) return Promise.resolve();
+	return new Promise<void>((resolve, reject) => {
+		const cleanup = () => {
+			window.removeEventListener('online', online);
+			signal.removeEventListener('abort', abort);
+		};
+		const online = () => {
+			cleanup();
+			resolve();
+		};
+		const abort = () => {
+			cleanup();
+			reject(signal.reason);
+		};
+		window.addEventListener('online', online, { once: true });
+		if (signal.aborted) abort();
+		else signal.addEventListener('abort', abort, { once: true });
+	});
+}

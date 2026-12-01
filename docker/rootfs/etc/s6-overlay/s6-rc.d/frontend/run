@@ -1,0 +1,6 @@
+#!/command/with-contenv sh
+set -eu
+unset JWT_SECRET INSTANCE_ADMIN_USERNAME INSTANCE_ADMIN_PASSWORD
+exec /command/s6-notifyoncheck -d -n 0 -t 6000 \
+	-c 'node /usr/local/lib/chibisafe/check-http.mjs http://127.0.0.1:24424/auth/login' \
+	/command/s6-setuidgid node /command/cd /app/frontend node .output/server/index.mjs

@@ -1,30 +1,72 @@
+# Packages
+node_modules/
+
+# Log files
+logs/
+*.log
+npm-debug.log*
+
+# Runtime data
+pids
+*.pid
+*.seed
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Dist
+dist/
+dist-docs/
+
+# Miscellaneous
+.tmp/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+.turbo
+tsconfig.tsbuildinfo
+coverage/
+out/
+test-results/
+
+# pnpm
+.pnp.*
+.pnpm-store/
+
+# Cache
+.prettiercache
+.eslintcache
+git-info.js
+
+# Docker specific
+.git
+.codex
+**/.env
+**/.env.*
+!**/.env.example
+/chibisafe.env
 **/node_modules
 **/dist
-**/.next
-**/*.tsbuildinfo
-**/.yarn/cache
-**/.yarn/install-state.gz
-**/uploads
-**/database
-**/.turbo
-**/.github
-**/.husky
-**/.vscode
-**/logs
-**/thunder-tests
-**/docs
-**/docker
-**/.editorconfig
-**/.eslintrc.json
-**/.git
-**/.gitignore
-**/.gitattributes
-**/.prettierignore
-**/.prettierrc.cjs
-**/.prettierrc.json
-**/insomnia.json
-**/playwright.config.ts
-**/Caddyfile
-**/docker-compose.example.yml
-**/docker-compose.yml
-**/packages/frontend
+**/.output
+**/coverage
+**/.vitest-attachments
+**/test-results
+**/playwright-report
+database
+uploads
+/migration-output
+/v6
+/docker/compose.env
+/apps/frontend/.tanstack
+/apps/frontend/tests
+.commitlintrc
+.lintstagedrc.js
+.lintstagedrc.cjs
+.lintstagedrc.json
+README.md
+tsconfig.eslint.json
+.vite-hooks

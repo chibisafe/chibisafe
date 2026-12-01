@@ -1,0 +1,62 @@
+services:
+  chibisafe:
+    image: &chibisafe-image ${CHIBISAFE_IMAGE:-chibisafe:local}
+    build: &chibisafe-build
+      context: ..
+      dockerfile: docker/api/Dockerfile
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 2
+    security_opt: ['no-new-privileges:true']
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the public HTTPS origin}
+      JWT_SECRET: ${JWT_SECRET:?Set a random signing secret of at least 32 bytes}
+      INSTANCE_ADMIN_USERNAME: ${INSTANCE_ADMIN_USERNAME:-}
+      INSTANCE_ADMIN_PASSWORD: ${INSTANCE_ADMIN_PASSWORD:-}
+      FRONTEND_TRUST_PROXY_HOPS: ${FRONTEND_TRUST_PROXY_HOPS:-1}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${PORT:-24424}:24424'
+    volumes:
+      - database:/app/database
+      - uploads:/app/uploads
+    restart: unless-stopped
+    stop_grace_period: 90s
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  migrate-v6:
+    image: *chibisafe-image
+    build: *chibisafe-build
+    entrypoint: ['node', '--import=tsx', 'src/migration/v6.ts']
+    healthcheck:
+      disable: true
+    profiles: ['migration']
+    user: '0:0'
+    stdin_open: true
+    tty: true
+    volumes:
+      - type: bind
+        source: ${V6_DATABASE_DIR:-../v6/database}
+        target: /migration/source-db
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${V6_UPLOADS_DIR:-../v6/uploads}
+        target: /migration/uploads
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${V6_MIGRATION_OUTPUT:-../migration-output}
+        target: /migration/output
+        bind:
+          create_host_path: false
+
+volumes:
+  database:
+  uploads:

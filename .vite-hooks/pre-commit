@@ -1,0 +1,1 @@
+pnpm exec vp staged && pnpm exec vp run -r build:check && pnpm exec vp run -r build

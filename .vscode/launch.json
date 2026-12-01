@@ -1,26 +1,12 @@
 {
-	"version": "0.3.0",
+	"version": "0.2.0",
 	"configurations": [
 		{
-			"command": "yarn dev",
-			"name": "[DEV] Start chibisafe",
-			"request": "launch",
+			"name": "Files API",
 			"type": "node-terminal",
-			"cwd": "${workspaceFolder}"
-		},
-		{
-			"type": "chrome",
 			"request": "launch",
-			"name": "Launch Chrome",
-			"url": "http://localhost:8001",
-			"webRoot": "${workspaceFolder}"
-		}
-	],
-	"compounds": [
-		{
-			"name": "chibisafe & browser",
-			"configurations": ["[DEV] Start chibisafe", "Launch Chrome"],
-			"stopAll": true
+			"command": "pnpm dev",
+			"skipFiles": ["<node_internals>/**"]
 		}
 	]
 }

@@ -1,0 +1,59 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Keep deployed workspace packages self-contained.
+injectWorkspacePackages: true
+syncInjectedDepsAfterScripts:
+  - build
+
+catalog:
+  '@types/node': '^26.6.6'
+  '@vitest/coverage-v8': '5.0.5'
+  cross-env: '^10.1.0'
+  drizzle-kit: '1.0.0-rc.5'
+  drizzle-orm: '1.0.0-rc.5'
+  eslint-config-neon: '^0.5.4'
+  tsx: '^4.23.15'
+  typescript: '^7.0.2'
+  ulid: '^3.0.2'
+  vite-plus: '1.4.0'
+  zod: '^4.6.7'
+allowBuilds:
+  '@biomejs/biome': true
+  better-sqlite3: true
+  esbuild: true
+  sharp: true
+  spawn-sync: true
+  unrs-resolver: true
+
+overrides:
+  'fflate@>=0.7.0 <0.7.5': ^0.7.5
+  'seroval@<1.6.11': ^1.6.11
+  'seroval-plugins@<1.6.11': ^1.6.11
+  'zod@4.6.5': ^4.6.7
+  '@modelcontextprotocol/sdk>hono': ^4.13.16
+  '@modelcontextprotocol/sdk>@hono/node-server': ^2.1.6
+  'glob@>=9 <=14.0.1': ^14.0.2
+  'minimatch@>=7 <11.0.1': ^11.0.1
+  'source-map-js@<1.2.2': ^1.2.2
+  # The workspace uses the Oxlint presets and has no Svelte sources.
+  'eslint-config-neon>eslint-plugin-svelte3': '-'
+  # Keep Vite+ tests on its Vite core while the frontend uses the upstream Vite CLI.
+  '@vitest/browser>vite': npm:@voidzero-dev/vite-plus-core@1.4.0
+  '@vitest/browser-preview>vite': npm:@voidzero-dev/vite-plus-core@1.4.0
+  '@vitest/mocker>vite': npm:@voidzero-dev/vite-plus-core@1.4.0
+  'vitest>vite': npm:@voidzero-dev/vite-plus-core@1.4.0
+  'vitest@*': 5.0.5
+  '@redocly/openapi-core>js-yaml': ^4.3.2
+  '@redocly/openapi-core>minimatch': ^5.1.8
+  'minimatch@5>brace-expansion': ^2.1.7
+  'recharts>lodash': ^4.18.1
+  'xmlbuilder2>js-yaml': ^4.3.2
+
+# Vite+ core uses the toolchain version rather than Vite's version.
+peerDependencyRules:
+  allowedVersions:
+    vite: '*'
+minimumReleaseAgeExclude:
+  - '@scalar/fastify-api-reference@1.76.4'
