@@ -1,5 +1,5 @@
 import { crawlHeaders } from '@/utils/crawling';
-import { isMediaPath } from '@/utils/publicMedia';
+import { isMediaPath, publicVideoFilename } from '@/utils/publicMedia';
 import { isSensitiveAccountRoute } from '@/utils/sensitiveAccountRoutes';
 
 const MEDIA_RESOURCE_POLICY =
@@ -33,6 +33,7 @@ export function secureResponse(request: Request, response: Response): Response {
 	const redirect = response.status >= 300 && response.status < 400 && !pathname.startsWith('/api/');
 	const headers = new Headers(response.headers);
 	for (const [name, value] of Object.entries(crawlHeaders(pathname, response.status))) headers.set(name, value);
+	if (publicVideoFilename(pathname)) headers.append('Vary', 'User-Agent, Accept, Range');
 	if (!media && !html && !serverFunction && !accountApi && !redirect)
 		return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 	headers.set('X-Content-Type-Options', 'nosniff');

@@ -21,6 +21,7 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 	let revoked = false;
 	let mutable = {};
 	let coverBytes;
+	let videoThumbnail;
 	const requests = [];
 
 	const folder = {
@@ -92,6 +93,9 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 			coverBytes = await sharp(readFileSync(new URL('./fixtures/sharing-cover.jpg', import.meta.url)))
 				.png()
 				.toBuffer();
+			videoThumbnail = await sharp({ create: { width: 320, height: 180, channels: 3, background: '#c84030' } })
+				.webp()
+				.toBuffer();
 			async function fixtureResponse(request) {
 				const path = new URL(request.url).pathname;
 				const identifier = path.split('/').at(-1);
@@ -127,6 +131,12 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 										: path.endsWith('/sensitive-cover')
 											? { ...folder.coverImage, isNSFW: true }
 											: folder.coverImage
+					});
+				}
+				if (path.startsWith('/api/media/video-previews/')) {
+					if (path !== '/api/media/video-previews/video.mp4') return new Response(null, { status: 404 });
+					return new Response(request.method === 'HEAD' ? null : videoThumbnail, {
+						headers: { 'Content-Type': 'image/webp', 'Content-Length': String(videoThumbnail.length) }
 					});
 				}
 				if (path.startsWith('/api/media/')) {
@@ -331,6 +341,62 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 			assert.equal(cached.headers.get('content-security-policy'), null);
 			assert.equal((await cached.arrayBuffer()).byteLength, 0);
 		}
+	});
+
+	test('Facebook video previews use the generated still on clean and API media URLs', async () => {
+		const start = requests.length;
+		const headers = {
+			'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+			'X-Forwarded-Host': 'other.test',
+			Cookie: 'files.session_token=fixture-admin'
+		};
+		const previewPath = '/og/video/video.mp4.jpg';
+		for (const path of ['/video.mp4', '/api/media/video.mp4']) {
+			const page = await fetch(`${baseURL}${path}?campaign=example`, { headers });
+			assert.equal(page.status, 200);
+			assert.match(page.headers.get('content-type') ?? '', /^text\/html/);
+			assert.match(page.headers.get('cache-control') ?? '', /no-store/);
+			assert.match(page.headers.get('vary') ?? '', /user-agent/i);
+			const html = await page.text();
+			assert.deepEqual(meta(html, 'og:url'), [`https://vault.test${path}`]);
+			assert.deepEqual(meta(html, 'og:image'), [`https://vault.test${previewPath}`]);
+			assert.deepEqual(meta(html, 'og:image:type'), ['image/jpeg']);
+			const head = await fetch(`${baseURL}${path}`, { method: 'HEAD', headers });
+			assert.equal(head.status, 200);
+			assert.equal(head.headers.get('content-type'), page.headers.get('content-type'));
+			assert.equal(await head.text(), '');
+		}
+		const image = await fetch(`${baseURL}${previewPath}`, { headers });
+		assert.equal(image.status, 200);
+		assert.equal(image.headers.get('content-type'), 'image/jpeg');
+		const thumbnail = sharp(Buffer.from(await image.arrayBuffer()));
+		const dimensions = await thumbnail.metadata();
+		assert.deepEqual([dimensions.format, dimensions.width, dimensions.height], ['jpeg', 640, 360]);
+		const { channels } = await thumbnail.stats();
+		assert.ok(channels[0].mean > 190 && channels[1].mean < 75 && channels[2].mean < 65);
+		assert.deepEqual(
+			requests.slice(start),
+			Array.from({ length: 5 }, () => ({ path: '/api/media/video-previews/video.mp4', cookie: null }))
+		);
+	});
+
+	test('video playback and files without an eligible thumbnail keep their media responses', async () => {
+		const facebook = { 'User-Agent': 'Facebot' };
+		for (const [path, headers, status] of [
+			['/video.mp4', { 'User-Agent': 'Mozilla/5.0' }, 200],
+			['/video.mp4', { ...facebook, Accept: 'video/mp4' }, 200],
+			['/video.mp4', { ...facebook, Accept: 'text/html;q=0, */*' }, 200],
+			['/video.mp4', { ...facebook, Range: 'bytes=0-15' }, 206],
+			['/video.mp4', { 'If-None-Match': '"fixture-media"' }, 304],
+			['/without-still.mp4', facebook, 200]
+		]) {
+			const response = await fetch(`${baseURL}${path}`, { headers });
+			assert.equal(response.status, status);
+			assert.match(response.headers.get('vary') ?? '', /user-agent/i);
+			if (status !== 304) assert.equal(response.headers.get('content-type'), 'video/mp4');
+			await response.arrayBuffer();
+		}
+		assert.equal((await fetch(`${baseURL}/og/video/without-still.mp4.jpg`, { headers: facebook })).status, 404);
 	});
 
 	test('signed-in visitors still produce anonymous public-card lookups', async () => {

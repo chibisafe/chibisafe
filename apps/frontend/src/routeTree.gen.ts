@@ -24,6 +24,7 @@ import { Route as DefaultDashboardTagsRouteImport } from './routes/_default._das
 import { Route as DefaultDashboardUploadsRouteImport } from './routes/_default._dashboard.uploads'
 import { Route as DefaultShareShareIdentifierRouteImport } from './routes/_default.share.$shareIdentifier'
 import { Route as OgShareSplatRouteImport } from './routes/og.share.$'
+import { Route as OgVideoSplatRouteImport } from './routes/og.video.$'
 import { Route as DefaultDashboardAccountApiKeysRouteImport } from './routes/_default._dashboard.account.api-keys'
 import { Route as DefaultDashboardAdminAuditsRouteImport } from './routes/_default._dashboard.admin.audits'
 import { Route as DefaultDashboardAdminBansRouteImport } from './routes/_default._dashboard.admin.bans'
@@ -112,6 +113,11 @@ const DefaultShareShareIdentifierRoute =
 const OgShareSplatRoute = OgShareSplatRouteImport.update({
   id: '/og/share/$',
   path: '/og/share/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgVideoSplatRoute = OgVideoSplatRouteImport.update({
+  id: '/og/video/$',
+  path: '/og/video/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DefaultDashboardAccountApiKeysRoute =
@@ -213,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/uploads': typeof DefaultDashboardUploadsRoute
   '/share/$shareIdentifier': typeof DefaultShareShareIdentifierRoute
   '/og/share/$': typeof OgShareSplatRoute
+  '/og/video/$': typeof OgVideoSplatRoute
   '/account/api-keys': typeof DefaultDashboardAccountApiKeysRoute
   '/admin/audits': typeof DefaultDashboardAdminAuditsRoute
   '/admin/bans': typeof DefaultDashboardAdminBansRouteWithChildren
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/uploads': typeof DefaultDashboardUploadsRoute
   '/share/$shareIdentifier': typeof DefaultShareShareIdentifierRoute
   '/og/share/$': typeof OgShareSplatRoute
+  '/og/video/$': typeof OgVideoSplatRoute
   '/account/api-keys': typeof DefaultDashboardAccountApiKeysRoute
   '/admin/audits': typeof DefaultDashboardAdminAuditsRoute
   '/admin/bans': typeof DefaultDashboardAdminBansRouteWithChildren
@@ -274,6 +282,7 @@ export interface FileRoutesById {
   '/_default/_dashboard/uploads': typeof DefaultDashboardUploadsRoute
   '/_default/share/$shareIdentifier': typeof DefaultShareShareIdentifierRoute
   '/og/share/$': typeof OgShareSplatRoute
+  '/og/video/$': typeof OgVideoSplatRoute
   '/_default/_dashboard/account/api-keys': typeof DefaultDashboardAccountApiKeysRoute
   '/_default/_dashboard/admin/audits': typeof DefaultDashboardAdminAuditsRoute
   '/_default/_dashboard/admin/bans': typeof DefaultDashboardAdminBansRouteWithChildren
@@ -305,6 +314,7 @@ export interface FileRouteTypes {
     | '/uploads'
     | '/share/$shareIdentifier'
     | '/og/share/$'
+    | '/og/video/$'
     | '/account/api-keys'
     | '/admin/audits'
     | '/admin/bans'
@@ -334,6 +344,7 @@ export interface FileRouteTypes {
     | '/uploads'
     | '/share/$shareIdentifier'
     | '/og/share/$'
+    | '/og/video/$'
     | '/account/api-keys'
     | '/admin/audits'
     | '/admin/bans'
@@ -365,6 +376,7 @@ export interface FileRouteTypes {
     | '/_default/_dashboard/uploads'
     | '/_default/share/$shareIdentifier'
     | '/og/share/$'
+    | '/og/video/$'
     | '/_default/_dashboard/account/api-keys'
     | '/_default/_dashboard/admin/audits'
     | '/_default/_dashboard/admin/bans'
@@ -388,6 +400,7 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
   OgShareSplatRoute: typeof OgShareSplatRoute
+  OgVideoSplatRoute: typeof OgVideoSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -495,6 +508,13 @@ declare module '@tanstack/react-router' {
       path: '/og/share/$'
       fullPath: '/og/share/$'
       preLoaderRoute: typeof OgShareSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/video/$': {
+      id: '/og/video/$'
+      path: '/og/video/$'
+      fullPath: '/og/video/$'
+      preLoaderRoute: typeof OgVideoSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_default/_dashboard/account/api-keys': {
@@ -726,6 +746,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthRegisterRoute: AuthRegisterRoute,
   OgShareSplatRoute: OgShareSplatRoute,
+  OgVideoSplatRoute: OgVideoSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
