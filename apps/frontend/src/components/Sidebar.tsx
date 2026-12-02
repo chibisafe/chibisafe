@@ -2,7 +2,7 @@ import { Link } from '@/components/Link';
 import { UserSettings } from '@/components/Navbar/UserSettings';
 import { Panel } from '@/components/Panel';
 import { SidebarTools } from '@/components/SidebarTools';
-import { ChibisafeLogo } from '@/components/svg/ChibisafeLogo';
+import { SiteLogo } from '@/components/SiteLogo';
 import { Button } from '@/components/ui/Button';
 import { useViewer } from '@/hooks/useViewer';
 import { adminSettingsSectionAtom } from '@/store/adminSettings';
@@ -67,7 +67,8 @@ export const Sidebar = () => {
 				disableActiveStatus
 				className="flex mt-7 h-[82px] w-full items-center justify-center rounded-lg outline-accent focus-visible:outline-2 focus-visible:outline-offset-2"
 			>
-				<ChibisafeLogo className="h-full w-auto" />
+				<SiteLogo className="h-full w-auto" />
+				<span className="sr-only">chibisafe home</span>
 			</Link>
 			{visibleSections.map(section => (
 				<Panel key={section.title} title={section.title} className="overflow-hidden rounded-[inherit] p-0">

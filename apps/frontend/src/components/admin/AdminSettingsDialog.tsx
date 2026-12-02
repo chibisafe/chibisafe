@@ -1,4 +1,5 @@
 import { AuditSettings } from '@/components/admin/AuditSettings';
+import { BrandingImageSettings } from '@/components/admin/BrandingImageSettings';
 import { ImpersonationSettings } from '@/components/admin/ImpersonationSettings';
 import { StatisticsSettings } from '@/components/admin/StatisticsSettings';
 import { CreateRoleDialog } from '@/components/dialogs/roles/CreateRoleDialog';
@@ -153,6 +154,8 @@ function InstanceSettings() {
 			onRetry={() => void query.refetch()}
 			loadingLabel="Loading settings"
 		>
+			<BrandingImageSettings image="logo" />
+			<BrandingImageSettings image="background" />
 			<SettingsForm data={query.data} />
 		</AccountFeedback>
 	);

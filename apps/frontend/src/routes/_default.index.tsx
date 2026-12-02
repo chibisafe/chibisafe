@@ -1,6 +1,6 @@
 import { HomeUploader } from '@/components/HomeUploader';
+import { SiteLogo } from '@/components/SiteLogo';
 import { UploadQueue } from '@/components/library/UploadQueue';
-import { ChibisafeLogo } from '@/components/svg/ChibisafeLogo';
 import { Link } from '@/components/ui/Link';
 import { UploadQueueProvider } from '@/hooks/useUploadQueue';
 import { useViewer } from '@/hooks/useViewer';
@@ -100,7 +100,7 @@ function Home() {
 		<div className="relative isolate mx-auto w-full max-w-7xl px-2 antialiased sm:px-6 lg:px-10">
 			<header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4 sm:py-6">
 				<Link href="/" variant="unset" aria-label="chibisafe home" className="flex min-h-11 items-center gap-3">
-					<ChibisafeLogo className="h-10 w-10" />
+					<SiteLogo className="size-10" />
 					<span className="text-xl font-semibold tracking-tight">chibisafe</span>
 				</Link>
 				<nav aria-label="Main navigation" className="contents">
@@ -173,7 +173,10 @@ function Home() {
 								aria-hidden
 								className="pointer-events-none absolute inset-[-8%] -z-10 rounded-full bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-accent)_14%,transparent)_0%,color-mix(in_srgb,var(--color-accent)_5%,transparent)_40%,transparent_70%)]"
 							/>
-							<ChibisafeLogo className="h-auto w-4/5 -rotate-6 drop-shadow-[0_24px_32px_rgba(0,0,0,0.3)]" />
+							<SiteLogo
+								className="h-auto w-4/5"
+								defaultClassName="-rotate-6 drop-shadow-[0_24px_32px_rgba(0,0,0,0.3)]"
+							/>
 						</div>
 					)}
 				</section>
