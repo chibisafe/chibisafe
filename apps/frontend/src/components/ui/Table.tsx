@@ -189,9 +189,10 @@ export function TableHeader<Type extends object>(props: TableHeaderProps<Type>) 
 export type TableRowProps<Type extends object> = RACRowProps<Type> & {
 	readonly className?: string;
 	readonly ref?: Ref<HTMLTableRowElement>;
+	readonly selectionCheckbox?: ReactNode;
 };
 
-export function TableRow<Type extends object>(props: TableRowProps<Type>) {
+export function TableRow<Type extends object>({ selectionCheckbox, ...props }: TableRowProps<Type>) {
 	const { selectionMode, selectionBehavior, allowsDragging } = useTableOptions();
 
 	return (
@@ -214,9 +215,7 @@ export function TableRow<Type extends object>(props: TableRowProps<Type>) {
 				</RACCell>
 			)}
 			{selectionBehavior === 'toggle' && (
-				<RACCell className="px-2">
-					<Checkbox slot="selection" />
-				</RACCell>
+				<RACCell className="px-2">{selectionCheckbox ?? <Checkbox slot="selection" />}</RACCell>
 			)}
 			<RACCollection items={props.columns!}>{props.children}</RACCollection>
 		</RACRow>

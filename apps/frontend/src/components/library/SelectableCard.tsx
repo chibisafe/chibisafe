@@ -1,20 +1,30 @@
-import { Checkbox } from '@/components/ui/Checkbox';
+import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
 import { twMerge } from '@/styles/cva';
 import type { ComponentProps, ReactNode } from 'react';
 
 export function SelectableCard({
 	isSelected,
+	isSelectionPreview,
+	marqueeItem,
 	className,
 	children
 }: {
 	isSelected: boolean;
+	isSelectionPreview?: boolean;
+	marqueeItem?: boolean;
 	className?: string;
 	children: ReactNode;
 }) {
 	return (
 		<div
-			className={twMerge('group/library-card', isSelected && 'ring-2 ring-accent', className)}
+			className={twMerge(
+				'group/library-card',
+				isSelected ? 'ring-2 ring-accent' : isSelectionPreview && 'ring-2 ring-accent/70',
+				className
+			)}
 			data-library-card
+			data-marquee-item={marqueeItem || undefined}
+			data-selection-preview={isSelectionPreview || undefined}
 			data-selected={isSelected || undefined}
 		>
 			{children}
@@ -25,11 +35,14 @@ export function SelectableCard({
 export function CardSelectionCheckbox({
 	isSelectionActive,
 	...props
-}: Pick<ComponentProps<typeof Checkbox>, 'aria-label' | 'isSelected' | 'onChange' | 'value'> & {
+}: Pick<
+	ComponentProps<typeof SelectionCheckbox>,
+	'aria-label' | 'aria-describedby' | 'isSelected' | 'onChange' | 'onExtendSelection' | 'value'
+> & {
 	isSelectionActive: boolean;
 }) {
 	return (
-		<Checkbox
+		<SelectionCheckbox
 			{...props}
 			className={twMerge(
 				'absolute left-2 top-2 z-20 flex size-11 items-center justify-center rounded-lg bg-card shadow-base-sm ring-1 ring-white/10 transition-[opacity,scale] duration-150 ease-out md:size-10 motion-reduce:transition-none',
