@@ -6,6 +6,8 @@ import { parseDirectUpload } from './uploadResult';
 
 // Session creation accepts a positive client-selected chunk size in bytes.
 export const DEFAULT_UPLOAD_CHUNK_SIZE = 90 * 1024 * 1024;
+// Match the API's multipart limit. Guest uploads use the whole-file endpoint.
+export const GUEST_UPLOAD_MAX_SIZE = 90 * 1024 * 1024;
 
 export type UploadDestination = { folderUuid?: string; tagUuid?: string };
 export type UploadSessionDescriptor = { sessionUuid: string; totalChunks: number; expiresAt: string };
@@ -28,6 +30,7 @@ export function sendMultipart({
 	signal,
 	headers = {},
 	expectedStatus,
+	requiresSession = true,
 	onProgress
 }: {
 	url: string;
@@ -36,6 +39,7 @@ export function sendMultipart({
 	signal: AbortSignal;
 	headers?: Record<string, string>;
 	expectedStatus?: number;
+	requiresSession?: boolean;
 	onProgress: (loaded: number, total: number) => void;
 }) {
 	return new Promise<unknown>((resolve, reject) => {
@@ -55,7 +59,7 @@ export function sendMultipart({
 		};
 		xhr.onload = () => {
 			cleanup();
-			if (xhr.status === 401) {
+			if (xhr.status === 401 && requiresSession) {
 				reject(new SessionExpiredError());
 				expireBrowserSession();
 				return;
@@ -95,6 +99,34 @@ export function sendMultipart({
 		signal.addEventListener('abort', abort, { once: true });
 		xhr.send(body);
 	});
+}
+
+export async function transferGuestUpload({
+	files: [file],
+	signal,
+	onProgress
+}: Pick<Parameters<typeof transferUpload>[0], 'files' | 'signal' | 'onProgress'>) {
+	if (!file) throw new Error('Choose a file.');
+	const body = new FormData();
+	body.append('file', file, file.name);
+	const progress = createUploadProgress(file.size, onProgress);
+	const response = await sendMultipart({
+		url: '/api/v1/upload',
+		method: 'POST',
+		body,
+		signal,
+		// Same-origin XHR sends cookies. Reject a stale guest picker if an account has since signed in.
+		headers: { 'x-files-user': 'anonymous' },
+		requiresSession: false,
+		onProgress: (loaded, total) => progress(0, (file.size * loaded) / total)
+	}).catch(error => {
+		if (error instanceof UploadRequestError && error.status === 401)
+			throw new Error('Guest uploads are unavailable. Sign in to upload.');
+		throw error;
+	});
+	const result = parseDirectUpload(response);
+	if (!result) throw new Error('The server did not return a link for this upload.');
+	return result;
 }
 
 export async function readUploadSession(uuid: string, signal?: AbortSignal, client = openAPIClient) {

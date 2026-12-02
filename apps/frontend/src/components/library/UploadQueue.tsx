@@ -60,11 +60,11 @@ function TransferBar({ value, label }: { value: number; label: string }) {
 	return <progress aria-label={label} max={100} value={value} className="upload-transfer-bar" />;
 }
 
-export function UploadQueue() {
+export function UploadQueue({ guest = false }: { readonly guest?: boolean }) {
 	const [tasks, setTasks] = useAtom(uploadsQueueAtom);
 	const { resume, pause, cancel, enqueue, restart } = useUploadQueue();
 	const [page, setPage] = useState(0);
-	const [expanded, setExpanded] = useState(false);
+	const [expanded, setExpanded] = useState(guest);
 	const panelId = useId();
 	const trigger = useRef<HTMLButtonElement>(null);
 	const active = tasks.filter(canPause);
@@ -159,19 +159,21 @@ export function UploadQueue() {
 						)}
 						{unfinished.length > 0 && (
 							<>
-								<Button
-									onPress={() => {
-										if (active.length) {
-											for (const task of active) pause(task.id);
-										} else {
-											for (const task of resumable) resume(task.id);
-										}
-									}}
-									isDisabled={!active.length && !resumable.length}
-								>
-									{active.length ? <Pause className="size-4" /> : <Play className="size-4" />}
-									{active.length ? 'Pause all' : 'Resume all'}
-								</Button>
+								{!guest && (
+									<Button
+										onPress={() => {
+											if (active.length) {
+												for (const task of active) pause(task.id);
+											} else {
+												for (const task of resumable) resume(task.id);
+											}
+										}}
+										isDisabled={!active.length && !resumable.length}
+									>
+										{active.length ? <Pause className="size-4" /> : <Play className="size-4" />}
+										{active.length ? 'Pause all' : 'Resume all'}
+									</Button>
+								)}
 								<Button
 									className="upload-cancel-all"
 									isDisabled={!cancellable.length}
@@ -260,7 +262,7 @@ export function UploadQueue() {
 									{task.status !== 'completed' && `${Math.floor(transferred(task))}%`}
 								</span>
 								<div className="upload-file-controls">
-									{canPause(task) && (
+									{!guest && canPause(task) && (
 										<Button
 											variant="discreet"
 											aria-label={`Pause ${task.name}`}
@@ -272,7 +274,7 @@ export function UploadQueue() {
 									{['paused', 'failed'].includes(task.status) && task.file && (
 										<Button
 											variant="discreet"
-											aria-label={`Resume ${task.name}`}
+											aria-label={`${guest ? 'Retry' : 'Resume'} ${task.name}`}
 											onPress={() => resume(task.id)}
 										>
 											<Play className="size-4" />
