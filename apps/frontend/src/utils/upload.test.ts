@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import type { paths } from '@/utils/openapiSchema';
 import createClient from 'openapi-fetch';
-import { chunkRanges, isRetryableUploadError, sendMultipart, transferUpload } from './upload';
+import { chunkRanges, isRetryableUploadError, sendMultipart, transferGuestUpload, transferUpload } from './upload';
 
 describe('upload chunk boundaries', () => {
 	test('covers a final partial chunk without gaps or overlap', () => {
@@ -139,6 +139,33 @@ test('empty files use the direct multipart fallback because sessions require pos
 	assert.equal(xhr.url, '/api/v1/upload');
 	assert.deepEqual(xhr.headers, { 'chibi-tag-uuid': 'tag' });
 	assert.equal((xhr.body?.get('file') as Blob).size, 0);
+});
+
+test('guest transfers use multipart, keep anonymous ownership, and return the public filename', async () => {
+	FakeXHR.response = JSON.stringify({ uuid: 'guest-file', filename: 'stored.txt' });
+	const progress: number[] = [];
+	const result = await transferGuestUpload({
+		files: [new File(['file data'], 'guest.txt')],
+		signal: new AbortController().signal,
+		onProgress: update => progress.push(update.transferredPercent)
+	});
+	const xhr = FakeXHR.instances[0];
+	assert.equal(xhr.url, '/api/v1/upload');
+	assert.equal(xhr.headers['x-files-user'], 'anonymous');
+	assert.deepEqual(progress, [50]);
+	assert.deepEqual(result, { fileUuid: 'guest-file', storedFilename: 'stored.txt' });
+});
+
+test('an upload toggle change gives guests an actionable error on the homepage', async () => {
+	FakeXHR.status = 401;
+	await assert.rejects(
+		transferGuestUpload({
+			files: [new File(['file data'], 'guest.txt')],
+			signal: new AbortController().signal,
+			onProgress: () => {}
+		}),
+		/Guest uploads are unavailable. Sign in to upload./
+	);
 });
 
 test('session resume skips received chunks and sends only the missing byte range', async () => {

@@ -2,7 +2,7 @@ import { useViewer } from '@/hooks/useViewer';
 import { type QueueRuntime, UploadQueueContext } from '@/store/uploadQueueContext';
 import { uploadsQueueAtom } from '@/store/uploads';
 import { beforeSessionRedirect } from '@/utils/sessionExpiry';
-import type { UploadDestination } from '@/utils/upload';
+import { type UploadDestination, transferGuestUpload } from '@/utils/upload';
 import { createUploadQueue } from '@/utils/uploadQueue';
 import { restoreUploads, serializeUploads } from '@/utils/uploadRecovery';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
@@ -12,16 +12,17 @@ import { toast } from 'sonner';
 
 type Store = ReturnType<typeof useStore>;
 
-function createRuntime(store: Store, client: QueryClient): QueueRuntime {
+function createRuntime(store: Store, client: QueryClient, guest: boolean): QueueRuntime {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let storageWarning = false;
 	const saved = new Map<string, string | undefined>();
 	const queue = createUploadQueue({
 		get: () => store.get(uploadsQueueAtom),
 		set: tasks => store.set(uploadsQueueAtom, tasks),
+		transfer: guest ? transferGuestUpload : undefined,
 		persist: () => {
 			const owner = entry.owner;
-			if (!owner) return;
+			if (guest || !owner) return;
 			try {
 				for (const task of store.get(uploadsQueueAtom)) {
 					const key = `chibi.uploads.v2.${owner}.${task.id}`;
@@ -43,7 +44,7 @@ function createRuntime(store: Store, client: QueryClient): QueueRuntime {
 			}
 		},
 		refresh: () => {
-			if (timer) return;
+			if (guest || timer) return;
 			timer = setTimeout(() => {
 				timer = undefined;
 				void client.invalidateQueries({ queryKey: ['library'] });
@@ -74,19 +75,19 @@ export function useUploadQueue() {
 }
 
 // One runtime owns initialization, recovery and controls across home and dashboard navigation.
-export function UploadQueueProvider({ children }: PropsWithChildren) {
+export function UploadQueueProvider({ children, guest = false }: PropsWithChildren<{ guest?: boolean }>) {
 	const store = useStore();
 	const client = useQueryClient();
-	const [runtime] = useState(() => createRuntime(store, client));
+	const [runtime] = useState(() => createRuntime(store, client, guest));
 	const [readyOwner, setReadyOwner] = useState<string>();
 	const user = useViewer();
-	const owner = user?.uuid;
+	const owner = guest ? 'anonymous' : user?.uuid;
 	useEffect(() => {
 		if (!owner) return;
 		const entry = runtime;
 		entry.owner = owner;
 		try {
-			const tasks = Object.keys(localStorage)
+			const tasks = (guest ? [] : Object.keys(localStorage))
 				.filter(key => key.startsWith(`chibi.uploads.v2.${owner}.`))
 				.flatMap(key => {
 					try {
@@ -122,7 +123,7 @@ export function UploadQueueProvider({ children }: PropsWithChildren) {
 			window.removeEventListener('online', online);
 			window.removeEventListener('beforeunload', unloading);
 		};
-	}, [owner, store, runtime]);
-	const isReady = Boolean(owner && readyOwner === owner && user?.permissions.canUploadFiles);
+	}, [owner, store, runtime, guest]);
+	const isReady = Boolean(owner && readyOwner === owner && (guest || user?.permissions.canUploadFiles));
 	return createElement(UploadQueueContext.Provider, { value: { runtime, owner, isReady } }, children);
 }

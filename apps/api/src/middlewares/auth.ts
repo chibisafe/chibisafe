@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import fp from 'fastify-plugin';
+
 import { oauthChallenge, oauthRequestGrant } from '@/mcp/authorization.ts';
 import { findMcpOperation } from '@/mcp/catalogue.ts';
 import { getApiKeyRecord } from '@/services/apiKey.ts';
@@ -84,7 +85,9 @@ const middleware: FastifyPluginAsync<{ readonly passThrough?: boolean }> = async
 		const resolvedUserId = apiKey?.user_id ?? session?.user_id;
 
 		const expectedUser = request.headers['x-files-user'];
-		if (expectedUser && expectedUser !== session?.user_uuid) {
+		const accountChanged =
+			expectedUser === 'anonymous' ? resolvedUserId !== undefined : expectedUser && expectedUser !== session?.user_uuid;
+		if (accountChanged) {
 			return reply
 				.header('X-Files-Account-Changed', 'true')
 				.status(409)

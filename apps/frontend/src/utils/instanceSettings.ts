@@ -15,7 +15,7 @@ export const instanceSettingDetails: Record<SettingKey, SettingDetails> = {
 	},
 	anonymousUploadsEnabled: {
 		label: 'Uploads without sign-in',
-		description: 'Allow uploads through the API without signing in.'
+		description: 'Let guests upload files from the homepage or through the API.'
 	},
 	defaultUserStorageQuota: {
 		label: 'Default user quota',

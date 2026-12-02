@@ -117,8 +117,12 @@ test.each(['/api/v1/upload', '/api/v1/bulk-upload'])('guest uploads preserve cre
 		});
 	expect((await send({ 'x-api-key': create.json<{ key: string }>().key }, url)).statusCode).toBe(401);
 	expect((await send({ cookie: otherCookie }, url)).statusCode).toBe(401);
+	const guestHeaders = { 'x-files-user': 'anonymous' };
+	const accountChanged = await send({ ...guestHeaders, cookie: ownerCookie }, 'stale guest picker');
+	expect(accountChanged.statusCode).toBe(409);
+	expect(accountChanged.headers['x-files-account-changed']).toBe('true');
 	for (const guest of [true, false]) {
-		const response = await send(guest ? {} : { cookie: ownerCookie }, `upload-scope-${url}-${guest}`);
+		const response = await send(guest ? guestHeaders : { cookie: ownerCookie }, `upload-scope-${url}-${guest}`);
 		expect(response.statusCode, response.body).toBe(201);
 		const result = response.json();
 		const { uuid } = Array.isArray(result) ? result[0] : result;

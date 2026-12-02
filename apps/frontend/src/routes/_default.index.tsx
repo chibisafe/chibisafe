@@ -1,12 +1,32 @@
+import { HomeUploader } from '@/components/HomeUploader';
+import { UploadQueue } from '@/components/library/UploadQueue';
 import { ChibisafeLogo } from '@/components/svg/ChibisafeLogo';
 import { Link } from '@/components/ui/Link';
+import { UploadQueueProvider } from '@/hooks/useUploadQueue';
 import { useViewer } from '@/hooks/useViewer';
+import { openAPIServer } from '@/lib/openAPIServer';
 import { PUBLIC_INDEX } from '@/utils/crawling';
 import { sharingMetadata, staticSharingImage } from '@/utils/sharingMetadata';
+import { GUEST_UPLOAD_MAX_SIZE } from '@/utils/upload';
 import { createFileRoute } from '@tanstack/react-router';
+import { createServerFn } from '@tanstack/react-start';
 import { ArrowRight, Blocks, CodeXml, Container, Link2, Tags, Upload, Users } from 'lucide-react';
 
+const homeUploadSettings = createServerFn().handler(async () => {
+	try {
+		const { data } = await openAPIServer.GET('/api/v1/settings');
+		return {
+			maxSize: data?.uploadMaxSize?.value,
+			guestEnabled: data?.anonymousUploadsEnabled?.value === true
+		};
+	} catch {
+		// The public homepage is available even if instance settings cannot be loaded.
+	}
+	return null;
+});
+
 export const Route = createFileRoute('/_default/')({
+	loader: ({ context: { viewer } }) => (!viewer || viewer.permissions.canUploadFiles ? homeUploadSettings() : null),
 	head: ({ match }) => {
 		const metadata = sharingMetadata({
 			title: 'chibisafe | A home for your files',
@@ -67,6 +87,15 @@ const features = [
 
 function Home() {
 	const viewer = useViewer();
+	const settings = Route.useLoaderData();
+	const uploader = viewer?.permissions.canUploadFiles ? (
+		<HomeUploader maxSize={settings?.maxSize} />
+	) : !viewer && settings?.guestEnabled ? (
+		<UploadQueueProvider guest>
+			<HomeUploader guest maxSize={Math.min(GUEST_UPLOAD_MAX_SIZE, settings.maxSize ?? GUEST_UPLOAD_MAX_SIZE)} />
+			<UploadQueue guest />
+		</UploadQueueProvider>
+	) : null;
 	return (
 		<div className="relative isolate mx-auto w-full max-w-7xl px-2 antialiased sm:px-6 lg:px-10">
 			<header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4 sm:py-6">
@@ -100,7 +129,9 @@ function Home() {
 				</nav>
 			</header>
 			<main>
-				<section className="relative isolate grid items-center gap-12 py-16 sm:py-24 lg:grid-cols-[1.35fr_1fr] lg:gap-12 lg:py-28">
+				<section
+					className={`relative isolate grid items-center lg:grid-cols-[1.35fr_1fr] ${uploader ? 'gap-8 py-8 sm:gap-12 sm:py-16 lg:py-24' : 'gap-12 py-16 sm:py-24 lg:py-28'}`}
+				>
 					<div>
 						<p className="mb-6 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
 							Open source. Self hosted. Yours.
@@ -113,34 +144,38 @@ function Home() {
 							A fast, open-source vault to upload, organize, and share anything you want to keep. Self
 							hosted, built around your files, and ready to make your corner of the cloud feel like home.
 						</p>
-						<div className="mt-9 flex flex-wrap items-center gap-4">
-							<Link
-								href="/dashboard"
-								variant="unset"
-								className="flex min-h-12 items-center gap-3 rounded-lg bg-accent px-5 text-sm font-medium text-background transition-colors hover:bg-accent-hover [&_svg_*]:text-background"
-							>
-								Open your dashboard
-								<ArrowRight aria-hidden className="size-4" />
-							</Link>
-							<Link
-								href="https://github.com/chibisafe/chibisafe"
-								target="_blank"
-								rel="noopener noreferrer"
-								variant="unset"
-								className="flex min-h-12 items-center gap-2 px-2 text-sm text-default hover:text-highlight"
-							>
-								<CodeXml aria-hidden className="size-4" />
-								Explore the source
-							</Link>
+						{!uploader && (
+							<div className="mt-9 flex flex-wrap items-center gap-4">
+								<Link
+									href="/dashboard"
+									variant="unset"
+									className="flex min-h-12 items-center gap-3 rounded-lg bg-accent px-5 text-sm font-medium text-background transition-colors hover:bg-accent-hover [&_svg_*]:text-background"
+								>
+									Open your dashboard
+									<ArrowRight aria-hidden className="size-4" />
+								</Link>
+								<Link
+									href="https://github.com/chibisafe/chibisafe"
+									target="_blank"
+									rel="noopener noreferrer"
+									variant="unset"
+									className="flex min-h-12 items-center gap-2 px-2 text-sm text-default hover:text-highlight"
+								>
+									<CodeXml aria-hidden className="size-4" />
+									Explore the source
+								</Link>
+							</div>
+						)}
+					</div>
+					{uploader ?? (
+						<div className="relative isolate order-first mx-auto flex aspect-square w-full max-w-72 items-center justify-center sm:max-w-sm lg:order-none lg:max-w-md">
+							<div
+								aria-hidden
+								className="pointer-events-none absolute inset-[-8%] -z-10 rounded-full bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-accent)_14%,transparent)_0%,color-mix(in_srgb,var(--color-accent)_5%,transparent)_40%,transparent_70%)]"
+							/>
+							<ChibisafeLogo className="h-auto w-4/5 -rotate-6 drop-shadow-[0_24px_32px_rgba(0,0,0,0.3)]" />
 						</div>
-					</div>
-					<div className="relative isolate order-first mx-auto flex aspect-square w-full max-w-72 items-center justify-center sm:max-w-sm lg:order-none lg:max-w-md">
-						<div
-							aria-hidden
-							className="pointer-events-none absolute inset-[-8%] -z-10 rounded-full bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-accent)_14%,transparent)_0%,color-mix(in_srgb,var(--color-accent)_5%,transparent)_40%,transparent_70%)]"
-						/>
-						<ChibisafeLogo className="h-auto w-4/5 -rotate-6 drop-shadow-[0_24px_32px_rgba(0,0,0,0.3)]" />
-					</div>
+					)}
 				</section>
 				<section
 					aria-label="Made for your everyday files"
