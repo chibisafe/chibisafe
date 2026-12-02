@@ -1,6 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
 import fp from 'fastify-plugin';
-
 import { oauthChallenge, oauthRequestGrant } from '@/mcp/authorization.ts';
 import { findMcpOperation } from '@/mcp/catalogue.ts';
 import { getApiKeyRecord } from '@/services/apiKey.ts';
