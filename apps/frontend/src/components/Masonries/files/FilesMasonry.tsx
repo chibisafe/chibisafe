@@ -8,9 +8,12 @@ import { FileThumbnailImage } from '@/components/Masonries/files/FileThumbnailIm
 import { FileThumbnailVideo } from '@/components/Masonries/files/FileThumbnailVideo';
 import { FilesList } from '@/components/Masonries/files/FilesList';
 import { LibrarySkeleton } from '@/components/library/LibrarySkeleton';
+import { MarqueeSelection } from '@/components/library/MarqueeSelection';
 import { CardSelectionCheckbox, SelectableCard } from '@/components/library/SelectableCard';
+import { useFileMarqueeSelection, useFileSelectionPreview } from '@/hooks/useFileMarqueeSelection';
 import { useMaxColumns } from '@/hooks/useMaxColumns';
 import { useViewer } from '@/hooks/useViewer';
+import { type FileRangeSelection, createFileRangeSelection } from '@/store/fileRangeSelection';
 import {
 	type FileWithFileMetadata,
 	createFileMasonryItemSelectionAtom,
@@ -23,16 +26,17 @@ import {
 } from '@/store/filesMasonry';
 import { showFileDetailsAtom } from '@/store/userSettings';
 import { twMerge } from '@/styles/cva';
-import { canSelectFile } from '@/utils/fileSelection';
+import { getSelectableFileIds } from '@/utils/fileSelection';
 import { type FileView, getFileDisplayName } from '@/utils/filesBrowser';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { type SelectionBounds, intersectsSelectionBounds } from '@/utils/selectionBounds';
+import { type Atom, atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { AudioLines, File, Play, ShieldAlert } from 'lucide-react';
 import type { RenderComponentProps } from 'masonic';
 
-import { memo, useCallback, useEffect, useMemo } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFocusRing, useHover } from 'react-aria';
 import { Button } from '../../ui/Button';
-import { Masonry } from '../../ui/Masonry';
+import { Masonry, type MasonryLayout } from '../../ui/Masonry';
 
 function FilesMasonryItem({
 	item,
@@ -40,9 +44,13 @@ function FilesMasonryItem({
 	isAdmin,
 	showOwnership,
 	allowQuarantineInformation,
-	canManageFiles
+	selectable,
+	range,
+	preview
 }: {
-	readonly canManageFiles: boolean;
+	readonly selectable: boolean;
+	readonly range: FileRangeSelection;
+	readonly preview: Atom<ReadonlySet<string>>;
 	readonly allowQuarantineInformation: boolean;
 	readonly showDetails: boolean;
 	readonly showOwnership: boolean;
@@ -53,12 +61,16 @@ function FilesMasonryItem({
 	};
 }) {
 	const setModalItem = useSetAtom(fileMasonryModalItemAtom);
-	const setSelection = useSetAtom(fileMasonrySelectionAtom);
-	const selectionAtom = useMemo(() => createFileMasonryItemSelectionAtom(item.data.uuid), [item.data.uuid]);
+	const uuid = item.data.uuid;
+	const select = useSetAtom(range.selectAtom);
+	const selectionAtom = useMemo(() => createFileMasonryItemSelectionAtom(uuid), [uuid]);
+	const anchorAtom = useMemo(() => atom(get => get(range.anchorAtom) === uuid), [range, uuid]);
 	const isSelected = useAtomValue(selectionAtom);
+	const isSelectionPreview = useFileSelectionPreview(preview, uuid);
+	const isRangeStart = useAtomValue(anchorAtom);
 	const selectionActive = useAtomValue(fileMasonrySelectionActiveAtom);
-	const selectable = canSelectFile(item.data, canManageFiles);
 	const isSelectionActive = selectionActive && selectable;
+	const rangeStartId = useId();
 
 	const quarantined = Boolean(item.data.quarantineFile);
 	const displayDetails = showDetails || quarantined;
@@ -75,6 +87,8 @@ function FilesMasonryItem({
 	return (
 		<SelectableCard
 			isSelected={isSelected}
+			isSelectionPreview={isSelectionPreview}
+			marqueeItem
 			className={displayDetails ? 'overflow-hidden rounded-lg bg-card shadow-base-sm' : undefined}
 		>
 			<div
@@ -110,12 +124,14 @@ function FilesMasonryItem({
 						onKeyDown={event => {
 							if (quarantined && (event.key === 'Enter' || event.key === ' ')) {
 								event.preventDefault();
-								setModalItem(item);
+								if (selectable && event.shiftKey) select(uuid, true);
+								else setModalItem(item);
 							}
 						}}
 						onClick={event => {
 							event.preventDefault();
-							setModalItem(item);
+							if (selectable && event.shiftKey) select(uuid, true);
+							else setModalItem(item);
 						}}
 						rel="noopener noreferrer"
 						target="_blank"
@@ -129,37 +145,32 @@ function FilesMasonryItem({
 					<>
 						<Button
 							aria-label={`Toggle selection for ${displayName}`}
+							aria-describedby={isRangeStart ? rangeStartId : undefined}
 							className={twMerge(
 								'absolute inset-0 z-10 hidden',
 								isSelectionActive ? 'block' : 'pointer-events-none'
 							)}
-							onPress={() =>
-								setSelection(draft => {
-									if (draft.includes(item.data.uuid)) {
-										draft.splice(draft.indexOf(item.data.uuid), 1);
-									} else {
-										draft.push(item.data.uuid);
-									}
-								})
-							}
+							onPress={event => select(uuid, event.shiftKey)}
 							variant="unset"
 						/>
 						<CardSelectionCheckbox
 							aria-label={`Select ${displayName}`}
+							aria-describedby={isRangeStart ? rangeStartId : undefined}
 							isSelectionActive={isSelectionActive}
 							isSelected={isSelected}
-							onChange={isSelected => {
-								setSelection(draft => {
-									if (isSelected) {
-										draft.push(item.data.uuid);
-									} else {
-										draft.splice(draft.indexOf(item.data.uuid), 1);
-									}
-								});
-							}}
-							value={item.data.uuid}
+							onChange={() => select(uuid)}
+							onExtendSelection={() => select(uuid, true)}
+							value={uuid}
 						/>
 					</>
+				)}
+				{isRangeStart && (
+					<span
+						id={rangeStartId}
+						className="pointer-events-none absolute bottom-2 left-2 z-20 rounded-sm bg-card px-1.5 py-0.5 text-xs text-accent shadow-base-sm"
+					>
+						Range start
+					</span>
 				)}
 				{!quarantined && isVideo && (
 					<span
@@ -213,6 +224,93 @@ function FilesMasonryItem({
 }
 
 export type FilesResponse = { count: number; results: FileWithFileMetadata[] };
+
+function FilesGrid({
+	files,
+	selectableIds,
+	maxColumns,
+	modalItemIndex,
+	showDetails,
+	isAdmin,
+	showOwnership,
+	allowQuarantineInformation
+}: {
+	readonly files: FileWithFileMetadata[];
+	readonly selectableIds: readonly string[];
+	readonly maxColumns: number;
+	readonly modalItemIndex: number;
+	readonly showDetails: boolean;
+	readonly isAdmin: boolean;
+	readonly showOwnership: boolean;
+	readonly allowQuarantineInformation: boolean;
+}) {
+	// The grid is keyed by file order and eligibility. Metadata refreshes keep its selection and card components.
+	const [{ selectable, range }] = useState(() => ({
+		selectable: new Set(selectableIds),
+		range: createFileRangeSelection(selectableIds)
+	}));
+	const layout = useRef<MasonryLayout>(null);
+	const { preview, ...marqueeActions } = useFileMarqueeSelection(selectable);
+
+	function getHitKeys(bounds: SelectionBounds, surface: DOMRect) {
+		const masonry = layout.current;
+		const grid = masonry?.container.current;
+		if (!masonry || !grid) return [];
+		const gridBounds = grid.getBoundingClientRect();
+		const offsetX = gridBounds.left - surface.left;
+		const offsetY = gridBounds.top - surface.top;
+		const { columnWidth } = masonry.positioner;
+		return masonry.positioner.all().flatMap((position, index) => {
+			const key = files[index]?.uuid;
+			if (!key) return [];
+			const left = position.left + offsetX;
+			const top = position.top + offsetY;
+			return intersectsSelectionBounds(bounds, {
+				left,
+				top,
+				right: left + columnWidth,
+				bottom: top + position.height
+			})
+				? [key]
+				: [];
+		});
+	}
+
+	// Masonic uses this as a component type, so a new function remounts every card.
+	const renderItem = useCallback(
+		(item: RenderComponentProps<FileWithFileMetadata>) => (
+			<FilesMasonryItem
+				selectable={selectable.has(item.data.uuid)}
+				range={range}
+				preview={preview}
+				allowQuarantineInformation={allowQuarantineInformation}
+				item={item}
+				showDetails={showDetails}
+				isAdmin={isAdmin}
+				showOwnership={showOwnership}
+			/>
+		),
+		[allowQuarantineInformation, isAdmin, preview, range, selectable, showDetails, showOwnership]
+	);
+
+	return (
+		<MarqueeSelection {...marqueeActions} enabled={selectable.size > 0} getHitKeys={getHitKeys}>
+			<Masonry
+				fallback={<LibrarySkeleton kind="files" />}
+				columnGutter={8}
+				columnWidth={150}
+				itemKey={item => item.identifier}
+				items={files}
+				layoutRef={layout}
+				maxColumnCount={maxColumns}
+				render={renderItem}
+				role="list"
+				scrollToIndex={{ index: modalItemIndex, align: 'center' }}
+			/>
+		</MarqueeSelection>
+	);
+}
+
 export const FilesMasonry = memo(function FilesMasonry({
 	data,
 	view = 'masonry',
@@ -236,21 +334,6 @@ export const FilesMasonry = memo(function FilesMasonry({
 	const setSelection = useSetAtom(fileMasonrySelectionAtom);
 	const setIsMobileSelectionActive = useSetAtom(fileMasonryMobileSelectionActiveAtom);
 
-	// Masonic uses this as a component type, so a new function remounts every card.
-	const renderItem = useCallback(
-		(item: RenderComponentProps<FileWithFileMetadata>) => (
-			<FilesMasonryItem
-				canManageFiles={canManageFiles}
-				allowQuarantineInformation={allowQuarantineInformation}
-				item={item}
-				showDetails={showDetails}
-				isAdmin={isAdmin}
-				showOwnership={showOwnership}
-			/>
-		),
-		[showDetails, isAdmin, showOwnership, allowQuarantineInformation, canManageFiles]
-	);
-
 	useEffect(() => {
 		setModalItems(data?.results ?? null);
 		setModalItem(current => {
@@ -260,11 +343,11 @@ export const FilesMasonry = memo(function FilesMasonry({
 			return file && (!file.quarantineFile || allowQuarantineInformation) ? { data: file, index } : null;
 		});
 		setModalItemIndex(0);
-		setSelection(selection =>
-			selection.filter(uuid =>
-				data?.results.some(file => file.uuid === uuid && canSelectFile(file, canManageFiles))
-			)
-		);
+		const selectable = new Set(getSelectableFileIds(data?.results ?? [], canManageFiles));
+		setSelection(selection => {
+			const next = selection.filter(uuid => selectable.has(uuid));
+			return next.length === selection.length ? selection : next;
+		});
 	}, [
 		data,
 		allowQuarantineInformation,
@@ -299,18 +382,18 @@ export const FilesMasonry = memo(function FilesMasonry({
 			/>
 		);
 
+	const selectableIds = getSelectableFileIds(data.results, canManageFiles);
 	return (
-		<Masonry
-			fallback={<LibrarySkeleton kind="files" />}
-			columnGutter={8}
-			columnWidth={150}
-			itemKey={item => item.identifier}
-			items={data.results}
-			key={data.results.map(file => file.uuid).join(',')}
-			maxColumnCount={maxColumns}
-			render={renderItem}
-			role="list"
-			scrollToIndex={{ index: modalItemIndex, align: 'center' }}
+		<FilesGrid
+			key={JSON.stringify([data.results.map(file => file.uuid), selectableIds])}
+			files={data.results}
+			selectableIds={selectableIds}
+			maxColumns={maxColumns}
+			modalItemIndex={modalItemIndex}
+			showDetails={showDetails}
+			showOwnership={showOwnership}
+			allowQuarantineInformation={allowQuarantineInformation}
+			isAdmin={isAdmin}
 		/>
 	);
 });

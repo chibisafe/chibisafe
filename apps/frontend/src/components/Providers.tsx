@@ -1,5 +1,6 @@
 'use client';
 
+import { MarqueeSelectionArea } from '@/components/library/MarqueeSelection';
 import { isUltrawideModeAtom } from '@/store/userSettings';
 import { beforeSessionRedirect } from '@/utils/sessionExpiry';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -17,7 +18,12 @@ declare module 'react-aria-components' {
 
 function Container({ children }: PropsWithChildren) {
 	const isUltrawideMode = useAtomValue(isUltrawideModeAtom);
-	return <div className={isUltrawideMode ? '' : 'container mx-auto'}>{children}</div>;
+	// Keep the empty margins within reach of the file gallery's drag selection.
+	return (
+		<MarqueeSelectionArea>
+			<div className={isUltrawideMode ? '' : 'container mx-auto'}>{children}</div>
+		</MarqueeSelectionArea>
+	);
 }
 
 export function Providers({ children }: PropsWithChildren) {

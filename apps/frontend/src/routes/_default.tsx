@@ -41,10 +41,10 @@ function DefaultLayout() {
 			{viewer && (isDashboard || isStyle) && (
 				<>
 					<SettingsDialog />
-					<aside className="hidden shrink-0 md:block">
+					<aside data-marquee-exclude className="hidden shrink-0 md:block">
 						<Sidebar />
 					</aside>
-					<details className="p-4 md:hidden">
+					<details data-marquee-exclude className="p-4 md:hidden">
 						<summary className="cursor-pointer py-3">Dashboard sections</summary>
 						<Sidebar />
 					</details>
