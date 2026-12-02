@@ -7,6 +7,8 @@ import { DeleteFileDialog } from '@/components/dialogs/files/DeleteFileDialog';
 import { LibraryError } from '@/components/library/LibraryError';
 import { Button } from '@/components/ui/Button';
 import { Link } from '@/components/ui/Link';
+import { ModalBody, ModalContent, ModalFooter, ModalHeader } from '@/components/ui/Modal';
+import { PopoverClose, PopoverContent, PopoverDescription } from '@/components/ui/Popover';
 import { TextField } from '@/components/ui/TextField';
 import { Tooltip, TooltipContent } from '@/components/ui/Tooltip';
 import { useLibraryMutation } from '@/hooks/useLibrary';
@@ -16,10 +18,12 @@ import { buttonStyles } from '@/styles/ui/button';
 import { copyText } from '@/utils/clipboard';
 import { uploadFileUrl } from '@/utils/uploadResult';
 import { useAtom, useSetAtom } from 'jotai';
-import { ShieldAlert } from 'lucide-react';
-import { Download, ExternalLink, Info, LinkIcon, RefreshCw, Trash2, X } from 'lucide-react';
+import { Download, ExternalLink, Info, LinkIcon, QrCode, RefreshCw, ShieldAlert, Trash2, X } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
+import { DialogTrigger } from 'react-aria-components';
 import { toast } from 'sonner';
+import { useMediaQuery } from 'usehooks-ts';
 import { FilesMasonryModalInformation } from './FilesMasonryModalInformation';
 
 export function FilesMasonryModalToolbar({
@@ -32,6 +36,24 @@ export function FilesMasonryModalToolbar({
 	const setModalItem = useSetAtom(fileMasonryModalItemAtom);
 	const [openDialog, setOpenDialog] = useAtom(openDialogAtom);
 	const [reason, setReason] = useState('');
+	const isDesktop = useMediaQuery('(min-width: 640px)', { initializeWithValue: false });
+	const fileUrl = uploadFileUrl(data.filename);
+	const copyFileLink = () => {
+		void copyText(fileUrl).then(
+			() => toast.success('Link copied.'),
+			error => toast.error(error instanceof Error ? error.message : 'Could not copy link.')
+		);
+	};
+	const qrCode = (
+		<QRCodeSVG
+			aria-hidden
+			className="h-auto max-w-full shrink-0 forced-color-adjust-none"
+			marginSize={4}
+			size={220}
+			value={fileUrl}
+		/>
+	);
+
 	return (
 		<div className="fixed inset-x-0 top-0 z-10 flex min-h-24 max-w-full flex-wrap place-content-center p-4 items-center gap-2 w-fit justify-self-center">
 			{!data.quarantineFile && (
@@ -77,22 +99,54 @@ export function FilesMasonryModalToolbar({
 						<TooltipContent>Open in new tab</TooltipContent>
 					</Tooltip>
 					<Tooltip delay={250}>
-						<Button
-							aria-label="Share"
-							size="icon"
-							variant="unset"
-							onPress={() => {
-								void copyText(uploadFileUrl(data.filename)).then(
-									() => toast.success('Link copied.'),
-									error =>
-										toast.error(error instanceof Error ? error.message : 'Could not copy link.')
-								);
-							}}
-						>
+						<Button aria-label="Share" size="icon" variant="unset" onPress={copyFileLink}>
 							<LinkIcon aria-hidden size={22} />
 						</Button>
 						<TooltipContent>Share</TooltipContent>
 					</Tooltip>
+					<DialogTrigger key={data.uuid}>
+						<Tooltip delay={250}>
+							<Button aria-label="Show QR code" size="icon" variant="unset">
+								<QrCode aria-hidden size={22} />
+							</Button>
+							<TooltipContent>Show QR code</TooltipContent>
+						</Tooltip>
+						{isDesktop ? (
+							<PopoverContent
+								aria-label="Share by QR code"
+								placement="bottom"
+								offset={8}
+								className="z-50 w-80 rounded-xl border-divider/30 bg-card text-highlight shadow-floating dark:border-divider/30 dark:bg-card"
+								respectScreen={false}
+								showArrow={false}
+							>
+								<div className="flex min-h-0 flex-col items-center gap-3 p-4 text-center">
+									<div className="flex w-full flex-col items-center gap-3 overflow-y-auto">
+										{qrCode}
+										<PopoverDescription className="text-default">
+											Scan to open this file
+										</PopoverDescription>
+									</div>
+									<div className="flex shrink-0 items-center gap-2">
+										<Button size="sm" variant="filled" onPress={copyFileLink}>
+											Copy link
+										</Button>
+										<PopoverClose size="sm">Close</PopoverClose>
+									</div>
+								</div>
+							</PopoverContent>
+						) : (
+							<ModalContent aria-label="Share by QR code" size="sm" isBlurred>
+								<ModalHeader title="Share by QR code" description="Scan to open this file" />
+								<ModalBody className="items-center">{qrCode}</ModalBody>
+								<ModalFooter>
+									<Button variant="filled" onPress={copyFileLink}>
+										Copy link
+									</Button>
+								</ModalFooter>
+							</ModalContent>
+						)}
+					</DialogTrigger>
 					<Tooltip delay={250}>
 						<Button
 							aria-label="Regenerate thumbnail"
