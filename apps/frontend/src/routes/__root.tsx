@@ -1,21 +1,26 @@
 import { Providers } from '@/components/Providers';
 import { TailwindIndicator } from '@/components/TailwindIndicator';
+import { brandingQuery } from '@/lib/branding.functions';
 import { getPublicOrigin } from '@/lib/publicSharing.functions';
 import { NO_INDEX } from '@/utils/crawling';
 import { SITE_NAME, sharingMetadata, staticSharingImage } from '@/utils/sharingMetadata';
-import type { QueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQuery } from '@tanstack/react-query';
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from '@tanstack/react-router';
 import { Toaster } from 'sonner';
 import '@/styles/globals.css';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-	beforeLoad: async ({ context }) => ({
-		siteOrigin: await context.queryClient.ensureQueryData({
-			queryKey: ['site', 'origin'],
-			queryFn: () => getPublicOrigin(),
-			staleTime: Number.POSITIVE_INFINITY
-		})
-	}),
+	beforeLoad: async ({ context }) => {
+		const [siteOrigin] = await Promise.all([
+			context.queryClient.ensureQueryData({
+				queryKey: ['site', 'origin'],
+				queryFn: () => getPublicOrigin(),
+				staleTime: Number.POSITIVE_INFINITY
+			}),
+			context.queryClient.ensureQueryData(brandingQuery())
+		]);
+		return { siteOrigin };
+	},
 	head: ({ match }) => {
 		const metadata = sharingMetadata({
 			title: SITE_NAME,
@@ -46,8 +51,9 @@ function Root() {
 			<head>
 				<HeadContent />
 			</head>
-			<body className="bg-background">
+			<body className="isolate bg-background">
 				<Providers>
+					<SiteBackground />
 					<Outlet />
 					<Toaster theme="dark" />
 				</Providers>
@@ -56,4 +62,15 @@ function Root() {
 			</body>
 		</html>
 	);
+}
+
+function SiteBackground() {
+	const { data } = useQuery(brandingQuery());
+	return data?.background ? (
+		<img
+			src={data.background}
+			alt=""
+			className="pointer-events-none fixed inset-0 -z-10 size-full object-cover opacity-25"
+		/>
+	) : null;
 }

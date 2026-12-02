@@ -17,6 +17,7 @@ import { Route as DefaultStyleRouteImport } from './routes/_default.style'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as AuthLoginRouteImport } from './routes/auth.login'
 import { Route as AuthRegisterRouteImport } from './routes/auth.register'
+import { Route as BrandingImageRouteImport } from './routes/branding.$image'
 import { Route as DefaultDashboardAccountRouteImport } from './routes/_default._dashboard.account'
 import { Route as DefaultDashboardDashboardRouteImport } from './routes/_default._dashboard.dashboard'
 import { Route as DefaultDashboardFoldersRouteImport } from './routes/_default._dashboard.folders'
@@ -76,6 +77,11 @@ const AuthLoginRoute = AuthLoginRouteImport.update({
 const AuthRegisterRoute = AuthRegisterRouteImport.update({
   id: '/auth/register',
   path: '/auth/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrandingImageRoute = BrandingImageRouteImport.update({
+  id: '/branding/$image',
+  path: '/branding/$image',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DefaultDashboardAccountRoute = DefaultDashboardAccountRouteImport.update({
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
+  '/branding/$image': typeof BrandingImageRoute
   '/account': typeof DefaultDashboardAccountRouteWithChildren
   '/dashboard': typeof DefaultDashboardDashboardRoute
   '/folders': typeof DefaultDashboardFoldersRouteWithChildren
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
+  '/branding/$image': typeof BrandingImageRoute
   '/account': typeof DefaultDashboardAccountRouteWithChildren
   '/dashboard': typeof DefaultDashboardDashboardRoute
   '/folders': typeof DefaultDashboardFoldersRouteWithChildren
@@ -274,6 +282,7 @@ export interface FileRoutesById {
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
+  '/branding/$image': typeof BrandingImageRoute
   '/_default/': typeof DefaultIndexRoute
   '/_default/_dashboard/account': typeof DefaultDashboardAccountRouteWithChildren
   '/_default/_dashboard/dashboard': typeof DefaultDashboardDashboardRoute
@@ -307,6 +316,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/auth/login'
     | '/auth/register'
+    | '/branding/$image'
     | '/account'
     | '/dashboard'
     | '/folders'
@@ -337,6 +347,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/auth/login'
     | '/auth/register'
+    | '/branding/$image'
     | '/account'
     | '/dashboard'
     | '/folders'
@@ -368,6 +379,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/auth/login'
     | '/auth/register'
+    | '/branding/$image'
     | '/_default/'
     | '/_default/_dashboard/account'
     | '/_default/_dashboard/dashboard'
@@ -399,6 +411,7 @@ export interface RootRouteChildren {
   ApiSplatRoute: typeof ApiSplatRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
+  BrandingImageRoute: typeof BrandingImageRoute
   OgShareSplatRoute: typeof OgShareSplatRoute
   OgVideoSplatRoute: typeof OgVideoSplatRoute
 }
@@ -459,6 +472,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/register'
       fullPath: '/auth/register'
       preLoaderRoute: typeof AuthRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/branding/$image': {
+      id: '/branding/$image'
+      path: '/branding/$image'
+      fullPath: '/branding/$image'
+      preLoaderRoute: typeof BrandingImageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_default/_dashboard/account': {
@@ -745,6 +765,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSplatRoute: ApiSplatRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthRegisterRoute: AuthRegisterRoute,
+  BrandingImageRoute: BrandingImageRoute,
   OgShareSplatRoute: OgShareSplatRoute,
   OgVideoSplatRoute: OgVideoSplatRoute,
 }

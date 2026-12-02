@@ -65,7 +65,7 @@ export const PUBLIC_INDEX = 'index, follow, noarchive';
 export const AI_CONTENT_SIGNAL = 'ai-train=no, ai-input=no';
 export const PUBLIC_PAGE_PATTERN = '^/(?:$|share/[A-Za-z0-9_-]+/?$)';
 export const RENDER_ASSET_PATTERN =
-	'^/(?:assets/|og/|favicon[^/]*$|apple-touch-icon\\.png$|android-chrome-[^/]+\\.png$|site\\.webmanifest$)';
+	'^/(?:assets/|og/|branding/(?:logo|background)$|favicon[^/]*$|apple-touch-icon\\.png$|android-chrome-[^/]+\\.png$|site\\.webmanifest$)';
 const PREVIEW_FILE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', ...PREVIEW_VIDEO_EXTENSIONS];
 const PREVIEW_THUMBNAIL_EXTENSIONS = ['webp', 'webm'];
 export const PREVIEW_MEDIA_PATTERN = `^/(?:api/media/)?(?:thumbnails/[A-Za-z0-9_-]+\\.(?:${PREVIEW_THUMBNAIL_EXTENSIONS.join('|')})|[A-Za-z0-9_-]+\\.(?:${PREVIEW_FILE_EXTENSIONS.join('|')}))$`;
@@ -97,6 +97,8 @@ const publicRules = [
 	'Allow: /share/',
 	'Allow: /a/',
 	'Allow: /assets/',
+	'Allow: /branding/background',
+	'Allow: /branding/logo',
 	'Allow: /og/',
 	'Allow: /favicon',
 	'Allow: /apple-touch-icon.png',
