@@ -4,6 +4,7 @@ import { FileCardDetails } from '@/components/Masonries/files/FileCardDetails';
 import { FileOwnership } from '@/components/Masonries/files/FileOwnership';
 import { FileQuarantineNotice } from '@/components/Masonries/files/FileQuarantineNotice';
 import { FileThumbnail } from '@/components/Masonries/files/FileThumbnail';
+import { FileThumbnailGif } from '@/components/Masonries/files/FileThumbnailGif';
 import { FileThumbnailImage } from '@/components/Masonries/files/FileThumbnailImage';
 import { FileThumbnailVideo } from '@/components/Masonries/files/FileThumbnailVideo';
 import { FilesList } from '@/components/Masonries/files/FilesList';
@@ -74,15 +75,20 @@ function FilesMasonryItem({
 
 	const quarantined = Boolean(item.data.quarantineFile);
 	const displayDetails = showDetails || quarantined;
-	const isImage = item.data.fileMetadata?.mimeType?.startsWith('image/');
-	const isVideo = item.data.fileMetadata?.mimeType?.startsWith('video/');
-	const isAudio = item.data.fileMetadata?.mimeType?.startsWith('audio/');
+	const mimeType = item.data.fileMetadata?.mimeType;
+	const isImage = mimeType?.startsWith('image/');
+	const isGif = mimeType === 'image/gif';
+	const isVideo = mimeType?.startsWith('video/');
+	const isAudio = mimeType?.startsWith('audio/');
+	const previewType = isGif ? 'GIF' : isVideo ? 'video' : undefined;
 	const hasThumbnail =
 		!quarantined && item.data.fileMetadata?.thumbnailWidth && item.data.fileMetadata?.thumbnailHeight;
 	const displayName = getFileDisplayName(item.data);
-	const { hoverProps, isHovered } = useHover({ isDisabled: !isVideo || !hasThumbnail || isSelectionActive });
+	const fileUrl = `${import.meta.env.VITE_BASE_API_URL}/${item.data.filename}`;
+	const canPreview = Boolean(previewType && hasThumbnail && !isSelectionActive);
+	const { hoverProps, isHovered } = useHover({ isDisabled: !canPreview });
 	const { focusProps, isFocusVisible } = useFocusRing({ within: true });
-	const previewVideo = isVideo && hasThumbnail && !isSelectionActive && (isHovered || isFocusVisible);
+	const showPreview = canPreview && (isHovered || isFocusVisible);
 
 	return (
 		<SelectableCard
@@ -112,13 +118,13 @@ function FilesMasonryItem({
 					/>
 				) : (
 					<a
-						aria-label={`${quarantined ? 'File information for' : 'Preview'} ${displayName}${isVideo ? ' (video)' : ''}`}
-						title={isVideo && hasThumbnail ? 'Video · Hover to preview' : undefined}
+						aria-label={`${quarantined ? 'File information for' : 'Preview'} ${displayName}${previewType ? ` (${previewType})` : ''}`}
+						title={canPreview ? `${isVideo ? 'Video' : previewType} · Hover to preview` : undefined}
 						className={twMerge(
 							'absolute inset-0 z-10',
 							isSelectionActive ? 'pointer-events-none hidden' : ''
 						)}
-						href={quarantined ? undefined : `${import.meta.env.VITE_BASE_API_URL}/${item.data.filename}`}
+						href={quarantined ? undefined : fileUrl}
 						role={quarantined ? 'button' : undefined}
 						tabIndex={quarantined ? 0 : undefined}
 						onKeyDown={event => {
@@ -172,7 +178,7 @@ function FilesMasonryItem({
 						Range start
 					</span>
 				)}
-				{!quarantined && isVideo && (
+				{!quarantined && previewType && (
 					<span
 						aria-hidden="true"
 						className="pointer-events-none absolute bottom-2 right-2 z-10 flex size-6 items-center justify-center rounded-md bg-card text-highlight shadow-base-sm ring-1 ring-white/10"
@@ -188,14 +194,15 @@ function FilesMasonryItem({
 						</span>
 					) : (isImage || isVideo) && hasThumbnail ? (
 						<>
-							{previewVideo ? (
+							{showPreview && isGif && <FileThumbnailGif key={fileUrl} src={fileUrl} />}
+							{showPreview && isVideo && (
 								<FileThumbnailVideo
 									src={`${import.meta.env.VITE_BASE_API_URL}/thumbnails/${item.data.identifier}.webm?v=${encodeURIComponent(item.data.thumbnailVersion ?? '')}`}
 								/>
-							) : null}
+							)}
 							<FileThumbnailImage
 								alt={item.data.identifier}
-								className="h-auto w-full outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
+								className="h-auto w-full outline outline-1 -outline-offset-1 outline-black/10 peer-data-[gif-loaded=true]:opacity-0 dark:outline-white/10"
 								height={item.data.fileMetadata!.thumbnailHeight!}
 								src={`${import.meta.env.VITE_BASE_API_URL}/thumbnails/${item.data.identifier}.webp?v=${encodeURIComponent(item.data.thumbnailVersion ?? '')}`}
 								width={item.data.fileMetadata!.thumbnailWidth!}

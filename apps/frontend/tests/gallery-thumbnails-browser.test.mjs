@@ -29,7 +29,7 @@ async function withGallery(options, run, path = '/uploads') {
 		const errors = [];
 		page.on('request', request => {
 			const path = new URL(request.url()).pathname;
-			if (path.startsWith('/thumbnails/')) mediaRequests.push(path);
+			if (path.startsWith('/thumbnails/') || path.endsWith('.gif')) mediaRequests.push(path);
 		});
 		page.on('pageerror', error => errors.push(error.message));
 		await page.goto(`${baseURL}${path}`);
@@ -109,6 +109,39 @@ test(
 				initialStills
 			);
 			assert.ok(stills().length > initialStills, 'scrolling should request newly visible thumbnails');
+		})
+);
+
+test(
+	'GIF cards show the play icon and load their original only on hover or keyboard focus',
+	{ skip: !enabled, timeout: 60_000 },
+	async () =>
+		withGallery({ viewport: { width: 1280, height: 800 } }, async (page, requests) => {
+			const link = page.getByRole('link', { name: 'Preview Gallery file 3 (GIF)', exact: true });
+			const card = page.locator('[data-library-card]').filter({ has: link });
+			const poster = card.locator('img[alt="gallery-3"]');
+			const gif = card.locator('img[src="/gallery-3.gif"]');
+			const gifRequests = () => requests.filter(path => path.endsWith('.gif'));
+			await settleGalleryScroll(page, link);
+			assert.equal(await card.locator('svg.lucide-play').isVisible(), true);
+			assert.equal(await poster.evaluate(image => getComputedStyle(image).opacity), '1');
+			assert.deepEqual(gifRequests(), []);
+
+			const bounds = await link.boundingBox();
+			await link.hover();
+			await card.locator('img[data-gif-loaded="true"]').waitFor();
+			assert.deepEqual(gifRequests(), ['/gallery-3.gif']);
+			assert.equal(await poster.evaluate(image => getComputedStyle(image).opacity), '0');
+			assert.equal((await link.boundingBox()).height, bounds.height);
+			await page.mouse.move(0, 0);
+			await gif.waitFor({ state: 'detached' });
+			assert.equal(await poster.evaluate(image => getComputedStyle(image).opacity), '1');
+
+			await page.keyboard.press('Tab');
+			await link.focus();
+			await gif.waitFor();
+			await page.getByRole('link', { name: 'Preview Gallery file 1', exact: true }).focus();
+			await gif.waitFor({ state: 'detached' });
 		})
 );
 

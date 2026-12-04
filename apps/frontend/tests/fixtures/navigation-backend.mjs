@@ -72,21 +72,28 @@ let thumbnailFiles = false;
 let membershipMode = false;
 const thumbnail = readFileSync(new URL('./gallery-thumbnail.webp', import.meta.url));
 const preview = readFileSync(new URL('./gallery-preview.webm', import.meta.url));
-const galleryFiles = Array.from({ length: 50 }, (_, index) => ({
-	...file,
-	uuid: `gallery-${index}`,
-	identifier: `gallery-${index}`,
-	filename: `gallery-${index}.${index % 2 ? 'webp' : 'webm'}`,
-	thumbnailVersion: 'fixture-v1',
-	isNSFW: index === 2,
-	fileMetadata: {
-		...file.fileMetadata,
-		originalFilename: `Gallery file ${index}`,
-		mimeType: index % 2 ? 'image/webp' : 'video/webm',
-		thumbnailWidth: 400,
-		thumbnailHeight: 300
-	}
-}));
+const gif = Buffer.from(
+	'R0lGODlhBAADAIAAAExpcf8AACH/C05FVFNDQVBFMi4wAwEAAAAh+QQFDwAAACwAAAAABAADAAACA4yPVgAh+QQFDwAAACwAAAAABAADAIBMaXEAAP8CA4yPVgA7',
+	'base64'
+);
+const galleryFiles = Array.from({ length: 50 }, (_, index) => {
+	const extension = index === 3 ? 'gif' : index % 2 ? 'webp' : 'webm';
+	return {
+		...file,
+		uuid: `gallery-${index}`,
+		identifier: `gallery-${index}`,
+		filename: `gallery-${index}.${extension}`,
+		thumbnailVersion: 'fixture-v1',
+		isNSFW: index === 2,
+		fileMetadata: {
+			...file.fileMetadata,
+			originalFilename: `Gallery file ${index}`,
+			mimeType: extension === 'webm' ? 'video/webm' : `image/${extension}`,
+			thumbnailWidth: 400,
+			thumbnailHeight: 300
+		}
+	};
+});
 let thumbnailMode = false;
 let thumbnailVersion = 0;
 const pendingRegenerations = [];
@@ -159,6 +166,11 @@ http.createServer(async (req, res) => {
 		res.setHeader('Content-Length', bytes.length);
 		res.setHeader('Cache-Control', 'no-store');
 		return res.end(bytes);
+	}
+	if (path === '/api/media/gallery-3.gif') {
+		res.setHeader('Content-Type', 'image/gif');
+		res.setHeader('Content-Length', gif.length);
+		return res.end(gif);
 	}
 	if (thumbnailMode && path === '/api/v1/files/bulk-regenerate-thumbnails') {
 		let body = '';
