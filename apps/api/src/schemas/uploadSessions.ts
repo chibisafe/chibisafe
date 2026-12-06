@@ -1,4 +1,5 @@
 import { sourceMetadataInputSchema } from '@/schemas/source.ts';
+import { uploadPostResponseSchema } from '@/schemas/upload.ts';
 import { strictObject, z } from '@/schemas/zod.ts';
 
 export const createUploadSessionBodySchema = strictObject({
@@ -14,6 +15,10 @@ export const createUploadSessionBodySchema = strictObject({
 
 export const createUploadSessionResponseSchema = strictObject({
 	sessionUuid: z.string().meta({ description: 'UUID of the upload session' }),
+	sessionToken: z
+		.string()
+		.optional()
+		.meta({ description: 'Send this token in X-Upload-Session-Token for anonymous sessions' }),
 	totalChunks: z.number().int().meta({ description: 'Total number of chunks expected' }),
 	expiresAt: z.string().meta({ description: 'ISO 8601 expiration timestamp for the session' }),
 }).meta({
@@ -29,9 +34,20 @@ export const getUploadSessionResponseSchema = strictObject({
 	totalChunks: z.number().int().meta({ description: 'Total number of chunks expected' }),
 	receivedChunks: z.array(z.number().int()).meta({ description: 'Indices of chunks already received' }),
 	expiresAt: z.string().meta({ description: 'ISO 8601 expiration timestamp for the session' }),
+	result: uploadPostResponseSchema.optional(),
 }).meta({
 	id: 'GetUploadSessionResponse',
 	description: 'Response for getting upload session status',
+});
+
+export const uploadSessionHeadersSchema = z.object({
+	'x-upload-session-token': z
+		.string()
+		.regex(/^[a-f0-9]{64}$/)
+		.optional()
+		.meta({
+			description: 'Session token returned when creating an anonymous upload session',
+		}),
 });
 
 export const uploadSessionParamsSchema = z.object({

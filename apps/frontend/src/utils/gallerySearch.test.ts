@@ -39,6 +39,7 @@ test('a bookmarked filtered page restores the same query identity and request as
 		sort: 'name',
 		view: 'list',
 		tags: 'tag-a,tag-b',
+		withoutFolders: true,
 		type: 'image',
 		dateFrom: '2026-01-01',
 		dateTo: '2026-10-26',
@@ -55,6 +56,7 @@ test('a bookmarked filtered page restores the same query identity and request as
 			query: 'sketch',
 			sort: 'name-asc',
 			tagUuids: ['tag-a', 'tag-b'],
+			withoutFolders: true,
 			type: 'image',
 			dateFrom: '2026-01-01',
 			dateTo: '2026-10-26',
@@ -65,6 +67,7 @@ test('a bookmarked filtered page restores the same query identity and request as
 	);
 	assert.equal(hashKey(bookmarked.queryKey), hashKey(navigated.queryKey));
 	assert.deepEqual(bookmarked.queryKey.at(-1), { limit: 50, offset: 100 });
+	assert.equal(galleryFileSearch(search, 'folder-1').withoutFolders, undefined);
 });
 
 test('invalid filters fall back safely and clearing filters removes every serialized filter', () => {
@@ -79,7 +82,12 @@ test('invalid filters fall back safely and clearing filters removes every serial
 		domain: 'https://example.com/path'
 	});
 	assert.deepEqual(galleryFileSearch(search), galleryFileSearch(parseGallerySearch({})));
-	const filtered = parseGallerySearch({ creator: 'artist', type: 'image', dateFrom: '2026-01-01' });
+	const filtered = parseGallerySearch({
+		creator: 'artist',
+		type: 'image',
+		dateFrom: '2026-01-01',
+		withoutFolders: true
+	});
 	assert.deepEqual(
 		galleryFileSearch({ ...filtered, ...galleryFilterSearch({}) }),
 		galleryFileSearch(parseGallerySearch({}))

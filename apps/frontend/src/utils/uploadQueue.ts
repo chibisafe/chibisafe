@@ -1,8 +1,9 @@
-import { openAPIClient } from '@/lib/openAPIClient';
+import { openAPIClient, publicAPIClient } from '@/lib/openAPIClient';
 import type { UploadTask } from '@/store/uploads';
 import {
 	DEFAULT_UPLOAD_CHUNK_SIZE,
 	type UploadDestination,
+	guestUploadHeaders,
 	isRetryableUploadError,
 	transferUpload
 } from '@/utils/upload';
@@ -74,14 +75,17 @@ export function createUploadQueue({
 					await waitUntilOnline(signal);
 					update(id, { status: 'uploading', error: undefined });
 					try {
+						const current = get().find(item => item.id === id);
 						const result = await transfer({
 							files: [file],
 							destination: task.destination,
 							chunkSize: task.chunkSize,
-							sessionUuid: get().find(item => item.id === id)?.sessionUuid,
+							sessionUuid: current?.sessionUuid,
+							sessionToken: current?.sessionToken,
 							signal,
-							onSession: ({ sessionUuid, totalChunks, expiresAt }) => {
-								if (!signal.aborted) update(id, { sessionUuid, totalChunks, expiresAt }, true);
+							onSession: ({ sessionUuid, sessionToken, totalChunks, expiresAt }) => {
+								if (!signal.aborted)
+									update(id, { sessionUuid, sessionToken, totalChunks, expiresAt }, true);
 							},
 							onProgress: progress => {
 								if (!signal.aborted) update(id, progress);
@@ -242,8 +246,10 @@ export function createUploadQueue({
 		update(id, { status: 'cancelling', speed: 0 }, true);
 		if (task.sessionUuid) {
 			try {
-				const { error, response } = await openAPIClient.DELETE('/api/v1/upload-sessions/{uuid}', {
+				const client = task.sessionToken ? publicAPIClient : openAPIClient;
+				const { error, response } = await client.DELETE('/api/v1/upload-sessions/{uuid}', {
 					params: { path: { uuid: task.sessionUuid } },
+					headers: task.sessionToken ? guestUploadHeaders(task.sessionToken) : undefined,
 					signal: AbortSignal.timeout(30_000)
 				});
 				if (error && response.status !== 404) throw new Error(error.message);

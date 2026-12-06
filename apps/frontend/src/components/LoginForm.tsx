@@ -3,7 +3,7 @@
 import { login } from '@/actions/login';
 import { Link } from '@/components/Link';
 import { PasskeyLoginButton } from '@/components/PasskeyLoginButton';
-import { useActionState } from 'react';
+import { startTransition, useActionState } from 'react';
 import { Button } from './ui/Button';
 import { TextField } from './ui/TextField';
 
@@ -11,7 +11,15 @@ export const LoginForm = ({ redirectPath }: { readonly redirectPath: string }) =
 	const [state, formAction, isPending] = useActionState(login, { error: null });
 
 	return (
-		<form action={formAction} className="flex w-full max-w-md flex-col gap-4 card p-6 sm:p-8">
+		<form
+			method="post"
+			className="flex w-full max-w-md flex-col gap-4 card p-6 sm:p-8"
+			onSubmit={event => {
+				event.preventDefault();
+				const values = new FormData(event.currentTarget);
+				startTransition(() => formAction(values));
+			}}
+		>
 			<h1 className="text-2xl font-semibold text-highlight">Welcome back</h1>
 			<input type="hidden" name="redirect_url" value={redirectPath} />
 			{state.error ? (
@@ -28,6 +36,14 @@ export const LoginForm = ({ redirectPath }: { readonly redirectPath: string }) =
 				autoComplete="current-password"
 				isRequired
 			/>
+			{state.requiresCode && (
+				<TextField
+					label="Authenticator or recovery code"
+					name="code"
+					autoComplete="one-time-code"
+					maxLength={64}
+				/>
+			)}
 			<Button type="submit" variant="filled" isDisabled={isPending}>
 				{isPending ? 'Logging in...' : 'Login'}
 			</Button>

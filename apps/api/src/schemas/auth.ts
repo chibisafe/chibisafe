@@ -1,5 +1,6 @@
 import { permissionsSchema, roleSummarySchema } from '@/schemas/entities.ts';
 import { newPasswordSchema, newUsernameSchema } from '@/schemas/identity.ts';
+import { secondFactorCodeSchema } from '@/schemas/twoFactor.ts';
 import { strictObject, z } from '@/schemas/zod.ts';
 
 export const registerBodySchema = strictObject({
@@ -13,8 +14,16 @@ export const registerBodySchema = strictObject({
 export const loginBodySchema = strictObject({
 	username: z.string().max(128).meta({ description: 'Username of the user' }),
 	password: z.string().max(1_024).meta({ description: 'Password of the user' }),
+	code: secondFactorCodeSchema
+		.optional()
+		.meta({ description: 'Authenticator or recovery code when two-factor authentication is enabled' }),
 }).meta({
 	description: 'Body for a login request',
+});
+
+export const loginFailureSchema = strictObject({
+	message: z.string(),
+	code: z.enum(['TWO_FACTOR_REQUIRED', 'TWO_FACTOR_INVALID']).optional(),
 });
 
 export const loginResponseSchema = strictObject({
