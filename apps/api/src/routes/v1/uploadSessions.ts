@@ -21,11 +21,19 @@ import {
 	uploadSessionChunkParamsSchema,
 	uploadSessionHeadersSchema,
 	uploadSessionParamsSchema,
+	uploadSessionPartResponseSchema,
 } from '@/schemas/uploadSessions.ts';
 import { noContentResponse } from '@/schemas/zod.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
 import { applyPrivateNoStoreHeaders } from '@/util/cache.ts';
-import { moveStoredFile, unlinkIfExists } from '@/util/fileStorage.ts';
+import {
+	cleanupUploadStaging,
+	listVerifiedUploadParts,
+	MIN_S3_PART_SIZE,
+	queueUnpublishedUpload,
+	uploadChunkSize,
+} from '@/util/directUploadSession.ts';
+import { moveStoredFile, stageStoredFile, unlinkIfExists } from '@/util/fileStorage.ts';
 import { multipartValidatorCompiler } from '@/util/multipartValidator.ts';
 import {
 	assembleChunks,
@@ -35,14 +43,18 @@ import {
 	schedulePostProcessing,
 	UploadTargetAccessError,
 } from '@/util/processFile.ts';
+import { abortS3Upload, beginS3Upload, completeS3Upload, isS3Error, signS3UploadPart } from '@/util/s3Storage.ts';
 import { emitServerEvent } from '@/util/serverEvents.ts';
 import { getSetting } from '@/util/settings.ts';
 import { invalidateUploadCompletionCache, logUploadCompletionCacheInvalidationError } from '@/util/uploadCache.ts';
 import { uploadReservations } from '@/util/uploadReservations.ts';
+import { getUploadStorageSettings, reserveStoredPath } from '@/util/uploadStorageSettings.ts';
 import { getUserFileStats } from '@/util/userFileStats.ts';
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1_000; // 24 hours
 const MAX_CHUNK_SIZE = 90 * 1_024 * 1_024;
+type UploadSession = typeof uploadSessions.$inferSelect;
+type S3Upload = { path: string; uploadId: string; parts: Awaited<ReturnType<typeof listVerifiedUploadParts>> };
 
 const hashSessionToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -108,6 +120,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				filename,
 				totalSize,
 				chunkSize,
+				transport,
 				folderUuid,
 				tagUuid,
 				source,
@@ -151,6 +164,13 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (totalChunks > 10_000) return reply.status(400).send({ message: 'Too many chunks' });
 			const sessionUuid = ulid();
 			const sessionToken = userId ? undefined : randomBytes(32).toString('hex');
+			const { configuration } = getUploadStorageSettings();
+			const direct = transport !== 'api' && configuration.mode === 's3';
+			if (direct && totalChunks > 1 && chunkSize < MIN_S3_PART_SIZE) {
+				return reply.status(400).send({ message: 'S3 parts must be at least 5 MiB, except for the final part' });
+			}
+			using destination = direct ? reserveStoredPath(sessionUuid, 'original') : undefined;
+			const s3Path = destination?.path;
 			const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
 			const reserved = db.transaction(
@@ -170,6 +190,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							uuid: sessionUuid,
 							user_id: userId ?? null,
 							anonymous_token_hash: sessionToken ? hashSessionToken(sessionToken) : null,
+							s3_path: s3Path ?? null,
 							original_filename: filename,
 							source,
 							source_creator: sourceCreator,
@@ -191,16 +212,34 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				},
 				{ behavior: 'immediate' },
 			);
-			if (!reserved) return reply.status(400).send({ message: 'Insufficient upload capacity or storage quota' });
+			if (!reserved) return await reply.status(400).send({ message: 'Insufficient upload capacity or storage quota' });
+			let uploadId: string | undefined;
 			try {
-				await mkdir(`../../uploads/chunks/${sessionUuid}`, { recursive: true });
+				if (s3Path) {
+					uploadId = await beginS3Upload(s3Path);
+					db.update(uploadSessions).set({ s3_upload_id: uploadId }).where(eq(uploadSessions.uuid, sessionUuid)).run();
+				} else {
+					await mkdir(`../../uploads/chunks/${sessionUuid}`, { recursive: true });
+				}
 			} catch (error) {
+				if (s3Path && uploadId) {
+					try {
+						await abortS3Upload(s3Path, uploadId);
+					} catch {
+						db.update(uploadSessions)
+							.set({ status: 'failed', s3_upload_id: uploadId })
+							.where(eq(uploadSessions.uuid, sessionUuid))
+							.run();
+						throw error;
+					}
+				}
 				db.delete(uploadSessions).where(eq(uploadSessions.uuid, sessionUuid)).run();
 				throw error;
 			}
 
 			applyPrivateNoStoreHeaders(reply);
-			return reply.status(201).send({
+			return await reply.status(201).send({
+				transport: s3Path ? 's3' : undefined,
 				sessionUuid,
 				sessionToken,
 				totalChunks,
@@ -227,17 +266,41 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		async (request, reply) => {
 			applyPrivateNoStoreHeaders(reply);
 			const { uuid } = request.params;
-			const session = findSession(uuid, request);
+			let session = findSession(uuid, request);
 
 			if (!session) {
 				return reply.status(404).send({ message: 'Upload session not found' });
 			}
 
-			const chunks = db.select({ index: chunkFiles.index }).from(chunkFiles).where(eq(chunkFiles.uuid, uuid)).all();
-
-			const receivedChunks = chunks.map((c) => c.index).sort((a, b) => a - b);
+			let receivedChunks: number[];
+			if (session.s3_path && session.s3_upload_id && session.status === 'pending' && session.expires_at > new Date()) {
+				try {
+					const parts = await listVerifiedUploadParts(session, session.s3_path, session.s3_upload_id);
+					receivedChunks = parts.map(({ PartNumber }) => PartNumber - 1);
+				} catch (error) {
+					if (!isS3Error(error, 404)) throw error;
+					const latest = findSession(uuid, request);
+					if (!latest) return reply.status(404).send({ message: 'Upload session not found' });
+					if (
+						latest.status === 'pending' &&
+						db
+							.update(uploadSessions)
+							.set({ status: 'failed' })
+							.where(and(eq(uploadSessions.id, latest.id), eq(uploadSessions.status, 'pending')))
+							.run().changes
+					) {
+						latest.status = 'failed';
+					}
+					session = latest;
+					receivedChunks = [];
+				}
+			} else {
+				const chunks = db.select({ index: chunkFiles.index }).from(chunkFiles).where(eq(chunkFiles.uuid, uuid)).all();
+				receivedChunks = chunks.map(({ index }) => index).sort((a, b) => a - b);
+			}
 
 			return reply.status(200).send({
+				transport: session.s3_path ? 's3' : undefined,
 				sessionUuid: session.uuid,
 				status: session.status,
 				totalChunks: session.total_chunks,
@@ -277,6 +340,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (!session) {
 				return reply.status(404).send({ message: 'Upload session not found' });
 			}
+			if (session.s3_path) return reply.status(400).send({ message: 'This session accepts direct S3 parts' });
 
 			if (session.status !== 'pending') {
 				return reply.status(400).send({ message: `Session is ${session.status}, cannot accept chunks` });
@@ -306,8 +370,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (writing.has(chunkPath) || writing.size >= 32)
 				return reply.status(400).send({ message: 'Chunk writer busy. Retry later.' });
 			writing.add(chunkPath);
-			const expectedSize =
-				index === session.total_chunks - 1 ? session.total_size - index * session.chunk_size : session.chunk_size;
+			const expectedSize = uploadChunkSize(session, index);
 			let receivedFile = false;
 			try {
 				const parts = request.parts({ limits: { fileSize: expectedSize + 1 } });
@@ -375,41 +438,106 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				db.select({ count: count() }).from(chunkFiles).where(eq(chunkFiles.uuid, uuid)).get()?.count ?? 0;
 
 			if (receivedCount >= session.total_chunks) {
-				const updated = db
-					.update(uploadSessions)
-					.set({ status: 'assembling', updated_at: new Date() })
-					.where(and(eq(uploadSessions.uuid, uuid), eq(uploadSessions.status, 'pending')))
-					.run();
-
-				if (updated.changes > 0) {
-					if (userId) {
-						emitServerEvent(userId, 'upload.session.assembling', { sessionUuid: uuid });
-					}
-
-					(async () => {
-						try {
-							await assembleAndFinalize({
-								session,
-								userId,
-								ip,
-							});
-						} catch (error) {
-							console.error('Failed to assemble upload session', error);
-							db.update(uploadSessions)
-								.set({ status: 'failed', updated_at: new Date() })
-								.where(eq(uploadSessions.uuid, uuid))
-								.run();
-							if (userId) {
-								emitServerEvent(userId, 'upload.session.failed', {
-									sessionUuid: uuid,
-									error: error instanceof Error ? error.message : 'Assembly failed',
-								});
-							}
-						}
-					})();
-				}
+				startSessionFinalization({ session, userId, ip });
 			}
 
+			return reply.status(204).send();
+		},
+	);
+
+	app.post(
+		'/api/v1/upload-sessions/:uuid/parts/:index',
+		{
+			schema: {
+				params: uploadSessionChunkParamsSchema,
+				headers: uploadSessionHeadersSchema,
+				response: {
+					200: uploadSessionPartResponseSchema,
+					400: badRequestSchema,
+					401: unauthorizedSchema,
+					404: notFoundSchema,
+					500: internalServerErrorSchema,
+				},
+				tags: ['Upload Sessions'],
+			} satisfies FastifyZodOpenApiSchema,
+		},
+		async (request, reply) => {
+			if (!(await canUpload(request))) return reply.status(401).send({ message: 'Unauthorized' });
+			const { uuid, index } = request.params;
+			const session = findSession(uuid, request);
+			if (!session?.s3_path || !session.s3_upload_id) {
+				return reply.status(404).send({ message: 'Direct upload session not found' });
+			}
+			const remaining = Math.floor((session.expires_at.getTime() - Date.now()) / 1_000);
+			if (session.status !== 'pending' || remaining <= 0 || index < 0 || index >= session.total_chunks) {
+				return reply.status(400).send({ message: 'Upload session cannot accept this part' });
+			}
+			applyPrivateNoStoreHeaders(reply);
+			const url = await signS3UploadPart({
+				path: session.s3_path,
+				uploadId: session.s3_upload_id,
+				partNumber: index + 1,
+				size: uploadChunkSize(session, index),
+				expiresIn: Math.min(300, remaining),
+			});
+			return reply.send({ url });
+		},
+	);
+
+	app.post(
+		'/api/v1/upload-sessions/:uuid/complete',
+		{
+			schema: {
+				params: uploadSessionParamsSchema,
+				headers: uploadSessionHeadersSchema,
+				response: {
+					204: noContentResponse,
+					400: badRequestSchema,
+					401: unauthorizedSchema,
+					404: notFoundSchema,
+					500: internalServerErrorSchema,
+				},
+				tags: ['Upload Sessions'],
+			} satisfies FastifyZodOpenApiSchema,
+		},
+		async (request, reply) => {
+			if (!(await canUpload(request))) return reply.status(401).send({ message: 'Unauthorized' });
+			const session = findSession(request.params.uuid, request);
+			if (!session) return reply.status(404).send({ message: 'Upload session not found' });
+			if (session.status === 'assembling' || session.status === 'completed') return reply.status(204).send();
+			if (
+				!session.s3_path ||
+				!session.s3_upload_id ||
+				session.status !== 'pending' ||
+				session.expires_at <= new Date()
+			) {
+				return reply.status(400).send({ message: 'Upload session cannot be completed' });
+			}
+			let parts: S3Upload['parts'];
+			try {
+				parts = await listVerifiedUploadParts(session, session.s3_path, session.s3_upload_id);
+			} catch (error) {
+				if (!isS3Error(error, 404)) throw error;
+				const latest = findSession(session.uuid, request);
+				if (latest?.status === 'assembling' || latest?.status === 'completed') return reply.status(204).send();
+				return reply.status(400).send({ message: 'The S3 multipart upload is no longer available' });
+			}
+			if (parts.length !== session.total_chunks || parts.some(({ PartNumber }, index) => PartNumber !== index + 1)) {
+				return reply.status(400).send({ message: 'Upload all parts before completing the session' });
+			}
+			const { userId, ip } = request;
+			const accepted = startSessionFinalization({
+				session,
+				userId,
+				ip,
+				s3: { path: session.s3_path, uploadId: session.s3_upload_id, parts },
+			});
+			if (!accepted) {
+				const latest = findSession(session.uuid, request);
+				if (latest?.status !== 'assembling' && latest?.status !== 'completed') {
+					return reply.status(400).send({ message: 'Upload session cannot be completed' });
+				}
+			}
 			return reply.status(204).send();
 		},
 	);
@@ -446,7 +574,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (!canceled.changes) {
 				return reply.status(400).send({ message: 'Upload is already processing or completed and cannot be canceled' });
 			}
-			await cleanupChunks(uuid);
+			await cleanupUploadStaging(session);
 			db.delete(uploadSessions).where(eq(uploadSessions.uuid, uuid)).run();
 
 			return reply.status(204).send();
@@ -455,16 +583,13 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 };
 
 export async function cleanFailedUploadSessions() {
-	const failed = db
-		.select({ uuid: uploadSessions.uuid })
-		.from(uploadSessions)
-		.where(eq(uploadSessions.status, 'failed'))
-		.all();
-	for (const { uuid } of failed) {
+	const failed = db.select().from(uploadSessions).where(eq(uploadSessions.status, 'failed')).all();
+	for (const session of failed) {
+		const { uuid } = session;
 		try {
-			await cleanupChunks(uuid);
+			await cleanupUploadStaging(session);
 			db.update(uploadSessions)
-				.set({ status: 'expired', updated_at: new Date() })
+				.set({ status: 'expired', s3_path: null, s3_upload_id: null, updated_at: new Date() })
 				.where(and(eq(uploadSessions.uuid, uuid), eq(uploadSessions.status, 'failed')))
 				.run();
 		} catch (error) {
@@ -473,22 +598,63 @@ export async function cleanFailedUploadSessions() {
 	}
 }
 
-async function assembleAndFinalize({
-	session,
-	userId,
-	ip,
-}: {
+type Finalization = {
 	readonly ip?: string;
-	readonly session: typeof uploadSessions.$inferSelect;
+	readonly session: UploadSession;
 	readonly userId?: number;
-}) {
-	const sessionUuid = session.uuid;
+	readonly s3?: S3Upload;
+};
 
-	const combinedPath = await assembleChunks({
-		uuid: sessionUuid,
-		startIndex: 0,
-		endIndex: session.total_chunks - 1,
-	});
+function startSessionFinalization(input: Finalization) {
+	const {
+		session: { uuid },
+		userId,
+	} = input;
+	const updated = db
+		.update(uploadSessions)
+		.set({ status: 'assembling', updated_at: new Date() })
+		.where(
+			and(
+				eq(uploadSessions.uuid, uuid),
+				eq(uploadSessions.status, 'pending'),
+				gt(uploadSessions.expires_at, new Date()),
+			),
+		)
+		.run();
+	if (!updated.changes) return false;
+
+	if (userId) emitServerEvent(userId, 'upload.session.assembling', { sessionUuid: uuid });
+	(async () => {
+		try {
+			await assembleAndFinalize(input);
+		} catch (error) {
+			console.error('Failed to assemble upload session', error);
+			db.update(uploadSessions)
+				.set({ status: 'failed', updated_at: new Date() })
+				.where(eq(uploadSessions.uuid, uuid))
+				.run();
+			if (userId) {
+				emitServerEvent(userId, 'upload.session.failed', {
+					sessionUuid: uuid,
+					error: error instanceof Error ? error.message : 'Assembly failed',
+				});
+			}
+		}
+	})();
+	return true;
+}
+
+async function assembleAndFinalize({ session, userId, ip, s3 }: Finalization) {
+	const sessionUuid = session.uuid;
+	if (s3) await completeS3Upload(s3.path, s3.uploadId, s3.parts);
+	await using staged = s3 ? await stageStoredFile(s3.path) : undefined;
+	const combinedPath =
+		staged?.path ??
+		(await assembleChunks({
+			uuid: sessionUuid,
+			startIndex: 0,
+			endIndex: session.total_chunks - 1,
+		}));
 
 	const { folderId, tagId } = await resolveUploadTargets({
 		folderUuid: session.folder_uuid ?? undefined,
@@ -498,6 +664,7 @@ async function assembleAndFinalize({
 
 	const result = await finalizeUpload({
 		tempFilePath: combinedPath,
+		storedS3Path: s3?.path,
 		originalFilename: session.original_filename,
 		source: session.source,
 		sourceCreator: session.source_creator,
@@ -513,7 +680,8 @@ async function assembleAndFinalize({
 		sessionUuid,
 	});
 
-	await cleanupChunks(sessionUuid);
+	if (!s3) await cleanupChunks(sessionUuid);
+	else if (result.isDuplicate) queueUnpublishedUpload(s3.path);
 	if (!result.isDuplicate) {
 		await invalidateUploadCompletionCache(
 			{
@@ -531,6 +699,8 @@ async function assembleAndFinalize({
 	db.update(uploadSessions)
 		.set({
 			status: 'completed',
+			s3_path: null,
+			s3_upload_id: null,
 			result: { uuid: result.uuid, identifier: result.identifier, filename: result.filename },
 			updated_at: new Date(),
 		})

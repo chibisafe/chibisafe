@@ -1,10 +1,15 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
+import { S3ServiceException } from '@aws-sdk/client-s3';
 import fastify from 'fastify';
 import { expect, test, vi } from 'vite-plus/test';
 import { mediaRoutes } from '@/util/mediaRoutes.ts';
+import { readS3File, statS3File } from '@/util/s3Storage.ts';
+
+vi.mock('@/util/s3Storage.ts', { spy: true });
 
 const { readDirectory } = await vi.hoisted(async () => {
 	const { default: fs } = await import('node:fs/promises');
@@ -18,7 +23,7 @@ function registerMedia(
 ) {
 	return app.register(mediaRoutes, {
 		root: pathToFileURL(root),
-		isAvailable: () => true,
+		getPath: (name) => `uploads/${name}`,
 		canPreviewVideo: () => false,
 		...overrides,
 	});
@@ -203,7 +208,7 @@ test('PDF previews pin the MIME type without changing normal downloads, ranges, 
 		await writeFile(join(root, 'document.bin'), '%PDF-1.7\nfixture');
 		await mkdir(join(root, 'thumbnails'));
 		await writeFile(join(root, 'thumbnails/document.webp'), 'thumbnail');
-		await registerMedia(app, root, { isAvailable: () => available });
+		await registerMedia(app, root, { getPath: (name) => (available ? `uploads/${name}` : undefined) });
 		const url = '/api/media/document.bin?preview=pdf';
 		const original = await app.inject({ url: '/api/media/document.bin' });
 		expect(original.headers['content-type']).toBe('application/octet-stream');
@@ -239,6 +244,77 @@ test('PDF previews pin the MIME type without changing normal downloads, ranges, 
 			404,
 		);
 	} finally {
+		await app.close();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
+test('streams S3 media with byte ranges, validators, and the same quarantine check', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'files-media-s3-'));
+	const app = fastify();
+	const path = 's3/test/document.bin';
+	const url = '/api/media/document.bin?preview=pdf';
+	const headers = { ETag: '"remote"', LastModified: new Date('2026-01-01'), $metadata: {} };
+	const read = vi.mocked(readS3File).mockImplementation(async (_path, range) => ({
+		...headers,
+		body: Readable.from([Buffer.from(range ? '%PDF' : '%PDF-1.7')]),
+		ContentLength: range ? 4 : 8,
+		ContentRange: range ? 'bytes 0-3/8' : undefined,
+	}));
+	vi.mocked(statS3File).mockResolvedValue({ ...headers, ContentLength: 8 });
+	let available = true;
+	try {
+		await registerMedia(app, root, { getPath: () => (available ? path : undefined) });
+		const head = await app.inject({ method: 'HEAD', url });
+		expect(head.statusCode).toBe(200);
+		expect(head.headers['content-length']).toBe('8');
+		expect(head.body).toBe('');
+		expect(read).not.toHaveBeenCalled();
+		const partial = await app.inject({ url, headers: { range: 'bytes=0-3', 'if-range': '"remote"' } });
+		expect(partial.statusCode).toBe(206);
+		expect(partial.headers['content-range']).toBe('bytes 0-3/8');
+		expect(partial.headers['content-type']).toBe('application/pdf');
+		expect(partial.headers['content-security-policy']).toBe('sandbox');
+		expect(partial.body).toBe('%PDF');
+		expect(read).toHaveBeenLastCalledWith(path, 'bytes=0-3');
+		const staleRange = await app.inject({ url, headers: { range: 'bytes=0-3', 'if-range': '"stale"' } });
+		expect(staleRange.statusCode).toBe(200);
+		expect(staleRange.body).toBe('%PDF-1.7');
+		expect((await app.inject({ url, headers: { 'if-none-match': 'W/"remote"' } })).statusCode).toBe(304);
+		available = false;
+		expect((await app.inject({ url, headers: { 'if-none-match': '"remote"' } })).statusCode).toBe(404);
+		expect(read).toHaveBeenCalledTimes(2);
+	} finally {
+		vi.mocked(readS3File).mockRestore();
+		vi.mocked(statS3File).mockRestore();
+		await app.close();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
+test('video previews also require the S3 original to exist', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'chibisafe-video-preview-s3-'));
+	const app = fastify();
+	const path = 's3/test/sample.mp4';
+	const stat = vi.mocked(statS3File).mockResolvedValue({ $metadata: {}, ContentLength: 100 });
+	try {
+		await mkdir(join(root, 'thumbnails'));
+		await writeFile(join(root, 'thumbnails', 'sample.webp'), 'S3 video thumbnail');
+		await registerMedia(app, root, {
+			getPath: (name) => (name === 'sample.mp4' ? path : undefined),
+			canPreviewVideo: () => true,
+		});
+		const url = '/api/media/video-previews/sample.mp4';
+		const available = await app.inject({ url });
+		expect(available.statusCode).toBe(200);
+		expect(available.body).toBe('S3 video thumbnail');
+		expect(stat).toHaveBeenCalledWith(path);
+		stat.mockRejectedValueOnce(
+			new S3ServiceException({ name: 'NotFound', $fault: 'client', $metadata: { httpStatusCode: 404 } }),
+		);
+		expect((await app.inject({ url })).statusCode).toBe(404);
+	} finally {
+		stat.mockRestore();
 		await app.close();
 		await rm(root, { recursive: true, force: true });
 	}

@@ -15,6 +15,7 @@ export type UploadSessionDescriptor = {
 	sessionToken?: string;
 	totalChunks: number;
 	expiresAt: string;
+	transport?: 's3';
 };
 export type { UploadProgress } from './uploadProgress';
 
@@ -40,7 +41,7 @@ export function sendMultipart({
 }: {
 	url: string;
 	method: 'POST' | 'PUT';
-	body: FormData;
+	body: FormData | Blob;
 	signal: AbortSignal;
 	headers?: Record<string, string>;
 	expectedStatus?: number;
@@ -56,7 +57,7 @@ export function sendMultipart({
 		const abort = () => xhr.abort();
 		const cleanup = () => signal.removeEventListener('abort', abort);
 		xhr.open(method, url);
-		xhr.withCredentials = true;
+		xhr.withCredentials = body instanceof FormData;
 		xhr.timeout = 10 * 60 * 1000;
 		for (const [key, value] of Object.entries(headers)) xhr.setRequestHeader(key, value);
 		xhr.upload.onprogress = event => {
@@ -252,17 +253,38 @@ export async function transferUpload({
 			if (received.has(index)) continue;
 			const start = index * chunkSize;
 			const end = Math.min(file.size, start + chunkSize);
-			const body = new FormData();
-			body.append('file', file.slice(start, end), file.name);
+			const part = file.slice(start, end);
+			const direct = session.transport === 's3';
 			try {
+				let url: string;
+				let body: FormData | Blob;
+				if (direct) {
+					const { data, error, response } = await client.POST(
+						'/api/v1/upload-sessions/{uuid}/parts/{index}',
+						{
+							params: { path: { uuid, index } },
+							headers: guest ? guestUploadHeaders(token) : undefined,
+							signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)])
+						}
+					);
+					if (error || !data)
+						throw new UploadRequestError(error?.message ?? 'Unable to sign upload part.', response.status);
+					url = data.url;
+					body = part;
+				} else {
+					url = `/api/v1/upload-sessions/${encodeURIComponent(uuid)}/chunks/${index}`;
+					const form = new FormData();
+					form.append('file', part, file.name);
+					body = form;
+				}
 				await sendMultipart({
-					url: `/api/v1/upload-sessions/${encodeURIComponent(uuid)}/chunks/${index}`,
+					url,
 					method: 'PUT',
 					body,
 					signal,
-					expectedStatus: 204,
-					headers: guest ? guestUploadHeaders(token) : undefined,
-					requiresSession: !guest,
+					expectedStatus: direct ? 200 : 204,
+					headers: guest && !direct ? guestUploadHeaders(token) : undefined,
+					requiresSession: !guest && !direct,
 					onProgress: (loaded, total) =>
 						progress(uploaded, uploaded + (end - start) * Math.min(1, loaded / total))
 				});
@@ -283,6 +305,16 @@ export async function transferUpload({
 			uploaded += end - start;
 			progress(uploaded);
 		}
+
+	if (session.transport === 's3' && session.status === 'pending') {
+		const { error, response } = await client.POST('/api/v1/upload-sessions/{uuid}/complete', {
+			params: { path: { uuid } },
+			headers: guest ? guestUploadHeaders(token) : undefined,
+			signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)])
+		});
+		if (error || !response.ok)
+			throw new UploadRequestError(error?.message ?? 'Unable to complete upload session.', response.status);
+	}
 
 	onAssembling();
 	// Polling also handles completion if an SSE connection was interrupted.

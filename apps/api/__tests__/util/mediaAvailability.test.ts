@@ -14,13 +14,16 @@ test('public originals and previews follow committed quarantine and deletion sta
 		migrate(db, { migrationsFolder: fileURLToPath(new URL('../../drizzle', import.meta.url)) });
 		const { files, fileMetadata, quarantineFiles, mediaCleanup } = await import('@/db/schema/files.ts');
 		const { filesToFolders, folders } = await import('@/db/schema/folders.ts');
-		const { canPreviewVideo, isMediaAvailable } = await import('@/util/mediaAvailability.ts');
+		const { canPreviewVideo, getAvailableMediaPath, retryMediaCleanup } = await import('@/util/mediaAvailability.ts');
 		const file = db
 			.insert(files)
 			.values({ uuid: 'sample', identifier: 'sample', filename: 'sample.mp4', path: 'uploads/sample.mp4' })
 			.returning()
 			.get()!;
-		const available = () => [file.filename, 'thumbnails/sample.webp', 'thumbnails/sample.webm'].map(isMediaAvailable);
+		const available = () =>
+			[file.filename, 'thumbnails/sample.webp', 'thumbnails/sample.webm'].map((name) =>
+				Boolean(getAvailableMediaPath(name)),
+			);
 		const videoPreview = () => canPreviewVideo(file.filename, file.identifier);
 		expect(available()).toEqual([true, true, true]);
 		expect(videoPreview()).toBe(false);
@@ -70,6 +73,32 @@ test('public originals and previews follow committed quarantine and deletion sta
 			'uploads/thumbnails/sample.webm',
 			'uploads/thumbnails/sample.webp',
 		]);
+
+		const remote = db
+			.insert(files)
+			.values({
+				uuid: 'remote',
+				identifier: 'remote',
+				filename: 'remote.jpg',
+				path: 's3/remote/remote.jpg',
+			})
+			.returning()
+			.get()!;
+		db.insert(quarantineFiles)
+			.values({
+				file_id: remote.id,
+				uuid: 'hold-remote',
+				identifier: 'hold-remote',
+				filename: 'hold-remote.jpg',
+				path: remote.path,
+			})
+			.run();
+		expect(getAvailableMediaPath(remote.filename)).toBeUndefined();
+		db.delete(quarantineFiles).where(eq(quarantineFiles.file_id, remote.id)).run();
+		await retryMediaCleanup();
+		expect(db.select().from(mediaCleanup).where(eq(mediaCleanup.path, remote.path)).get()).toBeUndefined();
+		expect(getAvailableMediaPath(remote.filename)).toBe(remote.path);
+		expect(getAvailableMediaPath('thumbnails/remote.webp')).toBe('uploads/thumbnails/remote.webp');
 	} finally {
 		db.$client.close();
 		delete process.env.DATABASE_FILE;

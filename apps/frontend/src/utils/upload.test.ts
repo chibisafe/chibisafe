@@ -226,6 +226,69 @@ test('large guest uploads use a token for chunks and return the completed file l
 	assert.deepEqual(result, { fileUuid: 'guest-file', storedFilename: 'stored.txt' });
 });
 
+test('guest S3 uploads authenticate to Chibisafe and send no session headers to the bucket', async () => {
+	FakeXHR.status = 200;
+	const token = 'a'.repeat(64);
+	const descriptor = {
+		sessionUuid: 'guest-session',
+		totalChunks: 1,
+		expiresAt: '2099-01-01T00:00:00Z',
+		transport: 's3'
+	};
+	const signedUrl = 'https://bucket.test/upload?signature=test';
+	const calls: string[] = [];
+	const client = createClient<paths>({
+		baseUrl: 'https://fixture.test',
+		fetch: request => {
+			const path = new URL(request.url).pathname;
+			calls.push(path);
+			assert.equal(request.headers.get('x-files-user'), 'anonymous');
+			assert.equal(
+				request.headers.get('x-upload-session-token'),
+				path === '/api/v1/upload-sessions' ? null : token
+			);
+			if (path === '/api/v1/upload-sessions')
+				return Promise.resolve(Response.json({ ...descriptor, sessionToken: token }, { status: 201 }));
+			if (path.endsWith('/parts/0')) return Promise.resolve(Response.json({ url: signedUrl }));
+			if (path.endsWith('/complete')) return Promise.resolve(new Response(null, { status: 204 }));
+			return Promise.resolve(
+				Response.json({
+					...descriptor,
+					status: 'completed',
+					receivedChunks: [],
+					result: { uuid: 'guest-file', identifier: 'stored', filename: 'stored.txt' }
+				})
+			);
+		}
+	});
+
+	const result = await transferUpload({
+		files: [new File(['test'], 'guest.txt')],
+		destination: {},
+		chunkSize: 4,
+		guest: true,
+		client,
+		signal: new AbortController().signal,
+		onSession: () => {},
+		onProgress: () => {},
+		onAssembling: () => {}
+	});
+
+	assert.deepEqual(calls, [
+		'/api/v1/upload-sessions',
+		'/api/v1/upload-sessions/guest-session/parts/0',
+		'/api/v1/upload-sessions/guest-session/complete',
+		'/api/v1/upload-sessions/guest-session'
+	]);
+	assert.equal(FakeXHR.instances.length, 1);
+	const [xhr] = FakeXHR.instances;
+	assert.equal(xhr.method, 'PUT');
+	assert.equal(xhr.url, signedUrl);
+	assert.equal(xhr.withCredentials, false);
+	assert.deepEqual(xhr.headers, {});
+	assert.deepEqual(result, { fileUuid: 'guest-file', storedFilename: 'stored.txt' });
+});
+
 test('session resume skips received chunks and sends only the missing byte range', async () => {
 	FakeXHR.status = 204;
 	let reads = 0;

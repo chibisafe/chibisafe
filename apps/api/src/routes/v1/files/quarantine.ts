@@ -24,6 +24,7 @@ import { generateIdentifier } from '@/util/generateIdentifier.ts';
 import { generateThumbnails } from '@/util/generateThumbnails.ts';
 import { lowercaseUrlAlphabet } from '@/util/nanoidLowercaseUrlAlphabet.ts';
 import { invalidateQuarantineViews } from '@/util/quarantine.ts';
+import { isS3Path } from '@/util/s3Storage.ts';
 import { getSetting } from '@/util/settings.ts';
 
 const route: FastifyPluginAsyncZodOpenApi = async (app) => {
@@ -87,9 +88,11 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const fileExtension = extname(dbFile.filename).toLowerCase();
 			const filename = `${identifier}${fileExtension}`;
 
+			const remote = isS3Path(dbFile.path);
+			const quarantinePath = remote ? dbFile.path : `uploads/quarantine/${filename}`;
 			const originalFilePath = `../../${dbFile.path}`;
-			const quarantineFilePath = `../../uploads/quarantine/${filename}`;
-			await moveStoredFile(originalFilePath, quarantineFilePath);
+			const quarantineFilePath = `../../${quarantinePath}`;
+			if (!remote) await moveStoredFile(originalFilePath, quarantineFilePath);
 
 			const insertQuarantine = () =>
 				db.transaction((tx) => {
@@ -100,7 +103,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							uuid: ulid(),
 							identifier,
 							filename,
-							path: `uploads/quarantine/${filename}`,
+							path: quarantinePath,
 							...(reason !== undefined && { reason }),
 						})
 						.returning({
@@ -123,12 +126,12 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			try {
 				returningQuarantineFile = insertQuarantine();
 			} catch (error) {
-				await moveStoredFile(quarantineFilePath, originalFilePath);
+				if (!remote) await moveStoredFile(quarantineFilePath, originalFilePath);
 				throw error;
 			}
 
 			if (!returningQuarantineFile) {
-				await moveStoredFile(quarantineFilePath, originalFilePath);
+				if (!remote) await moveStoredFile(quarantineFilePath, originalFilePath);
 				return reply.status(500).send({ message: 'Internal Server Error' });
 			}
 			await invalidateQuarantineViews([dbFile.id]);
@@ -179,7 +182,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					},
 					quarantineFile: {
 						id: sql<number>`${quarantineFiles.id}`.as('quarantine_file_id'),
-						filename: sql<string>`${quarantineFiles.filename}`.as('quarantine_filename'),
+						path: sql<string>`${quarantineFiles.path}`.as('quarantine_path'),
 					},
 				})
 				.from(files)
@@ -196,13 +199,14 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				return reply.status(400).send({ message: 'File is not quarantined' });
 			}
 
-			const quarantineFilePath = `../../uploads/quarantine/${dbFile.quarantineFile?.filename}`;
+			const remote = isS3Path(dbFile.path);
+			const quarantineFilePath = `../../${dbFile.quarantineFile?.path}`;
 			const originalFilePath = `../../${dbFile.path}`;
-			await moveStoredFile(quarantineFilePath, originalFilePath);
+			if (!remote) await moveStoredFile(quarantineFilePath, originalFilePath);
 			try {
 				db.delete(quarantineFiles).where(eq(quarantineFiles.id, dbFile.quarantineFile?.id)).run();
 			} catch (error) {
-				await moveStoredFile(originalFilePath, quarantineFilePath);
+				if (!remote) await moveStoredFile(originalFilePath, quarantineFilePath);
 				throw error;
 			}
 

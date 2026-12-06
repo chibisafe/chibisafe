@@ -23,6 +23,7 @@ import {
 } from '@/util/cache.ts';
 
 const globalSettingsRevisionKey = 'settings:global';
+const allSettingKeys = Object.keys(DEFAULT_SETTINGS);
 const publicSettingKeys = Object.entries(DEFAULT_SETTINGS)
 	.filter(([, setting]) => setting.public)
 	.map(([key]) => key);
@@ -61,7 +62,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					const dbSettings = db
 						.select({ key: settings.key, value: settings.value })
 						.from(settings)
-						.where(permissions?.canManageSettings ? undefined : inArray(settings.key, publicSettingKeys))
+						.where(inArray(settings.key, permissions?.canManageSettings ? allSettingKeys : publicSettingKeys))
 						.all();
 
 					const formattedSettings = dbSettings.reduce<Record<string, unknown>>((acc, { key, value }) => {

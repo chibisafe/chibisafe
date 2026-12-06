@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { db } from '@/db/db.ts';
-import { fileMetadata, mediaCleanup } from '@/db/schema/files.ts';
+import { fileMetadata, files, mediaCleanup } from '@/db/schema/files.ts';
 import { exifTool } from '@/util/exifTool.ts';
-import { isMediaAvailable } from '@/util/mediaAvailability.ts';
+import { stageStoredFile } from '@/util/fileStorage.ts';
+import { getAvailableMediaPath } from '@/util/mediaAvailability.ts';
 import { runFfmpeg } from '@/util/runFfmpeg.ts';
 import { getSetting } from '@/util/settings.ts';
 import { createTaskLimiter, TaskLimitError } from '@/util/taskLimiter.ts';
@@ -18,10 +19,12 @@ async function generateThumbnailFiles({
 	filename,
 	identifier,
 	fileMetadataId,
+	inputPath,
 }: {
 	readonly fileMetadataId?: number | undefined;
 	readonly filename: string;
 	readonly identifier: string;
+	readonly inputPath: string;
 	readonly isImageFile?: boolean | undefined;
 	readonly isVideoFile?: boolean | undefined;
 }) {
@@ -29,7 +32,6 @@ async function generateThumbnailFiles({
 	if (isImageFile || isVideoFile) {
 		try {
 			const extension = isVideoFile ? 'webm' : 'webp';
-			const inputPath = `../../uploads/${filename}`;
 			const outputPath = `../../uploads/thumbnails/${identifier}.${extension}`;
 
 			const args = [
@@ -92,7 +94,7 @@ async function generateThumbnailFiles({
 		if (isVideoFile) {
 			try {
 				const { exitCode } = await runFfmpeg({
-					inputPath: `../../uploads/${filename}`,
+					inputPath,
 					outputArgs: [
 						'-sws_flags',
 						'accurate_rnd+full_chroma_int',
@@ -129,7 +131,11 @@ async function generateThumbnailFiles({
 }
 
 const active = new Map<number, Promise<boolean>>();
-export async function generateThumbnails(options: Parameters<typeof generateThumbnailFiles>[0]): Promise<boolean> {
+export async function generateThumbnails(
+	options: Omit<Parameters<typeof generateThumbnailFiles>[0], 'inputPath'> & {
+		readonly inputPath?: string | undefined;
+	},
+): Promise<boolean> {
 	const id = options.fileMetadataId;
 	if (id !== undefined) {
 		const running = active.get(id);
@@ -147,9 +153,16 @@ export async function generateThumbnails(options: Parameters<typeof generateThum
 			}
 			setStatus('pending');
 			using _slot = await acquireThumbnail();
-			const generated = await generateThumbnailFiles(options);
+			let generated: boolean;
+			if (options.inputPath) {
+				generated = await generateThumbnailFiles({ ...options, inputPath: options.inputPath });
+			} else {
+				const stored = db.select({ path: files.path }).from(files).where(eq(files.filename, options.filename)).get();
+				await using staged = await stageStoredFile(stored?.path ?? `uploads/${options.filename}`);
+				generated = await generateThumbnailFiles({ ...options, inputPath: staged.path });
+			}
 			// An encoder can finish after the original deletion or quarantine cleanup.
-			if (generated && id !== undefined && !isMediaAvailable(options.filename)) {
+			if (generated && id !== undefined && !getAvailableMediaPath(options.filename)) {
 				db.insert(mediaCleanup)
 					.values(['webp', 'webm'].map((ext) => ({ path: `uploads/thumbnails/${options.identifier}.${ext}` })))
 					.onConflictDoNothing()
