@@ -53,6 +53,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				scope: requestedScope,
 				tagUuids = [],
 				folderUuid,
+				withoutFolders = false,
 				scopeTagUuid,
 				query,
 				source,
@@ -114,6 +115,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					.map((tag) => tag.id)
 					.sort((left, right) => left - right),
 				scope: { ...searchScope, folderId: dbFolder?.id },
+				withoutFolders,
 				scopeTagId: dbTags.find((tag) => tag.uuid === scopeTagUuid)?.id,
 				viewerUserId: userId!,
 				canManageFiles: Boolean(permissions?.canManageFiles),

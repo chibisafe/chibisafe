@@ -6,7 +6,7 @@ import { db } from '@/db/db.ts';
 import { rolesToUsers } from '@/db/schema/roles.ts';
 import { users } from '@/db/schema/users.ts';
 import { ipBanMiddleware } from '@/middlewares/ipBan.ts';
-import { loginBodySchema, loginResponseSchema, registerBodySchema } from '@/schemas/auth.ts';
+import { loginBodySchema, loginFailureSchema, loginResponseSchema, registerBodySchema } from '@/schemas/auth.ts';
 import {
 	badRequestSchema,
 	conflictSchema,
@@ -20,10 +20,12 @@ import { claimInviteForUser, getValidInvite } from '@/services/invite.ts';
 import { hashPassword, verifyPassword } from '@/services/password.ts';
 import { ensureDefaultAppRole } from '@/services/role.ts';
 import { createSession, logoutSession } from '@/services/session.ts';
+import { consumeSecondFactor, getTwoFactor, getTwoFactorKey } from '@/services/twoFactor.ts';
 import { PermissionGrantError } from '@/util/adminAccess.ts';
 import { AUDIT_ACTIONS, recordAuditLog } from '@/util/auditLogs.ts';
 import { clearAuthFailures, getAuthThrottleRemainingMs, recordAuthFailure } from '@/util/authThrottle.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
+import { applyPrivateNoStoreHeaders } from '@/util/cache.ts';
 import { ADMIN_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS } from '@/util/cookie.ts';
 import { getSetting } from '@/util/settings.ts';
 import { createTaskLimiter } from '@/util/taskLimiter.ts';
@@ -57,14 +59,15 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				response: {
 					200: loginResponseSchema,
 					429: tooManyRequestsSchema,
-					401: unauthorizedSchema,
+					401: loginFailureSchema,
 					500: internalServerErrorSchema,
 				},
 				tags: ['Auth'],
 			} satisfies FastifyZodOpenApiSchema,
 		},
 		async (request, reply) => {
-			const { username, password } = request.body;
+			applyPrivateNoStoreHeaders(reply);
+			const { username, password, code } = request.body;
 			const throttleKey = `password-ip:${request.ip ?? 'unknown'}`;
 			const accountThrottleKey = `password-account:${username.toLowerCase()}`;
 
@@ -105,20 +108,51 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				return await reply.status(401).send({ message: 'Wrong username/password.' });
 			}
 
-			const authenticated = db.transaction((tx) => {
-				const current = tx
-					.select()
-					.from(users)
-					.where(and(eq(users.id, dbUser.id), eq(users.password, dbUser.password)))
-					.get();
-				if (!current || current.banned) return null;
-				return {
-					user: current,
-					session: createSession(current.id, request.ip ?? null, request.headers['user-agent'] ?? null),
-				};
-			});
-			if (!authenticated)
+			const factorKey = code ? await getTwoFactorKey() : null;
+			if (getAuthThrottleRemainingMs(throttleKey) > 0) {
+				return await reply.status(429).send({ message: 'Too many login attempts' });
+			}
+			const factorThrottleKey = `password-factor:${dbUser.id}`;
+			const authenticated = db.transaction(
+				(tx) => {
+					const current = tx
+						.select()
+						.from(users)
+						.where(and(eq(users.id, dbUser.id), eq(users.password, dbUser.password)))
+						.get();
+					if (!current || current.banned) return { kind: 'changed' } as const;
+					const factor = getTwoFactor(current.id);
+					if (factor && factor.last_used_step !== null) {
+						if (!code) return { kind: 'required' } as const;
+						if (getAuthThrottleRemainingMs(factorThrottleKey) > 0) return { kind: 'throttled' } as const;
+						if (!consumeSecondFactor(factor, code, factorKey)) return { kind: 'invalid' } as const;
+					}
+					return {
+						kind: 'authenticated',
+						user: current,
+						session: createSession(current.id, request.ip ?? null, request.headers['user-agent'] ?? null),
+					} as const;
+				},
+				{ behavior: 'immediate' },
+			);
+			if (authenticated.kind === 'changed')
 				return await reply.status(401).send({ message: 'Your credentials or account access changed. Sign in again.' });
+			if (authenticated.kind === 'required')
+				return await reply.status(401).send({
+					message: 'Enter an authenticator or recovery code.',
+					code: 'TWO_FACTOR_REQUIRED',
+				});
+			if (authenticated.kind === 'throttled')
+				return await reply.status(429).send({ message: 'Too many login attempts' });
+			if (authenticated.kind === 'invalid') {
+				recordAuthFailure(throttleKey);
+				recordAuthFailure(factorThrottleKey);
+				return await reply.status(401).send({
+					message: 'The authenticator or recovery code is invalid or has already been used.',
+					code: 'TWO_FACTOR_INVALID',
+				});
+			}
+			clearAuthFailures(factorThrottleKey);
 			clearAuthFailures(throttleKey);
 			clearAuthFailures(accountThrottleKey);
 			const { session } = authenticated;

@@ -104,6 +104,7 @@ export function AdminFilesBrowser({
 				>
 					<FileFilters
 						ipOnly={quarantine}
+						showFolderFilter={!quarantine}
 						showIp
 						value={{ ...filters, ip }}
 						onChange={value => {

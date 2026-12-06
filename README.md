@@ -44,7 +44,7 @@ _If you fork/deploy your own instance it would mean a lot if you were to keep ei
 - **Rebuilt library and upload queue.** Paste files from the clipboard, resume interrupted uploads, and follow upload progress and thumbnail status.
 - **Collaborative folders and richer shares.** Add collaborators to a folder, set expiry dates on public links, and share links with generated social previews. Sensitive folders can hide previews until the viewer chooses to reveal them.
 - **Source and creator details.** Record a source link or reference, creator, publication date, and notes. Find related uploads by source or creator.
-- **Account and access controls.** Sign in with passkeys, manage active sessions, scope API keys, and review administrative actions in the audit log.
+- **Account and access controls.** Sign in with passkeys or add an authenticator app to password sign-in, manage active sessions, scope API keys, and review administrative actions in the audit log.
 - **Statistics and automation.** See your library's storage, upload activity, and duplicates. The API also includes an [OAuth-protected MCP server](https://chibisafe.app/docs/integrations/mcp) for scoped access from compatible clients.
 
 ---
@@ -76,6 +76,15 @@ See the [architecture guide](https://chibisafe.app/docs/contributing/architectur
 [API and integration guides](https://chibisafe.app/docs/category/integrations) · [Administration guides](https://chibisafe.app/docs/category/administration) · [Troubleshooting](https://chibisafe.app/docs/administration/troubleshooting)
 
 The release workflow attaches `openapi.json` after publishing the tagged image. Use that tag to refresh the API reference and open a guides pull request. [Guides update instructions](https://github.com/chibisafe/guides#update-the-api-reference)
+
+When anonymous uploads are enabled, the homepage uses resumable sessions for files at or above the multipart limit. API clients can create a guest session without cookies or an API key. Send the returned `sessionToken` in `X-Upload-Session-Token` when uploading chunks, checking status, or canceling. The completed status includes the uploaded file in `result`.
+
+Select **Files without folders** in the file filters to find unassigned uploads. API clients can include `{"withoutFolders":true}` in `POST /api/v1/search`.
+
+Open **Settings → Password** to set up an authenticator app. Confirm with your current password and the six-digit code, then save the one-time recovery codes. Enabling two-factor authentication signs out your other sessions. Passkey sign-in is still available.
+
+When password sign-in returns `TWO_FACTOR_REQUIRED`, send the authenticator or recovery code in the `code` field of `POST /api/v1/auth/login`. Keep the instance's `JWT_SECRET` or configured signing secret stable so the API can decrypt authenticator keys. Run `pnpm db:migrate` before deploying these changes.
+
 
 ## Author
 

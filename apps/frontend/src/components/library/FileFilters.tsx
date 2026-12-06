@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Form } from '@/components/ui/Form';
 import { Select, SelectList, SelectOption, SelectTrigger } from '@/components/ui/Select';
 import { TextField } from '@/components/ui/TextField';
@@ -8,10 +9,12 @@ import { SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog, DialogTrigger, Popover } from 'react-aria-components';
 
-export type FileFiltersValue = Pick<FileSearch, 'type' | 'dateFrom' | 'dateTo' | 'ip'> & SourceFilters;
+export type FileFiltersValue = Pick<FileSearch, 'type' | 'dateFrom' | 'dateTo' | 'ip' | 'withoutFolders'> &
+	SourceFilters;
 export const hasFileFilters = (value: FileFiltersValue) =>
 	Boolean(
 		(value.type && value.type !== 'all') ||
+			value.withoutFolders ||
 			value.dateFrom ||
 			value.dateTo ||
 			value.ip ||
@@ -24,8 +27,15 @@ export function FileFilters({
 	value,
 	showIp = false,
 	ipOnly = false,
+	showFolderFilter = false,
 	onChange
-}: { value: FileFiltersValue; showIp?: boolean; ipOnly?: boolean; onChange: (value: FileFiltersValue) => void }) {
+}: {
+	value: FileFiltersValue;
+	showIp?: boolean;
+	ipOnly?: boolean;
+	showFolderFilter?: boolean;
+	onChange: (value: FileFiltersValue) => void;
+}) {
 	const [open, setOpen] = useState(false);
 	const [draft, setDraft] = useState(value);
 	const invalidDomain = Boolean(draft.sourceDomain?.trim() && !validSourceDomain(draft.sourceDomain.trim()));
@@ -73,6 +83,15 @@ export function FileFilters({
 								description="Exact address match"
 								value={draft.ip ?? ''}
 								onChange={ip => setDraft(current => ({ ...current, ip: ip.trim() || undefined }))}
+							/>
+						)}
+						{showFolderFilter && (
+							<Checkbox
+								label="Files without folders"
+								isSelected={Boolean(draft.withoutFolders)}
+								onChange={selected =>
+									setDraft(current => ({ ...current, withoutFolders: selected || undefined }))
+								}
 							/>
 						)}
 						{!ipOnly && (

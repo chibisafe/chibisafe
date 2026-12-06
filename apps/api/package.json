@@ -82,8 +82,10 @@
 		"lru-cache": "^11.5.3",
 		"mime": "^4.1.2",
 		"nanoid": "^6.0.2",
+		"otpauth": "^9.6.0",
 		"pino": "^10.4.0",
 		"pino-pretty": "^13.2.0",
+		"qrcode": "^1.5.4",
 		"redis": "^6.3.1",
 		"tsx": "catalog:",
 		"ulid": "catalog:",
@@ -93,6 +95,7 @@
 	"devDependencies": {
 		"@types/better-sqlite3": "^9.6.0",
 		"@types/node": "catalog:",
+		"@types/qrcode": "^1.5.6",
 		"@vitest/coverage-v8": "catalog:",
 		"cross-env": "catalog:",
 		"drizzle-kit": "catalog:",

@@ -12,6 +12,7 @@ export type UploadTask = {
 	destination: UploadDestination;
 	chunkSize: number;
 	sessionUuid?: string;
+	sessionToken?: string;
 	storedFilename?: string;
 	fileUuid?: string;
 	totalChunks?: number;

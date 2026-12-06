@@ -49,7 +49,7 @@ export type paths = {
                 query?: {
                     limit?: number;
                     offset?: number;
-                    action?: "oauth.connected" | "oauth.revoked" | "mcp.tool_called" | "user.banned" | "user.unbanned" | "user.profile_updated" | "user.password_changed" | "impersonation.started" | "impersonation.stopped" | "folder.purged" | "ip_ban.created" | "ip_ban.updated" | "ip_ban.deleted" | "ip_ban.purged" | "file.quarantined" | "file.restored" | "file.deleted" | "api_key.created" | "api_key.deleted" | "api_key.updated" | "invite.created" | "invite.deleted" | "invite.revoked" | "invite.updated" | "role.created" | "role.deleted" | "role.updated" | "role.permissions.updated" | "role.storage.updated" | "settings.updated" | "user.created" | "user.content.purged" | "user.deleted" | "user.roles.updated" | "user.signed_up" | "passkey.registered" | "passkey.deleted" | "passkey.login";
+                    action?: "oauth.connected" | "oauth.revoked" | "mcp.tool_called" | "user.banned" | "user.unbanned" | "user.profile_updated" | "user.password_changed" | "user.two_factor_enabled" | "user.two_factor_disabled" | "impersonation.started" | "impersonation.stopped" | "folder.purged" | "ip_ban.created" | "ip_ban.updated" | "ip_ban.deleted" | "ip_ban.purged" | "file.quarantined" | "file.restored" | "file.deleted" | "api_key.created" | "api_key.deleted" | "api_key.updated" | "invite.created" | "invite.deleted" | "invite.revoked" | "invite.updated" | "role.created" | "role.deleted" | "role.updated" | "role.permissions.updated" | "role.storage.updated" | "settings.updated" | "user.created" | "user.content.purged" | "user.deleted" | "user.roles.updated" | "user.signed_up" | "passkey.registered" | "passkey.deleted" | "passkey.login";
                     actorUuid?: string;
                     targetType?: "oauth_connection" | "folder" | "ip_ban" | "file" | "api_key" | "invite" | "passkey" | "role" | "setting" | "user";
                     dateFrom?: string;
@@ -131,6 +131,8 @@ export type paths = {
                         username: string;
                         /** @description Password of the user */
                         password: string;
+                        /** @description Authenticator or recovery code when two-factor authentication is enabled */
+                        code?: string;
                     };
                 };
             };
@@ -150,7 +152,11 @@ export type paths = {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Unauthorized"];
+                        "application/json": {
+                            message: string;
+                            /** @enum {string} */
+                            code?: "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_INVALID";
+                        };
                     };
                 };
                 /** @description Default Response */
@@ -1909,6 +1915,8 @@ export type paths = {
                         tagUuids?: string[];
                         /** @description Limit results to a folder available to the user */
                         folderUuid?: string;
+                        /** @description Only include files with no folder memberships */
+                        withoutFolders?: boolean;
                         /** @description Limit results to a tag and its descendants */
                         scopeTagUuid?: string;
                         /** @description Text to find in the original filename */
@@ -2615,6 +2623,239 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            enabled: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Forbidden"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        password: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description No content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BadRequest"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Forbidden"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TooManyRequests"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/two-factor/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            secret: string;
+                            qrCode: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Forbidden"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Conflict"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/two-factor/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        password: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            recoveryCodes: string[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BadRequest"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Forbidden"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Conflict"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TooManyRequests"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/upload": {
         parameters: {
             query?: never;
@@ -2981,7 +3222,10 @@ export type paths = {
         get: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Session token returned when creating an anonymous upload session */
+                    "x-upload-session-token"?: string;
+                };
                 path: {
                     /** @description Upload session UUID */
                     uuid: string;
@@ -3033,7 +3277,10 @@ export type paths = {
         delete: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Session token returned when creating an anonymous upload session */
+                    "x-upload-session-token"?: string;
+                };
                 path: {
                     /** @description Upload session UUID */
                     uuid: string;
@@ -3103,7 +3350,10 @@ export type paths = {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Session token returned when creating an anonymous upload session */
+                    "x-upload-session-token"?: string;
+                };
                 path: {
                     /** @description Upload session UUID */
                     uuid: string;
@@ -3198,7 +3448,10 @@ export type paths = {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Session token returned when creating an anonymous upload session */
+                    "x-upload-session-token"?: string;
+                };
                 path: {
                     /** @description Upload session UUID */
                     uuid: string;
@@ -3276,7 +3529,10 @@ export type paths = {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Session token returned when creating an anonymous upload session */
+                    "x-upload-session-token"?: string;
+                };
                 path: {
                     /** @description Upload session UUID */
                     uuid: string;
@@ -7707,7 +7963,7 @@ export type components = {
              * @description Audit log action
              * @enum {string}
              */
-            action: "oauth.connected" | "oauth.revoked" | "mcp.tool_called" | "user.banned" | "user.unbanned" | "user.profile_updated" | "user.password_changed" | "impersonation.started" | "impersonation.stopped" | "folder.purged" | "ip_ban.created" | "ip_ban.updated" | "ip_ban.deleted" | "ip_ban.purged" | "file.quarantined" | "file.restored" | "file.deleted" | "api_key.created" | "api_key.deleted" | "api_key.updated" | "invite.created" | "invite.deleted" | "invite.revoked" | "invite.updated" | "role.created" | "role.deleted" | "role.updated" | "role.permissions.updated" | "role.storage.updated" | "settings.updated" | "user.created" | "user.content.purged" | "user.deleted" | "user.roles.updated" | "user.signed_up" | "passkey.registered" | "passkey.deleted" | "passkey.login";
+            action: "oauth.connected" | "oauth.revoked" | "mcp.tool_called" | "user.banned" | "user.unbanned" | "user.profile_updated" | "user.password_changed" | "user.two_factor_enabled" | "user.two_factor_disabled" | "impersonation.started" | "impersonation.stopped" | "folder.purged" | "ip_ban.created" | "ip_ban.updated" | "ip_ban.deleted" | "ip_ban.purged" | "file.quarantined" | "file.restored" | "file.deleted" | "api_key.created" | "api_key.deleted" | "api_key.updated" | "invite.created" | "invite.deleted" | "invite.revoked" | "invite.updated" | "role.created" | "role.deleted" | "role.updated" | "role.permissions.updated" | "role.storage.updated" | "settings.updated" | "user.created" | "user.content.purged" | "user.deleted" | "user.roles.updated" | "user.signed_up" | "passkey.registered" | "passkey.deleted" | "passkey.login";
             /** @enum {string} */
             authMethod: "anonymous" | "api_key" | "session" | "oauth" | "system";
             actorUser: components["schemas"]["UserReference"] | null;
@@ -8328,6 +8584,8 @@ export type components = {
             transport?: "s3";
             /** @description UUID of the upload session */
             sessionUuid: string;
+            /** @description Send this token in X-Upload-Session-Token for anonymous sessions */
+            sessionToken?: string;
             /** @description Total number of chunks expected */
             totalChunks: number;
             /** @description ISO 8601 expiration timestamp for the session */
@@ -8350,6 +8608,7 @@ export type components = {
             receivedChunks: number[];
             /** @description ISO 8601 expiration timestamp for the session */
             expiresAt: string;
+            result?: components["schemas"]["UploadResponse"];
         };
         /** @description User with roles */
         UserWithRoles: {

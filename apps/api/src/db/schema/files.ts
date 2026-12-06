@@ -117,6 +117,8 @@ export const uploadSessions = sqliteTable(
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		uuid: text('uuid').notNull().unique(),
 		user_id: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+		anonymous_token_hash: text('anonymous_token_hash'),
+		result: text('result', { mode: 'json' }).$type<{ uuid: string; identifier: string; filename: string }>(),
 		s3_path: text('s3_path'),
 		s3_upload_id: text('s3_upload_id'),
 		original_filename: text('original_filename').notNull(),

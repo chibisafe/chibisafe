@@ -2,7 +2,7 @@
 	"version": "7",
 	"dialect": "sqlite",
 	"id": "390fb285-48a0-4c9d-a559-a41f043c988c",
-	"prevIds": ["7d45eb80-5c71-4652-a0e3-aafbae7e5e29"],
+	"prevIds": ["1dd2be19-0fec-4910-b5eb-2bb649bdc93b"],
 	"ddl": [
 		{
 			"name": "api_keys",
@@ -114,6 +114,10 @@
 		},
 		{
 			"name": "tags_to_tags",
+			"entityType": "tables"
+		},
+		{
+			"name": "two_factor",
 			"entityType": "tables"
 		},
 		{
@@ -1072,6 +1076,26 @@
 			"table": "upload_sessions",
 			"name": "user_id",
 			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
+			"table": "upload_sessions",
+			"name": "anonymous_token_hash",
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
+			"table": "upload_sessions",
+			"name": "result",
+			"type": "text",
 			"notNull": false,
 			"autoincrement": false,
 			"default": null,
@@ -2359,6 +2383,66 @@
 			"entityType": "columns"
 		},
 		{
+			"table": "two_factor",
+			"name": "user_id",
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
+			"table": "two_factor",
+			"name": "encrypted_secret",
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
+			"table": "two_factor",
+			"name": "setup_session_id",
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
+			"table": "two_factor",
+			"name": "setup_expires_at",
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
+			"table": "two_factor",
+			"name": "last_used_step",
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
+			"table": "two_factor",
+			"name": "recovery_hashes",
+			"type": "text",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
 			"table": "user_invites",
 			"name": "id",
 			"type": "integer",
@@ -3369,6 +3453,28 @@
 			"entityType": "fks"
 		},
 		{
+			"table": "two_factor",
+			"name": "fk_two_factor_user_id_users_id_fk",
+			"columns": ["user_id"],
+			"tableTo": "users",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"entityType": "fks"
+		},
+		{
+			"table": "two_factor",
+			"name": "fk_two_factor_setup_session_id_sessions_id_fk",
+			"columns": ["setup_session_id"],
+			"tableTo": "sessions",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"nameExplicit": false,
+			"entityType": "fks"
+		},
+		{
 			"table": "user_invites",
 			"name": "fk_user_invites_user_id_users_id_fk",
 			"columns": ["user_id"],
@@ -3563,6 +3669,13 @@
 			"table": "tags",
 			"name": "tags_pk",
 			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"table": "two_factor",
+			"name": "two_factor_pk",
+			"columns": ["user_id"],
 			"nameExplicit": false,
 			"entityType": "pks"
 		},

@@ -76,6 +76,7 @@ export async function loadTaggedFiles(options: {
 export async function loadSearchedFiles({
 	tagIds,
 	scope,
+	withoutFolders,
 	scopeTagId,
 	viewerUserId,
 	canManageFiles,
@@ -93,6 +94,7 @@ export async function loadSearchedFiles({
 }: {
 	readonly tagIds: readonly number[];
 	readonly scope: FileSearchScope;
+	readonly withoutFolders?: boolean;
 	readonly scopeTagId?: number;
 	readonly viewerUserId: number;
 	readonly canManageFiles: boolean;
@@ -125,6 +127,7 @@ export async function loadSearchedFiles({
 	if (scope.kind === 'uploader') conditions.push(sql`files.user_id = ${scope.uploaderId}`);
 	if (scope.folderId)
 		conditions.push(sql`files.id IN (SELECT file_id FROM files_to_folders WHERE folder_id = ${scope.folderId})`);
+	if (withoutFolders) conditions.push(sql`NOT EXISTS (SELECT 1 FROM files_to_folders WHERE file_id = files.id)`);
 	if (tagIds.length)
 		conditions.push(
 			sql`files.id IN (SELECT file_id FROM all_tag_files WHERE root_id IN (${sql.join(

@@ -14,6 +14,7 @@ export type GallerySearch = SourceSearchParams & {
 	sort?: FileSort;
 	view?: FileView;
 	tags?: string;
+	withoutFolders?: boolean;
 	type?: FileSearch['type'];
 	dateFrom?: string;
 	dateTo?: string;
@@ -36,16 +37,18 @@ export function parseGallerySearch(search: Record<string, unknown>): GallerySear
 		view: search.view === 'list' || search.view === 'masonry' ? search.view : undefined,
 		tags:
 			typeof search.tags === 'string' ? search.tags.split(',').filter(Boolean).join(',') || undefined : undefined,
+		withoutFolders: search.withoutFolders === true ? true : undefined,
 		type: type.find(value => value === search.type),
 		dateFrom: parseDate(search.dateFrom),
 		dateTo: parseDate(search.dateTo)
 	};
 }
 
-export function galleryFileFilters(search: GallerySearch) {
+export function galleryFileFilters(search: GallerySearch, folderUuid?: string) {
 	return {
 		...sourceSearchFilters(search),
 		type: search.type,
+		withoutFolders: folderUuid ? undefined : search.withoutFolders,
 		dateFrom: search.dateFrom,
 		dateTo: search.dateTo
 	};
@@ -55,15 +58,16 @@ export function galleryFilterSearch(filters: Partial<ReturnType<typeof galleryFi
 	return {
 		...sourceFilterSearch(filters),
 		type: filters.type,
+		withoutFolders: filters.withoutFolders,
 		dateFrom: filters.dateFrom,
 		dateTo: filters.dateTo
 	};
 }
 
-export function galleryFileSearch(search: GallerySearch): FileSearch {
+export function galleryFileSearch(search: GallerySearch, folderUuid?: string): FileSearch {
 	return {
 		scope: { kind: 'personal' },
-		...galleryFileFilters(search),
+		...galleryFileFilters(search, folderUuid),
 		query: search.search,
 		sort: search.sort === 'name' ? 'name-asc' : (search.sort ?? 'newest'),
 		tagUuids: search.tags?.split(',').filter(Boolean)

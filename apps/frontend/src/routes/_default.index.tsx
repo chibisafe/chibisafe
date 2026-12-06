@@ -7,7 +7,6 @@ import { useViewer } from '@/hooks/useViewer';
 import { openAPIServer } from '@/lib/openAPIServer';
 import { PUBLIC_INDEX } from '@/utils/crawling';
 import { sharingMetadata, staticSharingImage } from '@/utils/sharingMetadata';
-import { GUEST_UPLOAD_MAX_SIZE } from '@/utils/upload';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { ArrowRight, Blocks, CodeXml, Container, Link2, Tags, Upload, Users } from 'lucide-react';
@@ -92,7 +91,7 @@ function Home() {
 		<HomeUploader maxSize={settings?.maxSize} />
 	) : !viewer && settings?.guestEnabled ? (
 		<UploadQueueProvider guest>
-			<HomeUploader guest maxSize={Math.min(GUEST_UPLOAD_MAX_SIZE, settings.maxSize ?? GUEST_UPLOAD_MAX_SIZE)} />
+			<HomeUploader guest maxSize={settings.maxSize} />
 			<UploadQueue guest />
 		</UploadQueueProvider>
 	) : null;

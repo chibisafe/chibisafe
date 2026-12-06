@@ -6,7 +6,8 @@ import cookie from '@fastify/cookie';
 import { eq } from 'drizzle-orm';
 import fastify, { type FastifyInstance } from 'fastify';
 import { fastifyZodOpenApiPlugin, serializerCompiler, validatorCompiler } from 'fastify-zod-openapi';
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vite-plus/test';
+import { TOTP } from 'otpauth';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vite-plus/test';
 import { migrate } from '@/db/runMigrations.ts';
 import { resetAuthThrottleForTests } from '@/util/authThrottle.ts';
 import { SESSION_COOKIE_NAME } from '@/util/cookie.ts';
@@ -46,6 +47,7 @@ beforeAll(async () => {
 	await app.register((await import('@/routes/v1/users/account.ts')).default);
 	await app.register((await import('@/routes/v1/users/me.ts')).default);
 	await app.register((await import('@/routes/v1/auth.ts')).default);
+	await app.register((await import('@/routes/v1/twoFactor.ts')).default);
 	await app.register((await import('@/routes/v1/sse.ts')).default);
 	baseUrl = await app.listen({ host: '127.0.0.1', port: 0 });
 });
@@ -68,8 +70,73 @@ const patch = (body: object, token = session!.token) =>
 		cookies: { [SESSION_COOKIE_NAME]: token },
 		payload: body,
 	});
-const login = (username: string, password: string) =>
-	app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { username, password } });
+const login = (username: string, password: string, code?: string) =>
+	app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { username, password, code } });
+
+test('requires a verified authenticator or single-use recovery code for password sign-in', async () => {
+	const url = '/api/v1/auth/two-factor';
+	const cookies = { [SESSION_COOKIE_NAME]: session!.token };
+	const otherSession = service.createSession(user.id, null, null)!;
+	const setup = await app.inject({ method: 'POST', url: `${url}/setup`, cookies });
+	expect(setup.statusCode, setup.body).toBe(200);
+	expect(setup.headers['cache-control']).toContain('no-store');
+	expect(setup.json().qrCode).toMatch(/^data:image\/png;base64,/);
+	const totp = new TOTP({ secret: setup.json().secret });
+	const timestamp = Date.now();
+	const confirmBody = { password: oldPassword, code: totp.generate({ timestamp }) };
+	const confirm = (token: string, payload = confirmBody) =>
+		app.inject({
+			method: 'POST',
+			url: `${url}/confirm`,
+			cookies: { [SESSION_COOKIE_NAME]: token },
+			payload,
+		});
+
+	expect((await login(user.username, oldPassword)).statusCode).toBe(200);
+	expect((await confirm(otherSession.token)).statusCode).toBe(409);
+	expect((await confirm(session!.token, { ...confirmBody, password: 'wrong' })).statusCode).toBe(400);
+	const confirmed = await confirm(session!.token);
+	expect(confirmed.statusCode, confirmed.body).toBe(200);
+	const { recoveryCodes } = confirmed.json<{ recoveryCodes: string[] }>();
+	expect(new Set(recoveryCodes).size).toBe(10);
+	const token = confirmed.cookies.find((cookie) => cookie.name === SESSION_COOKIE_NAME)!.value;
+	expect(service.getSessionByToken(otherSession.token)).toBeUndefined();
+	expect(service.getSessionByToken(session!.token)).toBeUndefined();
+	expect((await app.inject({ url, cookies: { [SESSION_COOKIE_NAME]: token } })).json()).toEqual({ enabled: true });
+
+	const challenge = await login(user.username, oldPassword);
+	expect(challenge.statusCode).toBe(401);
+	expect(challenge.json().code).toBe('TWO_FACTOR_REQUIRED');
+	expect(challenge.cookies).toEqual([]);
+	expect((await login(user.username, oldPassword, confirmBody.code)).json().code).toBe('TWO_FACTOR_INVALID');
+	const { twoFactor } = await import('@/db/schema/twoFactor.ts');
+	const stored = db.select().from(twoFactor).where(eq(twoFactor.user_id, user.id)).get();
+	expect(JSON.stringify(stored)).not.toContain(totp.secret.base32);
+	expect(JSON.stringify(stored)).not.toContain(recoveryCodes[0]);
+
+	const now = vi.spyOn(Date, 'now').mockReturnValue(timestamp + 30_000);
+	try {
+		const code = totp.generate();
+		expect((await login(user.username, oldPassword, code)).statusCode).toBe(200);
+		expect((await login(user.username, oldPassword, code)).json().code).toBe('TWO_FACTOR_INVALID');
+	} finally {
+		now.mockRestore();
+	}
+	const recoveryCode = recoveryCodes[0];
+	const recovery = await Promise.all([
+		login(user.username, oldPassword, recoveryCode),
+		login(user.username, oldPassword, recoveryCode),
+	]);
+	expect(recovery.map(({ statusCode }) => statusCode).sort()).toEqual([200, 401]);
+	const disabled = await app.inject({
+		method: 'DELETE',
+		url,
+		cookies: { [SESSION_COOKIE_NAME]: token },
+		payload: { password: oldPassword, code: recoveryCodes[1] },
+	});
+	expect(disabled.statusCode, disabled.body).toBe(204);
+	expect((await login(user.username, oldPassword)).statusCode).toBe(200);
+});
 
 test('renames the account, refreshes cached identity, and uses the new username for sign-in', async () => {
 	await app.inject({ url: '/api/v1/users/me', cookies: { [SESSION_COOKIE_NAME]: session!.token } });
