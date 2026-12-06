@@ -1,0 +1,112 @@
+import { createReadStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import {
+	DeleteObjectsCommand,
+	GetObjectCommand,
+	HeadObjectCommand,
+	S3Client,
+	S3ServiceException,
+} from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
+import { s3ObjectKeyPattern, type UploadStorageConfiguration } from '@/schemas/uploadStorage.ts';
+import { getUploadStorageSettings } from '@/util/uploadStorageSettings.ts';
+
+let runtime: { settings: NonNullable<UploadStorageConfiguration['s3']>; client: S3Client } | undefined;
+
+export function isS3Path(path: string) {
+	return path.startsWith('s3/');
+}
+
+export function isValidS3Path(path: string) {
+	return isS3Path(path) && s3ObjectKeyPattern.test(path.slice('s3/'.length));
+}
+
+function getObjectKey(path: string) {
+	if (!isValidS3Path(path)) throw new Error('Invalid S3 upload path');
+	return path.slice('s3/'.length);
+}
+
+function getS3Storage() {
+	const {
+		configuration: { s3 },
+	} = getUploadStorageSettings();
+	if (!s3) throw new Error('Configure an S3 bucket to access S3 uploads');
+	if (runtime?.settings !== s3) {
+		runtime = {
+			settings: s3,
+			client: new S3Client({
+				region: s3.region,
+				endpoint: s3.endpoint ?? undefined,
+				forcePathStyle: s3.forcePathStyle,
+				credentials: s3.credentials ? { ...s3.credentials } : undefined,
+				requestChecksumCalculation: 'WHEN_REQUIRED',
+				responseChecksumValidation: 'WHEN_REQUIRED',
+			}),
+		};
+	}
+	return { client: runtime.client, bucket: s3.bucket };
+}
+
+function getObjectLocation(path: string) {
+	const { client, bucket } = getS3Storage();
+	return { client, object: { Bucket: bucket, Key: getObjectKey(path) } };
+}
+
+export function isS3Error(error: unknown, status: number) {
+	return error instanceof S3ServiceException && error.$metadata.httpStatusCode === status;
+}
+
+export async function uploadS3File({
+	source,
+	destination,
+	size,
+}: {
+	source: string;
+	destination: string;
+	size: number;
+}) {
+	const { client, object } = getObjectLocation(destination);
+	const body = createReadStream(source);
+	try {
+		await new Upload({
+			client,
+			params: { ...object, Body: body, ContentLength: size },
+			partSize: Math.max(8 * 1_024 * 1_024, Math.ceil(size / 10_000)),
+			queueSize: 2,
+		}).done();
+	} finally {
+		body.destroy();
+	}
+}
+
+export async function readS3File(path: string, range?: string) {
+	const { client, object } = getObjectLocation(path);
+	const { Body, ...headers } = await client.send(new GetObjectCommand({ ...object, Range: range }));
+	if (!(Body instanceof Readable)) throw new Error('Expected an S3 object stream');
+	return { body: Body, ...headers };
+}
+
+export async function statS3File(path: string) {
+	const { client, object } = getObjectLocation(path);
+	return client.send(new HeadObjectCommand(object));
+}
+
+export async function deleteS3Files(paths: readonly string[]) {
+	const failed = new Set<string>();
+	if (!paths.length) return failed;
+	const { client, bucket } = getS3Storage();
+	for (let offset = 0; offset < paths.length; offset += 1_000) {
+		const batch = paths.slice(offset, offset + 1_000).map((path) => ({ Key: getObjectKey(path) }));
+		const { Errors } = await client.send(
+			new DeleteObjectsCommand({
+				Bucket: bucket,
+				Delete: { Objects: batch, Quiet: true },
+			}),
+		);
+		for (const error of Errors ?? []) {
+			if (!error.Key) throw new Error('S3 deletion failed without an object key');
+			failed.add(`s3/${error.Key}`);
+		}
+	}
+	return failed;
+}

@@ -1,6 +1,12 @@
+import { inArray } from 'drizzle-orm';
 import { db, getDatabaseChangeToken } from '@/db/db.ts';
 import { settings } from '@/db/schema/settings.ts';
-import { type allSettingsSchema, applySettingsDefaults, type SettingKey } from '@/schemas/settings.ts';
+import {
+	type allSettingsSchema,
+	applySettingsDefaults,
+	DEFAULT_SETTINGS,
+	type SettingKey,
+} from '@/schemas/settings.ts';
 import type { z } from '@/schemas/zod.ts';
 
 export function mergeStoredSettings(
@@ -10,9 +16,16 @@ export function mergeStoredSettings(
 }
 
 let cachedSettings: { token: string; snapshot: z.output<typeof allSettingsSchema> } | undefined;
+const settingKeys = Object.keys(DEFAULT_SETTINGS);
 
 function loadSettings() {
-	return mergeStoredSettings(db.select({ key: settings.key, value: settings.value }).from(settings).all());
+	return mergeStoredSettings(
+		db
+			.select({ key: settings.key, value: settings.value })
+			.from(settings)
+			.where(inArray(settings.key, settingKeys))
+			.all(),
+	);
 }
 
 export async function getSetting<Key extends SettingKey>(

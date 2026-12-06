@@ -51,6 +51,15 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set a random signing secret}
       API_CACHE_BACKEND: ${API_CACHE_BACKEND:-memory}
       API_RESPONSE_CACHE_MAX_BYTES: ${API_RESPONSE_CACHE_MAX_BYTES:-33554432}
+      UPLOAD_STORAGE: ${UPLOAD_STORAGE:-local}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      S3_PREFIX: ${S3_PREFIX:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
     volumes:
       - database-data:/app/database
       - uploads-data:/app/uploads

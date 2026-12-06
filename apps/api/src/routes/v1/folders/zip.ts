@@ -77,7 +77,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (request.method === 'HEAD') return reply.send('');
 			const filesQuery = db
 				.select({
-					filename: files.filename,
+					path: files.path,
 					entryName: visibleFilename(userId!, Boolean(request.permissions?.canManageFiles)),
 				})
 				.from(files)
@@ -92,7 +92,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const stream = publicZipStream(
 				filesQuery.map((file) => ({
 					filename: sanitizeZipEntryName(file.entryName),
-					path: `../../uploads/${file.filename}`,
+					path: file.path,
 				})),
 			);
 			return reply.send(stream as never);

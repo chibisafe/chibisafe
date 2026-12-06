@@ -49,7 +49,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.header('Content-Disposition', `attachment; filename="${slugify(folder.name) || 'shared-folder'}.zip"`);
 			if (request.method === 'HEAD') return reply.send('');
 			const entries = db
-				.select({ filename: files.filename })
+				.select({ filename: files.filename, path: files.path })
 				.from(files)
 				.innerJoin(filesToFolders, eq(files.id, filesToFolders.file_id))
 				.leftJoin(quarantineFiles, eq(files.id, quarantineFiles.file_id))
@@ -57,7 +57,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.orderBy(files.id)
 				.limit(MAX_ZIP_ENTRIES + 1)
 				.all();
-			const stream = publicZipStream(entries.map(({ filename }) => ({ filename, path: `../../uploads/${filename}` })));
+			const stream = publicZipStream(entries);
 			return reply.send(stream as never);
 		},
 	);

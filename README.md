@@ -56,6 +56,7 @@ We recommend running chibisafe with Docker. Set your initial administrator crede
 - [Running chibisafe with Docker](https://chibisafe.app/docs/installation/running-with-docker)
 - [Setting up an HTTPS reverse proxy](https://chibisafe.app/docs/installation/reverse-proxy)
 - [Configuring storage and backups](https://chibisafe.app/docs/installation/storage-and-backups)
+- [Configuring S3 upload storage](docs/upload-storage.md)
 - [Upgrading from v6](https://chibisafe.app/docs/installation/upgrade-from-v6)
 
 For more setup guides, see [Install & Upgrade](https://chibisafe.app/docs/category/installation).

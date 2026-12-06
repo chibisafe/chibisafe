@@ -1,6 +1,6 @@
-import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { Zip, ZipPassThrough } from 'fflate';
+import { openStoredFile } from '@/util/fileStorage.ts';
 
 export const MAX_ZIP_ENTRIES = 65_535;
 let activeStreams = 0;
@@ -20,7 +20,7 @@ export function publicZipStream(entries: readonly { filename: string; path: stri
 				const file = new ZipPassThrough(entry.filename);
 				zip.add(file);
 				yield* output.splice(0);
-				const input = createReadStream(entry.path);
+				const input = await openStoredFile(entry.path);
 				try {
 					for await (const chunk of input) {
 						if (!Buffer.isBuffer(chunk)) throw new Error('Expected binary file data');

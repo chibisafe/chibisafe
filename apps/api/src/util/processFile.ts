@@ -7,22 +7,24 @@ import type { FileTypeResult } from 'file-type';
 import { fileTypeFromFile } from 'file-type';
 import { ulid } from 'ulid';
 import { db } from '@/db/db.ts';
-import { chunkFiles, fileExifMetadata, fileGPSMetadata, fileMetadata, files } from '@/db/schema/files.ts';
+import { chunkFiles, fileExifMetadata, fileGPSMetadata, fileMetadata, files, mediaCleanup } from '@/db/schema/files.ts';
 import { folders, filesToFolders, usersToFolders } from '@/db/schema/folders.ts';
 import { filesToTags, tags } from '@/db/schema/tags.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
 import { bumpRevision, getFilesRevisionKey, getFoldersRevisionKey, getTagsRevisionKey } from '@/util/cache.ts';
 import { exifTool } from '@/util/exifTool.ts';
-import { moveStoredFile, unlinkIfExists } from '@/util/fileStorage.ts';
+import { moveStoredFile, stageStoredFile, unlinkIfExists } from '@/util/fileStorage.ts';
 import { generateIdentifier } from '@/util/generateIdentifier.ts';
 import { generateThumbnails } from '@/util/generateThumbnails.ts';
 import { hashFile } from '@/util/hashFile.ts';
 import { lowercaseUrlAlphabet } from '@/util/nanoidLowercaseUrlAlphabet.ts';
+import { isS3Path, uploadS3File } from '@/util/s3Storage.ts';
 import { emitServerEvent } from '@/util/serverEvents.ts';
 import { getSetting } from '@/util/settings.ts';
 import { createTaskLimiter } from '@/util/taskLimiter.ts';
 import { invalidateUploadCompletionCache } from '@/util/uploadCache.ts';
 import { uploadReservations } from '@/util/uploadReservations.ts';
+import { reserveStoredPath } from '@/util/uploadStorageSettings.ts';
 
 const acquirePostProcessing = createTaskLimiter({ concurrency: 2, maxQueued: 32 });
 
@@ -247,10 +249,13 @@ export async function finalizeUpload({
 				: '';
 		const filename = `${identifier}${fileExtension}`;
 
-		const finalizedFilePath = `../../uploads/${filename}`;
-		await moveStoredFile(tempFilePath, finalizedFilePath);
+		using destination = reserveStoredPath(uuid, filename);
+		const storedPath = destination.path;
+		const remote = isS3Path(storedPath);
+		if (!remote) await moveStoredFile(tempFilePath, `../../${storedPath}`);
 		let inserted: ReturnType<typeof insertFile>;
 		try {
+			if (remote) await uploadS3File({ source: tempFilePath, destination: storedPath, size: fileSize });
 			inserted = insertFile({
 				sessionUuid,
 				folderId,
@@ -260,6 +265,7 @@ export async function finalizeUpload({
 				uuid,
 				identifier,
 				filename,
+				storedPath,
 				originalFilename,
 				fileSize,
 				hash,
@@ -272,7 +278,8 @@ export async function finalizeUpload({
 				sourcePublishedDate,
 			});
 		} catch (error) {
-			await unlinkIfExists(finalizedFilePath);
+			if (remote) db.insert(mediaCleanup).values({ path: storedPath }).onConflictDoNothing().run();
+			else await unlinkIfExists(`../../${storedPath}`);
 			throw error;
 		}
 
@@ -323,6 +330,7 @@ export function insertFile({
 	uuid,
 	identifier,
 	filename,
+	storedPath = `uploads/${filename}`,
 	originalFilename,
 	fileSize,
 	hash,
@@ -338,6 +346,7 @@ export function insertFile({
 	readonly fileSize: number;
 	readonly fileType?: FileTypeResult | undefined;
 	readonly filename: string;
+	readonly storedPath?: string | undefined;
 	readonly folderId?: number | undefined;
 	readonly hash: string;
 	readonly identifier: string;
@@ -370,7 +379,7 @@ export function insertFile({
 			}
 			const returningFile = tx
 				.insert(files)
-				.values({ user_id: userId ?? null, uuid, identifier, filename, path: `uploads/${filename}` })
+				.values({ user_id: userId ?? null, uuid, identifier, filename, path: storedPath })
 				.returning({ id: files.id })
 				.get();
 
@@ -448,9 +457,15 @@ export async function postProcessFile({
 
 	try {
 		using _slot = await acquirePostProcessing();
-		if ((isImageFile || isVideoFile) && fileMetadataId) {
+		const storedPath =
+			isImageFile || isVideoFile
+				? db.select({ path: files.path }).from(files).where(eq(files.id, fileId)).get()?.path
+				: undefined;
+		if ((isImageFile || isVideoFile) && !storedPath) return;
+		await using staged = storedPath ? await stageStoredFile(storedPath) : undefined;
+		if (staged && fileMetadataId) {
 			try {
-				const exifData = await exifTool.read(`../../uploads/${filename}`);
+				const exifData = await exifTool.read(staged.path);
 
 				const exposureProgram = exifData.ExposureProgram === undefined ? null : String(exifData.ExposureProgram);
 				const flash = exifData.Flash === undefined ? null : String(exifData.Flash);
@@ -528,6 +543,7 @@ export async function postProcessFile({
 			filename,
 			identifier,
 			fileMetadataId,
+			inputPath: staged?.path,
 		});
 		if (userId) {
 			await bumpRevision(getFilesRevisionKey(userId), getFoldersRevisionKey(userId), getTagsRevisionKey(userId));

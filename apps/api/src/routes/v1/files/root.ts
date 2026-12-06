@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs';
+import { Readable } from 'node:stream';
 import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZodOpenApi, FastifyZodOpenApiSchema } from 'fastify-zod-openapi';
 import { z } from 'zod/v4';
@@ -30,9 +30,11 @@ import {
 	getViewerScope,
 	sendJsonResponse,
 } from '@/util/cache.ts';
+import { openStoredFile } from '@/util/fileStorage.ts';
 import { generateThumbnails } from '@/util/generateThumbnails.ts';
 import { getThumbnailVersions } from '@/util/mediaCache.ts';
 import { normalizeFileMetadata, normalizeQuarantineFile } from '@/util/responseMappers.ts';
+import { isS3Error, isS3Path, statS3File } from '@/util/s3Storage.ts';
 import { emitServerEvent } from '@/util/serverEvents.ts';
 import { getSetting } from '@/util/settings.ts';
 import { jsonUuidNameArray } from '@/util/sqlSelections.ts';
@@ -297,6 +299,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					id: files.id,
 					identifier: files.identifier,
 					filename: files.filename,
+					path: files.path,
 					fileMetadata: {
 						id: sql<number>`${fileMetadata.id}`.as('file_metadata_id'),
 						mimeType: sql<string>`${fileMetadata.mime_type}`.as('file_metadata_mime_type'),
@@ -325,12 +328,22 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const downloadName = originalFilename.replaceAll('\\', '/').split('/').pop() ?? dbFile.filename;
 			const headerFilename = downloadName.replaceAll(/[^\u0020-\u007E]|["\\]/g, '_');
 			applyPrivateNoStoreHeaders(reply);
-			return reply
-				.header(
+			try {
+				const remoteHead = request.method === 'HEAD' && isS3Path(dbFile.path);
+				if (remoteHead) {
+					const { ContentLength } = await statS3File(dbFile.path);
+					if (ContentLength !== undefined) reply.header('content-length', ContentLength);
+				}
+				const stream = remoteHead ? Readable.from([]) : await openStoredFile(dbFile.path);
+				reply.header(
 					'content-disposition',
 					`attachment; filename="${headerFilename}"; filename*=UTF-8''${encodeURIComponent(downloadName)}`,
-				)
-				.send(createReadStream(`../../uploads/${dbFile.filename}`) as never);
+				);
+				return await reply.send(stream as never);
+			} catch (error) {
+				if (isS3Error(error, 404)) return reply.status(404).send({ message: 'File not found' });
+				throw error;
+			}
 		},
 	);
 
