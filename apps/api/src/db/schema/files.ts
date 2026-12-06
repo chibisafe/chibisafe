@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, real, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, unique, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { users } from '@/db/schema/users.ts';
 
 export const files = sqliteTable(
@@ -39,6 +39,7 @@ export const fileMetadata = sqliteTable(
 		original_height: integer('original_height'),
 		thumbnail_width: integer('thumbnail_width'),
 		thumbnail_height: integer('thumbnail_height'),
+		s3_thumbnail_base: text('s3_thumbnail_base'),
 		processing_status: text('processing_status', { enum: ['unknown', 'pending', 'completed', 'failed', 'skipped'] })
 			.notNull()
 			.default('unknown'),
@@ -47,6 +48,7 @@ export const fileMetadata = sqliteTable(
 	},
 	(table) => [
 		unique('file_metadata_unique_file_id').on(table.file_id),
+		uniqueIndex('file_metadata_idx_s3_thumbnail_base').on(table.s3_thumbnail_base),
 		index('file_metadata_idx_ip').on(table.ip),
 		index('file_metadata_idx_hash').on(table.hash),
 	],

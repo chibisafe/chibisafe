@@ -1,21 +1,54 @@
-import { eq } from 'drizzle-orm';
+import { renameSync } from 'node:fs';
+import { mkdtempDisposable, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { eq, inArray } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { db } from '@/db/db.ts';
 import { fileMetadata, files, mediaCleanup } from '@/db/schema/files.ts';
+import { logger } from '@/logger.ts';
 import { exifTool } from '@/util/exifTool.ts';
 import { stageStoredFile } from '@/util/fileStorage.ts';
-import { getAvailableMediaPath } from '@/util/mediaAvailability.ts';
+import { getAvailableMediaPath, queuePendingS3Media } from '@/util/mediaAvailability.ts';
 import { runFfmpeg } from '@/util/runFfmpeg.ts';
+import { uploadS3File } from '@/util/s3Storage.ts';
 import { getSetting } from '@/util/settings.ts';
 import { createTaskLimiter, TaskLimitError } from '@/util/taskLimiter.ts';
+import { getUploadStorageSettings } from '@/util/uploadStorageSettings.ts';
 
 const acquireThumbnail = createTaskLimiter({ concurrency: 2, maxQueued: 32 });
 const scale =
 	'scale=320:320:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int:out_range=pc';
 
+async function encodeThumbnail(inputPath: string, outputPath: string, format: 'webp' | 'webm', fromVideo: boolean) {
+	const video = format === 'webm';
+	const { exitCode } = await runFfmpeg({
+		inputPath,
+		outputArgs: [
+			...(video ? ['-t', '5', '-r', '24'] : []),
+			'-sws_flags',
+			'accurate_rnd+full_chroma_int',
+			'-vf',
+			scale,
+			...(video ? [] : ['-frames:v', '1']),
+			...(fromVideo ? [] : ['-fps_mode', 'vfr', '-update', '1']),
+			'-vcodec',
+			video ? 'libvpx-vp9' : 'libwebp',
+			'-lossless',
+			'0',
+			'-compression_level',
+			'6',
+			...(video ? ['-crf', '30', '-b:v', '0'] : ['-quality', '75']),
+			'-an',
+			'-sn',
+			'-dn',
+			outputPath,
+		],
+	});
+	if (exitCode !== 0) throw new Error('Thumbnail encoder failed');
+}
+
 async function generateThumbnailFiles({
-	isVideoFile,
-	isImageFile,
+	isVideoFile = false,
 	filename,
 	identifier,
 	fileMetadataId,
@@ -28,106 +61,65 @@ async function generateThumbnailFiles({
 	readonly isImageFile?: boolean | undefined;
 	readonly isVideoFile?: boolean | undefined;
 }) {
-	let generated = false;
-	if (isImageFile || isVideoFile) {
-		try {
-			const extension = isVideoFile ? 'webm' : 'webp';
-			const outputPath = `../../uploads/thumbnails/${identifier}.${extension}`;
+	try {
+		await using directory = await mkdtempDisposable('../../uploads/thumbnails/.preview-');
+		const still = { format: 'webp', source: join(directory.path, `${identifier}.webp`) } as const;
+		const motion = { format: 'webm', source: join(directory.path, `${identifier}.webm`) } as const;
+		const previews = isVideoFile ? [motion, still] : [still];
+		for (const { format, source } of previews) await encodeThumbnail(inputPath, source, format, isVideoFile);
+		if (fileMetadataId === undefined || !getAvailableMediaPath(filename)) return false;
 
-			const args = [
-				...(isVideoFile ? ['-t', '5', '-r', '24'] : []),
-				'-sws_flags',
-				'accurate_rnd+full_chroma_int',
-				'-vf',
-				scale,
-				...(isVideoFile ? [] : ['-fps_mode', 'vfr', '-frames:v', '1', '-update', '1']),
-				'-vcodec',
-				isVideoFile ? 'libvpx-vp9' : 'libwebp',
-				'-lossless',
-				'0',
-				'-compression_level',
-				'6',
-				...(isVideoFile ? ['-crf', '30', '-b:v', '0'] : ['-quality', '75']),
-				'-an',
-				'-sn',
-				'-dn',
-				outputPath,
-			];
+		const exifData = await exifTool.read((isVideoFile ? motion : still).source);
+		const { configuration } = getUploadStorageSettings();
+		const version = ulid();
+		const publish = (base: string | null, remotePaths: readonly string[]) =>
+			db.transaction(
+				(tx) => {
+					if (!getAvailableMediaPath(filename)) return false;
+					const updated = tx
+						.update(fileMetadata)
+						.set({
+							uuid: version,
+							thumbnail_width: exifData.ImageWidth ?? exifData.ExifImageWidth ?? null,
+							thumbnail_height: exifData.ImageHeight ?? exifData.ExifImageHeight ?? null,
+							s3_thumbnail_base: base,
+						})
+						.where(eq(fileMetadata.id, fileMetadataId))
+						.run();
+					if (!updated.changes) return false;
 
-			const { exitCode } = await runFfmpeg({ inputPath, outputArgs: args });
-
-			if (exitCode === 0 && fileMetadataId) {
-				generated = true;
-				try {
-					const exifData = await exifTool.read(outputPath);
-
-					db.transaction((tx) => {
-						const returningFileMetadata = tx
-							.update(fileMetadata)
-							.set({
-								uuid: ulid(),
-								thumbnail_width: exifData.ImageWidth ?? exifData.ExifImageWidth ?? null,
-								thumbnail_height: exifData.ImageHeight ?? exifData.ExifImageHeight ?? null,
-							})
-							.where(eq(fileMetadata.id, fileMetadataId))
-							.returning({ id: fileMetadata.id })
-							.get();
-
-						if (returningFileMetadata) {
-							return returningFileMetadata;
+					if (base) {
+						tx.delete(mediaCleanup).where(inArray(mediaCleanup.path, remotePaths)).run();
+						tx.insert(mediaCleanup)
+							.values(['webp', 'webm'].map((format) => ({ path: `uploads/thumbnails/${identifier}.${format}` })))
+							.onConflictDoNothing()
+							.run();
+					} else {
+						for (const { format, source } of previews) {
+							renameSync(source, `../../uploads/thumbnails/${identifier}.${format}`);
 						}
+					}
+					return true;
+				},
+				{ behavior: 'immediate' },
+			);
 
-						tx.rollback();
-						return undefined;
-					});
-				} catch (error) {
-					generated = false;
-					console.error('Failed to read exif tags', error);
-				}
-			} else {
-				console.error(`Failed to generate thumbnail for ${filename}`);
-			}
-		} catch (error) {
-			console.error(error);
+		if (configuration.mode !== 's3' || !configuration.s3.storeThumbnails) return publish(null, []);
+
+		const { prefix } = configuration.s3;
+		const base = `s3/${prefix ? `${prefix}/` : ''}thumbnails/${identifier}/${version}`;
+		const uploads = previews.map(({ format, source }) => ({ source, destination: `${base}.${format}` }));
+		const paths = uploads.map(({ destination }) => destination);
+		// Record cleanup before uploading so incomplete generations can be removed after a restart.
+		using _pending = queuePendingS3Media(paths);
+		for (const upload of uploads) {
+			await uploadS3File({ ...upload, size: (await stat(upload.source)).size });
 		}
-
-		if (isVideoFile) {
-			try {
-				const { exitCode } = await runFfmpeg({
-					inputPath,
-					outputArgs: [
-						'-sws_flags',
-						'accurate_rnd+full_chroma_int',
-						'-vf',
-						scale,
-						'-frames:v',
-						'1',
-						'-vcodec',
-						'libwebp',
-						'-lossless',
-						'0',
-						'-compression_level',
-						'6',
-						'-quality',
-						'75',
-						'-an',
-						'-sn',
-						'-dn',
-						`../../uploads/thumbnails/${identifier}.webp`,
-					],
-				});
-
-				if (exitCode !== 0) {
-					generated = false;
-					console.error(`Failed to generate thumbnail for ${filename}`);
-				}
-			} catch (error) {
-				generated = false;
-				console.error(error);
-			}
-		}
+		return publish(base, paths);
+	} catch (error) {
+		logger.error({ err: error, filename }, 'Failed to generate thumbnail');
+		return false;
 	}
-	return generated;
 }
 
 const active = new Map<number, Promise<boolean>>();
@@ -160,13 +152,6 @@ export async function generateThumbnails(
 				const stored = db.select({ path: files.path }).from(files).where(eq(files.filename, options.filename)).get();
 				await using staged = await stageStoredFile(stored?.path ?? `uploads/${options.filename}`);
 				generated = await generateThumbnailFiles({ ...options, inputPath: staged.path });
-			}
-			// An encoder can finish after the original deletion or quarantine cleanup.
-			if (generated && id !== undefined && !getAvailableMediaPath(options.filename)) {
-				db.insert(mediaCleanup)
-					.values(['webp', 'webm'].map((ext) => ({ path: `uploads/thumbnails/${options.identifier}.${ext}` })))
-					.onConflictDoNothing()
-					.run();
 			}
 			setStatus(generated ? 'completed' : 'failed');
 			return generated;

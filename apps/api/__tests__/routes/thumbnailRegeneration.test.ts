@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,8 +11,15 @@ import { fastifyZodOpenApiPlugin, serializerCompiler, validatorCompiler } from '
 import { afterAll, beforeAll, expect, test, vi } from 'vite-plus/test';
 import { migrate } from '@/db/runMigrations.ts';
 import { SESSION_COOKIE_NAME } from '@/util/cookie.ts';
-const encoder = vi.hoisted(() => ({ execa: vi.fn(async (_command: string, _args: string[]) => ({ exitCode: 0 })) }));
+async function encodePreview(_command: string, args: string[]) {
+	await writeFile(args.at(-1)!, 'encoded preview');
+	return { exitCode: 0 };
+}
+const encoder = vi.hoisted(() => ({
+	execa: vi.fn(async (command: string, args: string[]) => encodePreview(command, args)),
+}));
 vi.mock('execa', () => encoder);
+vi.mock('@/util/s3Storage.ts', { spy: true });
 vi.mock('@/util/exifTool.ts', () => ({
 	exifTool: { read: vi.fn(async () => ({ ImageWidth: 320, ImageHeight: 200 })) },
 }));
@@ -23,6 +31,7 @@ let memberCookie: string;
 let ownerCookie: string;
 let ownerId: number;
 beforeAll(async () => {
+	mkdirSync('../../uploads/thumbnails', { recursive: true });
 	process.env.DATABASE_FILE = join(directory, 'test.db');
 	({ db } = await import('@/db/db.ts'));
 	migrate(db, { migrationsFolder: fileURLToPath(new URL('../../drizzle', import.meta.url)) });
@@ -134,9 +143,7 @@ test('reports mixed selections and regenerates both video previews without touch
 	expect(result.json().skipped.sort()).toEqual(['audio', 'no-metadata', 'quarantined']);
 	expect(result.json().failed).toEqual([]);
 	expect(encoder.execa).toHaveBeenCalledTimes(3);
-	const videoArgs = encoder.execa.mock.calls.find(
-		([, args]) => args.at(-1) === '../../uploads/thumbnails/movie.webm',
-	)?.[1];
+	const videoArgs = encoder.execa.mock.calls.find(([, args]) => args.at(-1)?.endsWith('/movie.webm'))?.[1];
 	expect(videoArgs).toBeDefined();
 	expect(videoArgs).not.toContain('-skip_frame');
 	const { fileMetadata } = await import('@/db/schema/files.ts');
@@ -147,13 +154,13 @@ test('reports mixed selections and regenerates both video previews without touch
 test('reports encoder failures per file and continues processing', async () => {
 	await seed('broken');
 	await seed('working');
-	encoder.execa.mockImplementation(async (_command, args) => {
+	encoder.execa.mockImplementation(async (command, args) => {
 		if (args.includes('../../uploads/broken.txt')) throw new Error('Invalid media');
-		return { exitCode: 0 };
+		return encodePreview(command, args);
 	});
 	const result = await post(endpoint, { uuids: ['broken', 'working'] }, ownerCookie);
 	expect(result.json()).toMatchObject({ failed: ['broken'], regenerated: ['working'], skipped: [] });
-	encoder.execa.mockResolvedValue({ exitCode: 0 });
+	encoder.execa.mockImplementation(encodePreview);
 	expect((await post(endpoint, { uuids: ['broken'] }, ownerCookie)).json().regenerated).toEqual(['broken']);
 });
 test('returns a useful error when thumbnail generation is disabled', async () => {
@@ -275,9 +282,9 @@ test('persists failures for fresh reads and records pending and completed states
 		release = resolve;
 	});
 	encoder.execa.mockClear();
-	encoder.execa.mockImplementationOnce(async () => {
+	encoder.execa.mockImplementationOnce(async (command, args) => {
 		await gate;
-		return { exitCode: 0 };
+		return encodePreview(command, args);
 	});
 	const first = (async () => post(endpoint, { uuids: ['durable-status'] }, ownerCookie))();
 	try {
@@ -356,7 +363,7 @@ test('bounds simultaneous conversions, drains queued work, and rejects queue ove
 	} finally {
 		gate.resolve();
 		await Promise.all(jobs);
-		encoder.execa.mockResolvedValue({ exitCode: 0 });
+		encoder.execa.mockImplementation(encodePreview);
 	}
 	expect(encoder.execa).toHaveBeenCalledTimes(34);
 });
@@ -395,4 +402,84 @@ test('bounds the metadata stage and persists a failed status when the processing
 		vi.mocked(exifTool.read).mockResolvedValue({ ImageWidth: 320, ImageHeight: 200 });
 	}
 	expect(await processingState('metadata-limit-0')).toBe('completed');
+});
+
+test('publishes S3 previews together and cleans up old or incomplete generations', async () => {
+	const { fileMetadata, quarantineFiles, mediaCleanup } = await import('@/db/schema/files.ts');
+	const { getAvailableMediaPath, retryMediaCleanup } = await import('@/util/mediaAvailability.ts');
+	const { getThumbnailVersions } = await import('@/util/mediaCache.ts');
+	const { patchUploadStorageSettings } = await import('@/util/uploadStorageSettings.ts');
+	const { uploadS3File, deleteS3Files } = await import('@/util/s3Storage.ts');
+	const { readFile } = await import('node:fs/promises');
+	const file = await seed('s3-preview', 'video/mp4');
+	const thumbnail = (extension: string) => getAvailableMediaPath(`thumbnails/${file.identifier}.${extension}`);
+	const settings = patchUploadStorageSettings({
+		mode: 's3',
+		s3: { bucket: 'bucket', prefix: 'first', storeThumbnails: true },
+	});
+	expect(settings.status).toBe(204);
+	const objects = new Map<string, string>();
+	vi.mocked(uploadS3File).mockImplementation(async ({ source, destination }) => {
+		objects.set(destination, await readFile(source, 'utf8'));
+	});
+	vi.mocked(deleteS3Files).mockImplementation(async (paths) => {
+		for (const path of paths) objects.delete(path);
+		return new Set<string>();
+	});
+	const regenerate = async () => (await post(endpoint, { uuids: [file.uuid] })).json();
+	try {
+		expect(thumbnail('webp')).toBe('uploads/thumbnails/s3-preview.webp');
+		expect(await regenerate()).toMatchObject({ regenerated: [file.uuid] });
+		const first = thumbnail('webp');
+		expect(first).toMatch(/^s3\/first\/thumbnails\/s3-preview\//);
+		expect(objects.get(first!)).toBe('encoded preview');
+		expect(objects.get(thumbnail('webm')!)).toBe('encoded preview');
+		expect((await getThumbnailVersions([file.identifier])).get(file.identifier)).toBe(
+			db.select({ uuid: fileMetadata.uuid }).from(fileMetadata).where(eq(fileMetadata.file_id, file.id)).get()?.uuid,
+		);
+
+		expect(patchUploadStorageSettings({ s3: { bucket: 'other' } }).status).toBe(409);
+		expect(patchUploadStorageSettings({ s3: { prefix: 'second' } }).status).toBe(204);
+		vi.mocked(uploadS3File)
+			.mockImplementationOnce(async ({ destination }) => {
+				await retryMediaCleanup();
+				expect(
+					db
+						.select()
+						.from(mediaCleanup)
+						.all()
+						.some(({ path }) => path === destination),
+				).toBe(true);
+				objects.set(destination, 'encoded preview');
+			})
+			.mockRejectedValueOnce(new Error('S3 temporarily unavailable'));
+
+		expect(await regenerate()).toMatchObject({ failed: [file.uuid] });
+		expect(thumbnail('webp')).toBe(first);
+		await retryMediaCleanup();
+		expect([...objects.keys()]).toHaveLength(2);
+
+		expect(await regenerate()).toMatchObject({ regenerated: [file.uuid] });
+		expect(thumbnail('webp')).toMatch(/^s3\/second\/thumbnails\/s3-preview\//);
+		expect(patchUploadStorageSettings({ mode: 'local' }).status).toBe(204);
+		await retryMediaCleanup();
+		expect(objects.has(first!)).toBe(false);
+		expect(objects.get(thumbnail('webp')!)).toBe('encoded preview');
+
+		db.insert(quarantineFiles)
+			.values({
+				file_id: file.id,
+				uuid: 'held-s3-preview',
+				identifier: 'held-s3-preview',
+				filename: 'held-s3-preview.mp4',
+				path: 'uploads/quarantine/held-s3-preview.mp4',
+			})
+			.run();
+		expect(thumbnail('webp')).toBeUndefined();
+		await retryMediaCleanup();
+		expect(objects.size).toBe(0);
+	} finally {
+		vi.mocked(uploadS3File).mockRestore();
+		vi.mocked(deleteS3Files).mockRestore();
+	}
 });

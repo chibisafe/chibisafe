@@ -7,7 +7,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import mime from 'mime';
 import { isS3Error, isS3Path, readS3File, statS3File } from '@/util/s3Storage.ts';
 
-const mediaFilename = /^([A-Za-z0-9_-]+)\.[A-Za-z0-9]+$/;
+const mediaFilename = /^(?<identifier>[A-Za-z0-9_-]+)\.[A-Za-z0-9]+$/;
 
 export const mediaRoutes: FastifyPluginAsync<{
 	root: URL;
@@ -42,7 +42,7 @@ export const mediaRoutes: FastifyPluginAsync<{
 		{ schema: { hide: true } },
 		async (request, reply) => {
 			const { filename } = request.params;
-			const identifier = mediaFilename.exec(filename)?.[1];
+			const identifier = mediaFilename.exec(filename)?.groups?.identifier;
 			if (!identifier) return reply.status(404).send({ message: 'Not found' });
 			const path = getPath(filename);
 			if (!path) return reply.status(404).send({ message: 'Not found' });
@@ -59,7 +59,11 @@ export const mediaRoutes: FastifyPluginAsync<{
 			if (!canPreviewVideo(filename, identifier)) {
 				return reply.status(404).send({ message: 'Not found' });
 			}
-			return reply.sendFile(`thumbnails/${identifier}.webp`);
+			const name = `thumbnails/${identifier}.webp`;
+			const thumbnail = getPath(name);
+			if (!thumbnail) return reply.status(404).send({ message: 'Not found' });
+			if (isS3Path(thumbnail)) return sendS3Media(request, reply, thumbnail, name);
+			return reply.sendFile(name);
 		},
 	);
 
@@ -100,7 +104,9 @@ async function sendS3Media(request: FastifyRequest, reply: FastifyReply, path: s
 	const headers = request.headers;
 	const preview = request.query as { preview?: string };
 	const contentType =
-		preview.preview === 'pdf' ? 'application/pdf' : (mime.getType(filename) ?? 'application/octet-stream');
+		preview.preview === 'pdf' && !filename.startsWith('thumbnails/')
+			? 'application/pdf'
+			: (mime.getType(filename) ?? 'application/octet-stream');
 	let range = /^bytes=(?:\d+-\d*|-\d+)$/.test(headers.range ?? '') ? headers.range : undefined;
 	try {
 		if (
