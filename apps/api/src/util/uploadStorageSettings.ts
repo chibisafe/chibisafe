@@ -83,6 +83,7 @@ export function patchUploadStorageSettings(patch: z.output<typeof uploadStorageP
 					.prepare(`
 				SELECT 1 FROM files WHERE path GLOB 's3/*'
 				UNION ALL SELECT 1 FROM media_cleanup WHERE path GLOB 's3/*'
+				UNION ALL SELECT 1 FROM upload_sessions WHERE s3_path IS NOT NULL
 				LIMIT 1
 			`)
 					.get();

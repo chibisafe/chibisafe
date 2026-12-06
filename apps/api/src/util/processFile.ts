@@ -172,6 +172,7 @@ export type FinalizeUploadResult =
 
 export async function finalizeUpload({
 	tempFilePath,
+	storedS3Path,
 	originalFilename,
 	source,
 	sourceCreator,
@@ -199,6 +200,7 @@ export async function finalizeUpload({
 	readonly originalFilename: string;
 	readonly tagId?: number | undefined;
 	readonly tempFilePath: string;
+	readonly storedS3Path?: string | undefined;
 	readonly userId?: number | undefined;
 }): Promise<FinalizeUploadResult> {
 	let fileSize: number;
@@ -250,12 +252,13 @@ export async function finalizeUpload({
 		const filename = `${identifier}${fileExtension}`;
 
 		using destination = reserveStoredPath(uuid, filename);
-		const storedPath = destination.path;
+		const storedPath = storedS3Path ?? destination.path;
 		const remote = isS3Path(storedPath);
 		if (!remote) await moveStoredFile(tempFilePath, `../../${storedPath}`);
 		let inserted: ReturnType<typeof insertFile>;
 		try {
-			if (remote) await uploadS3File({ source: tempFilePath, destination: storedPath, size: fileSize });
+			if (remote && !storedS3Path)
+				await uploadS3File({ source: tempFilePath, destination: storedPath, size: fileSize });
 			inserted = insertFile({
 				sessionUuid,
 				folderId,
@@ -278,8 +281,8 @@ export async function finalizeUpload({
 				sourcePublishedDate,
 			});
 		} catch (error) {
-			if (remote) db.insert(mediaCleanup).values({ path: storedPath }).onConflictDoNothing().run();
-			else await unlinkIfExists(`../../${storedPath}`);
+			if (remote && !storedS3Path) db.insert(mediaCleanup).values({ path: storedPath }).onConflictDoNothing().run();
+			if (!remote) await unlinkIfExists(`../../${storedPath}`);
 			throw error;
 		}
 

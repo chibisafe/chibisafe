@@ -1,13 +1,20 @@
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import {
+	AbortMultipartUploadCommand,
+	CompleteMultipartUploadCommand,
+	type CompletedPart,
+	CreateMultipartUploadCommand,
 	DeleteObjectsCommand,
 	GetObjectCommand,
 	HeadObjectCommand,
+	paginateListParts,
 	S3Client,
 	S3ServiceException,
+	UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { s3ObjectKeyPattern, type UploadStorageConfiguration } from '@/schemas/uploadStorage.ts';
 import { getUploadStorageSettings } from '@/util/uploadStorageSettings.ts';
 
@@ -89,6 +96,62 @@ export async function readS3File(path: string, range?: string) {
 export async function statS3File(path: string) {
 	const { client, object } = getObjectLocation(path);
 	return client.send(new HeadObjectCommand(object));
+}
+
+export async function beginS3Upload(path: string) {
+	const { client, object } = getObjectLocation(path);
+	const { UploadId } = await client.send(new CreateMultipartUploadCommand(object));
+	if (!UploadId) throw new Error('S3 did not return an upload ID');
+	return UploadId;
+}
+
+export async function signS3UploadPart({
+	path,
+	uploadId,
+	partNumber,
+	size,
+	expiresIn,
+}: {
+	path: string;
+	uploadId: string;
+	partNumber: number;
+	size: number;
+	expiresIn: number;
+}) {
+	const { client, object } = getObjectLocation(path);
+	return getSignedUrl(
+		client,
+		new UploadPartCommand({ ...object, UploadId: uploadId, PartNumber: partNumber, ContentLength: size }),
+		{
+			expiresIn,
+			signableHeaders: new Set(['content-length']),
+		},
+	);
+}
+
+export async function listS3UploadParts(path: string, uploadId: string) {
+	const { client, object } = getObjectLocation(path);
+	const parts = [];
+	for await (const response of paginateListParts({ client }, { ...object, UploadId: uploadId })) {
+		parts.push(...(response.Parts ?? []));
+	}
+	return parts;
+}
+
+export async function completeS3Upload(path: string, uploadId: string, parts: readonly CompletedPart[]) {
+	const { client, object } = getObjectLocation(path);
+	await client.send(
+		new CompleteMultipartUploadCommand({ ...object, UploadId: uploadId, MultipartUpload: { Parts: [...parts] } }),
+	);
+}
+
+export async function abortS3Upload(path: string, uploadId: string) {
+	const { client, object } = getObjectLocation(path);
+	try {
+		await client.send(new AbortMultipartUploadCommand({ ...object, UploadId: uploadId }));
+	} catch (error) {
+		if (!isS3Error(error, 404)) throw error;
+	}
 }
 
 export async function deleteS3Files(paths: readonly string[]) {

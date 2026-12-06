@@ -6,6 +6,10 @@ export const createUploadSessionBodySchema = strictObject({
 	filename: z.string().meta({ description: 'Original filename of the file being uploaded' }),
 	totalSize: z.number().int().positive().meta({ description: 'Total size of the file in bytes' }),
 	chunkSize: z.number().int().positive().meta({ description: 'Size of each chunk in bytes' }),
+	transport: z
+		.literal('api')
+		.optional()
+		.meta({ description: 'Send chunks through the API. S3 instances default to direct uploads.' }),
 	folderUuid: z.string().meta({ description: 'UUID of the folder to upload into' }).optional(),
 	tagUuid: z.string().meta({ description: 'UUID of the tag to associate with the upload' }).optional(),
 }).meta({
@@ -13,6 +17,7 @@ export const createUploadSessionBodySchema = strictObject({
 });
 
 export const createUploadSessionResponseSchema = strictObject({
+	transport: z.literal('s3').optional(),
 	sessionUuid: z.string().meta({ description: 'UUID of the upload session' }),
 	totalChunks: z.number().int().meta({ description: 'Total number of chunks expected' }),
 	expiresAt: z.string().meta({ description: 'ISO 8601 expiration timestamp for the session' }),
@@ -22,6 +27,7 @@ export const createUploadSessionResponseSchema = strictObject({
 });
 
 export const getUploadSessionResponseSchema = strictObject({
+	transport: z.literal('s3').optional(),
 	sessionUuid: z.string().meta({ description: 'UUID of the upload session' }),
 	status: z
 		.enum(['pending', 'assembling', 'completed', 'failed', 'expired'])
@@ -48,4 +54,8 @@ export const uploadSessionChunkBodySchema = strictObject({
 }).meta({
 	description: 'Body for uploading a chunk',
 	contentType: 'multipart/form-data',
+});
+
+export const uploadSessionPartResponseSchema = strictObject({ url: z.string() }).meta({
+	description: 'Temporary URL for uploading one part directly to S3',
 });

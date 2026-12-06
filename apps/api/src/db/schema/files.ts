@@ -117,6 +117,8 @@ export const uploadSessions = sqliteTable(
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		uuid: text('uuid').notNull().unique(),
 		user_id: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+		s3_path: text('s3_path'),
+		s3_upload_id: text('s3_upload_id'),
 		original_filename: text('original_filename').notNull(),
 		source: text('source'),
 		source_creator: text('source_creator'),
