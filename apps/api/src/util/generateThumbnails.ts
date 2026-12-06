@@ -19,10 +19,17 @@ const acquireThumbnail = createTaskLimiter({ concurrency: 2, maxQueued: 32 });
 const scale =
 	'scale=320:320:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int:out_range=pc';
 
-async function encodeThumbnail(inputPath: string, outputPath: string, format: 'webp' | 'webm', fromVideo: boolean) {
+async function encodeThumbnail(
+	inputPath: string,
+	outputPath: string,
+	format: 'webp' | 'webm',
+	mimeType: string,
+	fromVideo: boolean,
+) {
 	const video = format === 'webm';
 	const { exitCode } = await runFfmpeg({
 		inputPath,
+		mimeType,
 		outputArgs: [
 			...(video ? ['-t', '5', '-r', '24'] : []),
 			'-sws_flags',
@@ -47,26 +54,28 @@ async function encodeThumbnail(inputPath: string, outputPath: string, format: 'w
 	if (exitCode !== 0) throw new Error('Thumbnail encoder failed');
 }
 
+type ThumbnailOptions = {
+	readonly fileMetadataId?: number | undefined;
+	readonly filename: string;
+	readonly identifier: string;
+	readonly inputPath?: string | undefined;
+	readonly mimeType: string | null | undefined;
+};
+
 async function generateThumbnailFiles({
-	isVideoFile = false,
+	isVideoFile,
 	filename,
 	identifier,
 	fileMetadataId,
 	inputPath,
-}: {
-	readonly fileMetadataId?: number | undefined;
-	readonly filename: string;
-	readonly identifier: string;
-	readonly inputPath: string;
-	readonly isImageFile?: boolean | undefined;
-	readonly isVideoFile?: boolean | undefined;
-}) {
+	mimeType,
+}: ThumbnailOptions & { readonly inputPath: string; readonly mimeType: string; readonly isVideoFile: boolean }) {
 	try {
 		await using directory = await mkdtempDisposable('../../uploads/thumbnails/.preview-');
 		const still = { format: 'webp', source: join(directory.path, `${identifier}.webp`) } as const;
 		const motion = { format: 'webm', source: join(directory.path, `${identifier}.webm`) } as const;
 		const previews = isVideoFile ? [motion, still] : [still];
-		for (const { format, source } of previews) await encodeThumbnail(inputPath, source, format, isVideoFile);
+		for (const { format, source } of previews) await encodeThumbnail(inputPath, source, format, mimeType, isVideoFile);
 		if (fileMetadataId === undefined || !getAvailableMediaPath(filename)) return false;
 
 		const exifData = await exifTool.read((isVideoFile ? motion : still).source);
@@ -123,11 +132,7 @@ async function generateThumbnailFiles({
 }
 
 const active = new Map<number, Promise<boolean>>();
-export async function generateThumbnails(
-	options: Omit<Parameters<typeof generateThumbnailFiles>[0], 'inputPath'> & {
-		readonly inputPath?: string | undefined;
-	},
-): Promise<boolean> {
+export async function generateThumbnails(options: ThumbnailOptions): Promise<boolean> {
 	const id = options.fileMetadataId;
 	if (id !== undefined) {
 		const running = active.get(id);
@@ -139,7 +144,9 @@ export async function generateThumbnails(
 	const work = (async () => {
 		try {
 			const enabled = await getSetting('thumbnailGenerationEnabled');
-			if ((!options.isImageFile && !options.isVideoFile) || !enabled) {
+			const { mimeType } = options;
+			const isVideoFile = mimeType?.startsWith('video/') ?? false;
+			if (!mimeType || (!mimeType.startsWith('image/') && !isVideoFile) || !enabled) {
 				setStatus('skipped');
 				return false;
 			}
@@ -147,11 +154,11 @@ export async function generateThumbnails(
 			using _slot = await acquireThumbnail();
 			let generated: boolean;
 			if (options.inputPath) {
-				generated = await generateThumbnailFiles({ ...options, inputPath: options.inputPath });
+				generated = await generateThumbnailFiles({ ...options, mimeType, isVideoFile, inputPath: options.inputPath });
 			} else {
 				const stored = db.select({ path: files.path }).from(files).where(eq(files.filename, options.filename)).get();
 				await using staged = await stageStoredFile(stored?.path ?? `uploads/${options.filename}`);
-				generated = await generateThumbnailFiles({ ...options, inputPath: staged.path });
+				generated = await generateThumbnailFiles({ ...options, mimeType, isVideoFile, inputPath: staged.path });
 			}
 			setStatus(generated ? 'completed' : 'failed');
 			return generated;

@@ -19,19 +19,24 @@ afterAll(async () => {
 test.skipIf(!available)('converts real images and videos with the restricted media policy', async () => {
 	for (const extension of ['png', 'jpg', 'webp', 'gif', 'mp4']) {
 		const inputPath = join(directory, `input.${extension}`);
+		const jpeg = extension === 'jpg';
 		await execa('ffmpeg', [
 			'-y',
 			'-nostdin',
 			'-f',
 			'lavfi',
 			'-i',
-			'color=c=red:s=32x32:d=0.3',
+			jpeg ? 'testsrc2=s=640x480:d=0.3' : 'color=c=red:s=32x32:d=0.3',
 			'-frames:v',
 			'1',
 			inputPath,
 		]);
 		const outputPath = join(directory, `${extension}.webp`);
-		await runFfmpeg({ inputPath, outputArgs: ['-frames:v', '1', '-c:v', 'libwebp', outputPath] });
+		await runFfmpeg({
+			inputPath,
+			mimeType: jpeg ? 'image/jpeg' : undefined,
+			outputArgs: ['-frames:v', '1', '-c:v', 'libwebp', outputPath],
+		});
 		expect((await readFile(outputPath)).subarray(0, 4).toString()).toBe('RIFF');
 	}
 });

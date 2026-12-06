@@ -4,7 +4,15 @@ import { execa } from 'execa';
 const formats =
 	'mov,matroska,avi,asf,flv,mpeg,mpegts,ogg,gif,apng,png_pipe,jpeg_pipe,webp_pipe,bmp_pipe,tiff_pipe,ico,jpegxl_pipe';
 
-export async function runFfmpeg({ inputPath, outputArgs }: { inputPath: string; outputArgs: string[] }) {
+export async function runFfmpeg({
+	inputPath,
+	mimeType,
+	outputArgs,
+}: {
+	inputPath: string;
+	mimeType?: string | null | undefined;
+	outputArgs: string[];
+}) {
 	return execa(
 		'ffmpeg',
 		[
@@ -27,6 +35,8 @@ export async function runFfmpeg({ inputPath, outputArgs }: { inputPath: string; 
 			'2',
 			'-max_pixels',
 			'40000000',
+			// FFmpeg may prefer the image2 sequence demuxer when probing a JPEG by filename.
+			...(mimeType === 'image/jpeg' ? ['-f', 'jpeg_pipe'] : []),
 			'-i',
 			inputPath,
 			'-threads',
