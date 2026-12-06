@@ -1,7 +1,5 @@
 import { unlinkSync } from 'node:fs';
-
 import { eq, isNull, and, sql } from 'drizzle-orm';
-
 import { db } from '@/db/db.ts';
 import { fileMetadata, files, mediaCleanup, quarantineFiles } from '@/db/schema/files.ts';
 import { logger } from '@/logger.ts';

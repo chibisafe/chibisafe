@@ -14,7 +14,6 @@ import {
 	serializerCompiler,
 	validatorCompiler,
 } from 'fastify-zod-openapi';
-
 import { db } from '@/db/db.ts';
 import { logger } from '@/logger.ts';
 import { oauthChallenge } from '@/mcp/authorization.ts';
@@ -26,8 +25,8 @@ import { ADMIN_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/util/cookie.ts
 import { exifTool } from '@/util/exifTool.ts';
 import { canPreviewVideo, getAvailableMediaPath, retryMediaCleanup } from '@/util/mediaAvailability.ts';
 import { mediaRoutes } from '@/util/mediaRoutes.ts';
-import { getTrustedOrigins, isTrustedOrigin } from '@/util/trustedOrigins.ts';
 import { getTrustProxy } from '@/util/trustProxy.ts';
+import { getTrustedOrigins, isTrustedOrigin } from '@/util/trustedOrigins.ts';
 import { getUploadStorageSettings } from '@/util/uploadStorageSettings.ts';
 
 export async function buildApp(): Promise<ApiApp> {

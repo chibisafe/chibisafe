@@ -2,11 +2,9 @@ import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-
 import staticPlugin from '@fastify/static';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import mime from 'mime';
-
 import { isS3Error, isS3Path, readS3File, statS3File } from '@/util/s3Storage.ts';
 
 const mediaFilename = /^([A-Za-z0-9_-]+)\.[A-Za-z0-9]+$/;
