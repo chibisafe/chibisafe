@@ -60,6 +60,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					setting: 'uploadStorage',
 					mode: update.mode,
 					bucket: update.bucket,
+					storeThumbnails: update.storeThumbnails,
 					credentialsUpdated: update.credentialsUpdated,
 				},
 			});

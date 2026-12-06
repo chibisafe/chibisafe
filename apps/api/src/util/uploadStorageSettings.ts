@@ -9,7 +9,14 @@ import {
 
 const storageSetting = 'uploadStorage';
 const storedSchema = z.object({ value: uploadStorageConfigurationSchema });
-const s3Defaults = { region: 'us-east-1', endpoint: null, forcePathStyle: false, prefix: '', credentials: null };
+const s3Defaults = {
+	region: 'us-east-1',
+	endpoint: null,
+	forcePathStyle: false,
+	prefix: '',
+	credentials: null,
+	storeThumbnails: false,
+};
 
 let selectSetting: ReturnType<typeof prepareSettingRead> | undefined;
 let cached: { row: unknown; configuration: UploadStorageConfiguration; source: 'environment' | 'api' } | undefined;
@@ -32,6 +39,10 @@ function environmentConfiguration() {
 					region: process.env.AWS_REGION ?? s3Defaults.region,
 					endpoint: endpoint?.length ? endpoint : null,
 					forcePathStyle: z.enum(['true', 'false']).default('false').parse(process.env.S3_FORCE_PATH_STYLE) === 'true',
+					storeThumbnails: z
+						.stringbool({ truthy: ['true'], falsy: ['false'] })
+						.default(false)
+						.parse(process.env.S3_STORE_THUMBNAILS),
 					prefix: (process.env.S3_PREFIX ?? '').replaceAll(/^\/+|\/+$/g, ''),
 				}
 			: null,
@@ -82,6 +93,7 @@ export function patchUploadStorageSettings(patch: z.output<typeof uploadStorageP
 				const inUse = db.$client
 					.prepare(`
 				SELECT 1 FROM files WHERE path GLOB 's3/*'
+				UNION ALL SELECT 1 FROM file_metadata WHERE s3_thumbnail_base IS NOT NULL
 				UNION ALL SELECT 1 FROM media_cleanup WHERE path GLOB 's3/*'
 				UNION ALL SELECT 1 FROM upload_sessions WHERE s3_path IS NOT NULL
 				LIMIT 1
@@ -113,6 +125,7 @@ export function patchUploadStorageSettings(patch: z.output<typeof uploadStorageP
 				status: 204,
 				mode: next.mode,
 				bucket: next.s3?.bucket ?? null,
+				storeThumbnails: next.s3?.storeThumbnails ?? false,
 				credentialsUpdated:
 					patch.s3?.credentials !== undefined || (patch.s3 === null && Boolean(current.s3?.credentials)),
 			} as const;

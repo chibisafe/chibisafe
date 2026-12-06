@@ -23,7 +23,11 @@ const s3ConnectionSchema = strictObject({
 	prefix: z.string().regex(prefixPattern, 'Invalid S3 object prefix'),
 });
 
-const s3ConfigurationSchema = s3ConnectionSchema.extend({ credentials: credentialsSchema.nullable() });
+const s3SettingsSchema = s3ConnectionSchema.extend({
+	credentials: credentialsSchema.nullable(),
+	storeThumbnails: z.boolean(),
+});
+const s3ConfigurationSchema = s3SettingsSchema.extend({ storeThumbnails: z.boolean().default(false) });
 export const uploadStorageConfigurationSchema = z.discriminatedUnion('mode', [
 	strictObject({ mode: z.literal('local'), s3: s3ConfigurationSchema.nullable() }),
 	strictObject({ mode: z.literal('s3'), s3: s3ConfigurationSchema }),
@@ -33,11 +37,11 @@ export type UploadStorageConfiguration = z.output<typeof uploadStorageConfigurat
 
 export const uploadStoragePatchSchema = strictObject({
 	mode: uploadStorageModeSchema.optional(),
-	s3: s3ConfigurationSchema.partial().nullable().optional(),
+	s3: s3SettingsSchema.partial().nullable().optional(),
 });
 
 export const uploadStorageResponseSchema = strictObject({
 	mode: uploadStorageModeSchema,
 	source: z.enum(['environment', 'api']),
-	s3: s3ConnectionSchema.extend({ credentialSource: z.enum(['aws', 'api']) }).nullable(),
+	s3: s3ConnectionSchema.extend({ credentialSource: z.enum(['aws', 'api']), storeThumbnails: z.boolean() }).nullable(),
 });

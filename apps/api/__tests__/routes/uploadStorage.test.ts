@@ -42,8 +42,11 @@ test('configures storage through the admin API and protects credentials and the 
 		expect(active.json()).toMatchObject({
 			mode: 's3',
 			source: 'api',
-			s3: { bucket: 'files', endpoint, credentialSource: 'api' },
+			s3: { bucket: 'files', endpoint, credentialSource: 'api', storeThumbnails: false },
 		});
+		expect((await patch({ s3: { storeThumbnails: true } })).statusCode).toBe(204);
+		expect((await patch({ s3: { prefix: 'uploads' } })).statusCode).toBe(204);
+		expect((await get()).json().s3).toMatchObject({ storeThumbnails: true, prefix: 'uploads' });
 		expect(active.json().s3).not.toHaveProperty('credentials');
 		expect(active.headers['cache-control']).toContain('no-store');
 		expect((await app.inject({ url: '/api/v1/settings', headers })).json()).not.toHaveProperty('uploadStorage');
@@ -53,7 +56,7 @@ test('configures storage through the admin API and protects credentials and the 
 		}
 		{
 			using pending = reserveStoredPath('pending', 'test.txt');
-			expect(pending.path).toBe('s3/pending/test.txt');
+			expect(pending.path).toBe('s3/uploads/pending/test.txt');
 			expect((await patch({ s3: { bucket: 'other' } })).statusCode).toBe(409);
 		}
 		db.insert(files)

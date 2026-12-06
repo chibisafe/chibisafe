@@ -292,29 +292,41 @@ test('streams S3 media with byte ranges, validators, and the same quarantine che
 	}
 });
 
-test('video previews also require the S3 original to exist', async () => {
+test.each(['local', 's3'])('video previews in %s storage require the S3 original to exist', async (storage) => {
 	const root = await mkdtemp(join(tmpdir(), 'chibisafe-video-preview-s3-'));
 	const app = fastify();
 	const path = 's3/test/sample.mp4';
+	const thumbnail = storage === 's3' ? 's3/test/thumbnails/sample.webp' : 'uploads/thumbnails/sample.webp';
 	const stat = vi.mocked(statS3File).mockResolvedValue({ $metadata: {}, ContentLength: 100 });
+	const read = vi.mocked(readS3File).mockResolvedValue({
+		$metadata: {},
+		body: Readable.from(['S3 video thumbnail']),
+	});
 	try {
 		await mkdir(join(root, 'thumbnails'));
-		await writeFile(join(root, 'thumbnails', 'sample.webp'), 'S3 video thumbnail');
+		if (storage === 'local') await writeFile(join(root, 'thumbnails', 'sample.webp'), 'S3 video thumbnail');
 		await registerMedia(app, root, {
-			getPath: (name) => (name === 'sample.mp4' ? path : undefined),
+			getPath: (name) => {
+				if (name === 'sample.mp4') return path;
+				if (name === 'thumbnails/sample.webp') return thumbnail;
+				return undefined;
+			},
 			canPreviewVideo: () => true,
 		});
-		const url = '/api/media/video-previews/sample.mp4';
+		const url = '/api/media/video-previews/sample.mp4?preview=pdf';
 		const available = await app.inject({ url });
 		expect(available.statusCode).toBe(200);
+		expect(available.headers['content-type']).toBe('image/webp');
 		expect(available.body).toBe('S3 video thumbnail');
 		expect(stat).toHaveBeenCalledWith(path);
+		if (storage === 's3') expect(read).toHaveBeenCalledWith(thumbnail, undefined);
 		stat.mockRejectedValueOnce(
 			new S3ServiceException({ name: 'NotFound', $fault: 'client', $metadata: { httpStatusCode: 404 } }),
 		);
 		expect((await app.inject({ url })).statusCode).toBe(404);
 	} finally {
 		stat.mockRestore();
+		read.mockRestore();
 		await app.close();
 		await rm(root, { recursive: true, force: true });
 	}
