@@ -5,21 +5,79 @@ on:
     branches: [master]
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag to build (for example, v7.0.0)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: publish-${{ github.ref }}
+  group: publish-${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+
+env:
+  DOCKER_HUB_IMAGE: docker.io/chibisafe/chibisafe
+  GHCR_IMAGE: ghcr.io/chibisafe/chibisafe
 
 jobs:
-  checks:
+  prepare:
     if: github.repository == 'chibisafe/chibisafe'
-    uses: ./.github/workflows/ci.yml
-
-  publish:
-    needs: checks
     runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.tag.outputs.image_tag }}
+      release_tag: ${{ steps.tag.outputs.release_tag }}
+      revision: ${{ steps.release.outputs.commit || github.sha }}
+    steps:
+      - name: Select image tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+        run: |
+          tag=${RELEASE_TAG:-dev}
+          if [[ ! "$tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::The release tag is not a valid container image tag."
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ -z "$RELEASE_TAG" ]] || [[ $(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft) != false ]]; then
+              echo "::error::Select an existing published release."
+              exit 1
+            fi
+          fi
+          echo "image_tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve existing release commit
+        id: release
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.release_tag }}
+          persist-credentials: false
+
+  checks:
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    with:
+      revision: ${{ needs.prepare.outputs.revision }}
+
+  build:
+    name: Build ${{ matrix.arch }} image
+    needs: [prepare, checks]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     permissions:
       contents: read
       packages: write
@@ -27,68 +85,101 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.prepare.outputs.revision }}
           persist-credentials: false
 
-      - name: Select image tag
-        id: tag
-        shell: bash
-        run: |
-          tag=dev
-          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
-            tag="$GITHUB_REF_NAME"
-          fi
-          if [[ ! "$tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
-            echo "::error::The release tag is not a valid container image tag."
-            exit 1
-          fi
-          echo "value=$tag" >> "$GITHUB_OUTPUT"
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-
-      - name: Set up Buildx
+      - &setup-buildx
+        name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Log in to Docker Hub
+      - &docker-hub-login
+        name: Log in to Docker Hub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Log in to GitHub Container Registry
+      - &ghcr-login
+        name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and publish
+      - name: Build and push by digest
+        id: image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/${{ matrix.arch }}
           pull: true
-          push: true
-          tags: |
-            chibisafe/chibisafe:${{ steps.tag.outputs.value }}
-            ghcr.io/chibisafe/chibisafe:${{ steps.tag.outputs.value }}
+          outputs: type=image,"name=${{ env.DOCKER_HUB_IMAGE }},${{ env.GHCR_IMAGE }}",push-by-digest=true,name-canonical=true,push=true
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.revision }}
+
+      - name: Record image digest
+        env:
+          ARCH: ${{ matrix.arch }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/image-digests"
+          printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/image-digests/$ARCH"
+
+      - name: Upload image digest
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: image-digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/image-digests/${{ matrix.arch }}
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download image digests
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: image-digest-*
+          path: ${{ runner.temp }}/image-digests
+          merge-multiple: true
+
+      - *setup-buildx
+      - *docker-hub-login
+      - *ghcr-login
+
+      - name: Publish multi-platform image
+        env:
+          IMAGE_TAG: ${{ needs.prepare.outputs.image_tag }}
+        run: |
+          amd64_digest=$(cat "$RUNNER_TEMP/image-digests/amd64")
+          arm64_digest=$(cat "$RUNNER_TEMP/image-digests/arm64")
+          for image in "$DOCKER_HUB_IMAGE" "$GHCR_IMAGE"; do
+            docker buildx imagetools create \
+              --tag "$image:$IMAGE_TAG" \
+              "$image@$amd64_digest" \
+              "$image@$arm64_digest"
+          done
 
   openapi:
-    if: github.event_name == 'release'
-    needs: publish
+    if: needs.prepare.outputs.release_tag != ''
+    needs: [prepare, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       VP_GIT_HOOKS: '0'
     steps:
-      - name: Checkout release tag
+      - name: Checkout release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.prepare.outputs.revision }}
           persist-credentials: false
 
       - name: Set up Node.js
@@ -111,8 +202,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
         run: |
-          has_schema=$(gh release view "$GITHUB_REF_NAME" --json assets --jq 'any(.assets[]; .name == "openapi.json")')
+          has_schema=$(gh release view "$RELEASE_TAG" --json assets --jq 'any(.assets[]; .name == "openapi.json")')
           if [[ "$has_schema" == false ]]; then
-            gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/openapi.json"
+            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/openapi.json"
           fi
