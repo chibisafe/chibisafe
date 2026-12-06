@@ -146,6 +146,10 @@ test('guest transfers use multipart, keep anonymous ownership, and return the pu
 	const progress: number[] = [];
 	const result = await transferGuestUpload({
 		files: [new File(['file data'], 'guest.txt')],
+		destination: {},
+		chunkSize: 4,
+		onSession: () => assert.fail('Small guest uploads use multipart'),
+		onAssembling: () => assert.fail('Small guest uploads do not need assembly'),
 		signal: new AbortController().signal,
 		onProgress: update => progress.push(update.transferredPercent)
 	});
@@ -161,11 +165,65 @@ test('an upload toggle change gives guests an actionable error on the homepage',
 	await assert.rejects(
 		transferGuestUpload({
 			files: [new File(['file data'], 'guest.txt')],
+			destination: {},
+			chunkSize: 4,
+			onSession: () => assert.fail('Small guest uploads use multipart'),
+			onAssembling: () => assert.fail('Small guest uploads do not need assembly'),
 			signal: new AbortController().signal,
 			onProgress: () => {}
 		}),
 		/Guest uploads are unavailable. Sign in to upload./
 	);
+});
+
+test('large guest uploads use a token for chunks and return the completed file link', async () => {
+	FakeXHR.status = 204;
+	const token = 'a'.repeat(64);
+	const chunkSize = 8 * 1024 * 1024;
+	const chunk = new Blob([new Uint8Array(chunkSize)]);
+	const file = new File(
+		Array.from({ length: 12 }, () => chunk),
+		'large.txt'
+	);
+	const requests: string[] = [];
+	const descriptor = { sessionUuid: 'guest-session', totalChunks: 12, expiresAt: '2099-01-01T00:00:00Z' };
+	const client = createClient<paths>({
+		baseUrl: 'https://fixture.test',
+		fetch: async request => {
+			requests.push(request.method);
+			assert.equal(request.headers.get('x-files-user'), 'anonymous');
+			if (request.method === 'POST') {
+				assert.equal(request.headers.get('x-upload-session-token'), null);
+				assert.deepEqual(await request.json(), { filename: file.name, totalSize: file.size, chunkSize });
+				return Response.json({ ...descriptor, sessionToken: token }, { status: 201 });
+			}
+			assert.equal(request.headers.get('x-upload-session-token'), token);
+			return Response.json({
+				...descriptor,
+				status: 'completed',
+				receivedChunks: [],
+				result: { uuid: 'guest-file', identifier: 'stored', filename: 'stored.txt' }
+			});
+		}
+	});
+	const result = await transferGuestUpload({
+		files: [file],
+		destination: {},
+		chunkSize,
+		client,
+		signal: new AbortController().signal,
+		onSession: session => assert.deepEqual(session, { ...descriptor, sessionToken: token }),
+		onProgress: () => {},
+		onAssembling: () => {}
+	});
+	assert.deepEqual(requests, ['POST', 'GET']);
+	assert.equal(FakeXHR.instances.length, 12);
+	for (const [index, xhr] of FakeXHR.instances.entries()) {
+		assert.equal(xhr.url, `/api/v1/upload-sessions/guest-session/chunks/${index}`);
+		assert.equal(xhr.headers['x-upload-session-token'], token);
+		assert.equal(xhr.headers['x-files-user'], 'anonymous');
+	}
+	assert.deepEqual(result, { fileUuid: 'guest-file', storedFilename: 'stored.txt' });
 });
 
 test('session resume skips received chunks and sends only the missing byte range', async () => {

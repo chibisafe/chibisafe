@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_default/_dashboard/folders/$uuid')({
 				filesQueryOptions(
 					context.viewer!.uuid,
 					{
-						...galleryFileSearch(deps),
+						...galleryFileSearch(deps, params.uuid),
 						folderUuid: params.uuid
 					},
 					(deps.page ?? 1) - 1

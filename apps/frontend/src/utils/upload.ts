@@ -1,4 +1,4 @@
-import { openAPIClient } from '@/lib/openAPIClient';
+import { openAPIClient, publicAPIClient } from '@/lib/openAPIClient';
 import { expireBrowserSession } from '@/utils/sessionExpiry';
 import { SessionExpiredError } from '@/utils/sessionQueries';
 import { type UploadProgress, createUploadProgress } from './uploadProgress';
@@ -6,11 +6,16 @@ import { parseDirectUpload } from './uploadResult';
 
 // Session creation accepts a positive client-selected chunk size in bytes.
 export const DEFAULT_UPLOAD_CHUNK_SIZE = 90 * 1024 * 1024;
-// Match the API's multipart limit. Guest uploads use the whole-file endpoint.
-export const GUEST_UPLOAD_MAX_SIZE = 90 * 1024 * 1024;
+const DIRECT_GUEST_UPLOAD_LIMIT = 90 * 1024 * 1024;
+const GUEST_CHUNK_SIZE = 8 * 1024 * 1024;
 
 export type UploadDestination = { folderUuid?: string; tagUuid?: string };
-export type UploadSessionDescriptor = { sessionUuid: string; totalChunks: number; expiresAt: string };
+export type UploadSessionDescriptor = {
+	sessionUuid: string;
+	sessionToken?: string;
+	totalChunks: number;
+	expiresAt: string;
+};
 export type { UploadProgress } from './uploadProgress';
 
 export function chunkRanges(size: number, chunkSize: number) {
@@ -101,37 +106,59 @@ export function sendMultipart({
 	});
 }
 
-export async function transferGuestUpload({
-	files: [file],
-	signal,
-	onProgress
-}: Pick<Parameters<typeof transferUpload>[0], 'files' | 'signal' | 'onProgress'>) {
-	if (!file) throw new Error('Choose a file.');
-	const body = new FormData();
-	body.append('file', file, file.name);
-	const progress = createUploadProgress(file.size, onProgress);
-	const response = await sendMultipart({
-		url: '/api/v1/upload',
-		method: 'POST',
-		body,
+export function guestUploadHeaders(token?: string) {
+	return { 'x-files-user': 'anonymous', ...(token ? { 'x-upload-session-token': token } : {}) };
+}
+
+export async function transferGuestUpload(options: Parameters<typeof transferUpload>[0]) {
+	const {
+		files: [file],
 		signal,
-		// Same-origin XHR sends cookies. Reject a stale guest picker if an account has since signed in.
-		headers: { 'x-files-user': 'anonymous' },
-		requiresSession: false,
-		onProgress: (loaded, total) => progress(0, (file.size * loaded) / total)
-	}).catch(error => {
+		onProgress
+	} = options;
+	if (!file) throw new Error('Choose a file.');
+	try {
+		if (file.size >= DIRECT_GUEST_UPLOAD_LIMIT) {
+			const result = await transferUpload({
+				...options,
+				destination: {},
+				chunkSize: GUEST_CHUNK_SIZE,
+				guest: true
+			});
+			if (!result) throw new Error('The server did not return a link for this upload.');
+			return result;
+		}
+		const body = new FormData();
+		body.append('file', file, file.name);
+		const progress = createUploadProgress(file.size, onProgress);
+		const response = await sendMultipart({
+			url: '/api/v1/upload',
+			method: 'POST',
+			body,
+			signal,
+			headers: guestUploadHeaders(),
+			requiresSession: false,
+			onProgress: (loaded, total) => progress(0, (file.size * loaded) / total)
+		});
+		const result = parseDirectUpload(response);
+		if (!result) throw new Error('The server did not return a link for this upload.');
+		return result;
+	} catch (error) {
 		if (error instanceof UploadRequestError && error.status === 401)
 			throw new Error('Guest uploads are unavailable. Sign in to upload.');
 		throw error;
-	});
-	const result = parseDirectUpload(response);
-	if (!result) throw new Error('The server did not return a link for this upload.');
-	return result;
+	}
 }
 
-export async function readUploadSession(uuid: string, signal?: AbortSignal, client = openAPIClient) {
+export async function readUploadSession(
+	uuid: string,
+	signal?: AbortSignal,
+	client = openAPIClient,
+	sessionToken?: string
+) {
 	const { data, error, response } = await client.GET('/api/v1/upload-sessions/{uuid}', {
 		params: { path: { uuid } },
+		headers: sessionToken ? guestUploadHeaders(sessionToken) : undefined,
 		signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)])
 	});
 	if (error || !data)
@@ -144,16 +171,20 @@ export async function transferUpload({
 	destination,
 	chunkSize,
 	sessionUuid,
+	sessionToken,
+	guest = false,
 	signal,
 	onSession,
 	onProgress,
 	onAssembling,
-	client = openAPIClient
+	client = guest ? publicAPIClient : openAPIClient
 }: {
 	files: File[];
 	destination: UploadDestination;
 	chunkSize: number;
 	sessionUuid?: string;
+	sessionToken?: string;
+	guest?: boolean;
 	signal: AbortSignal;
 	onSession: (session: UploadSessionDescriptor) => void;
 	onProgress: (progress: UploadProgress) => void;
@@ -185,22 +216,27 @@ export async function transferUpload({
 	if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('Invalid upload chunk size.');
 	const totalChunks = Math.ceil(file.size / chunkSize);
 	let uuid = sessionUuid;
+	let token = sessionToken;
+	if (guest && uuid && !token) throw new Error('The guest upload token is missing. Start again.');
 	let session: Awaited<ReturnType<typeof readUploadSession>>;
 	if (!uuid) {
 		const { data, error, response } = await client.POST('/api/v1/upload-sessions', {
 			body: { filename: file.name, totalSize: file.size, chunkSize, ...destination },
+			headers: guest ? guestUploadHeaders() : undefined,
 			signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)])
 		});
 		if (error || !data)
 			throw new UploadRequestError(error?.message ?? 'Unable to create upload session.', response.status);
 		uuid = data.sessionUuid;
+		token = data.sessionToken;
+		if (guest && !token) throw new Error('The server did not return a guest upload token.');
 		onSession(data);
 		session = { ...data, status: 'pending', receivedChunks: [] };
 	} else {
-		session = await readUploadSession(uuid, signal, client);
-		onSession(session);
+		session = await readUploadSession(uuid, signal, client, token);
+		onSession({ ...session, sessionToken: token });
 	}
-	if (session.status === 'completed') return;
+	if (session.status === 'completed') return parseDirectUpload(session.result);
 	if (session.totalChunks !== totalChunks)
 		throw new Error('The saved chunk size does not match this session. Start again.');
 	if (session.status === 'failed' || session.status === 'expired')
@@ -225,6 +261,8 @@ export async function transferUpload({
 					body,
 					signal,
 					expectedStatus: 204,
+					headers: guest ? guestUploadHeaders(token) : undefined,
+					requiresSession: !guest,
 					onProgress: (loaded, total) =>
 						progress(uploaded, uploaded + (end - start) * Math.min(1, loaded / total))
 				});
@@ -232,8 +270,8 @@ export async function transferUpload({
 				signal.throwIfAborted();
 				if (error instanceof SessionExpiredError) throw error;
 				// A lost response may mean the chunk committed, or final assembly already started.
-				const latest = await readUploadSession(uuid, signal, client);
-				if (latest.status === 'completed') return;
+				const latest = await readUploadSession(uuid, signal, client, token);
+				if (latest.status === 'completed') return parseDirectUpload(latest.result);
 				if (latest.status === 'failed' || latest.status === 'expired')
 					throw new Error(`Upload session ${latest.status}.`);
 				if (latest.status === 'assembling') {
@@ -266,12 +304,12 @@ export async function transferUpload({
 			else signal.addEventListener('abort', abort, { once: true });
 		});
 		try {
-			session = await readUploadSession(uuid, signal, client);
+			session = await readUploadSession(uuid, signal, client, token);
 			pollFailures = 0;
 			onAssembling();
 		} catch (error) {
 			signal.throwIfAborted();
-			if (error instanceof SessionExpiredError) throw error;
+			if (!isRetryableUploadError(error)) throw error;
 			pollFailures++;
 			onAssembling('Unable to check processing status. Checking again automatically…');
 			continue;
@@ -279,6 +317,7 @@ export async function transferUpload({
 		if (session.status === 'failed' || session.status === 'expired')
 			throw new Error(`Upload session ${session.status}.`);
 	}
+	return parseDirectUpload(session.result);
 }
 
 export class UploadRequestError extends Error {

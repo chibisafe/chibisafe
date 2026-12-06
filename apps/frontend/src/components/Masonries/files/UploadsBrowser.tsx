@@ -36,7 +36,7 @@ export function UploadsBrowser({
 	readonly title?: string;
 }) {
 	const { search: gallery, page, updateSearch, setPage } = useGallerySearch();
-	const filters = galleryFileFilters(gallery);
+	const filters = galleryFileFilters(gallery, folderUuid);
 	const tags = gallery.tags?.split(',').filter(Boolean) ?? [];
 	const sort = gallery.sort ?? 'newest';
 	const view = gallery.view ?? 'masonry';
@@ -49,7 +49,11 @@ export function UploadsBrowser({
 	const setFilters = (value: FileFiltersValue) => updateSearch(galleryFilterSearch(value));
 	const user = useViewer();
 	const { data, isPending, isError, refetch } = useQuery(
-		filesQueryOptions(user!.uuid, { ...galleryFileSearch(gallery), folderUuid, scopeTagUuid: tagUuid }, page)
+		filesQueryOptions(
+			user!.uuid,
+			{ ...galleryFileSearch(gallery, folderUuid), folderUuid, scopeTagUuid: tagUuid },
+			page
+		)
 	);
 	const isFiltered = Boolean(gallery.search || tags.length || hasFileFilters(filters));
 	const isSearching = isSearchPending || isPending;
@@ -84,7 +88,7 @@ export function UploadsBrowser({
 					view={view}
 					onViewChange={view => updateSearch({ view, page: gallery.page }, true)}
 				>
-					<FileFilters value={filters} onChange={setFilters} />
+					<FileFilters value={filters} showFolderFilter={!folderUuid} onChange={setFilters} />
 					<TagFilter
 						selected={tags}
 						onChange={value => updateSearch({ tags: value.join(',') || undefined })}

@@ -1,7 +1,7 @@
 import { createReadStream, createWriteStream } from 'node:fs';
 import { rm, stat, unlink } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { finished, pipeline } from 'node:stream/promises';
+import { pipeline } from 'node:stream/promises';
 import { and, eq, sql } from 'drizzle-orm';
 import type { FileTypeResult } from 'file-type';
 import { fileTypeFromFile } from 'file-type';
@@ -137,16 +137,17 @@ export async function assembleChunks({
 	readonly uuid: string;
 }): Promise<string> {
 	const combinedPath = `../../uploads/chunks/${uuid}/assembled.tmp`;
-	const combinedStream = createWriteStream(combinedPath);
+	async function* readChunks() {
+		for (let index = startIndex; index <= endIndex; index++) {
+			yield* createReadStream(`../../uploads/chunks/${uuid}/${index}`);
+		}
+	}
 
 	try {
-		for (let idx = startIndex; idx <= endIndex; idx++) {
-			await pipeline(createReadStream(`../../uploads/chunks/${uuid}/${idx}`), combinedStream, { end: false });
-		}
-		combinedStream.end();
-		await finished(combinedStream);
-	} finally {
-		combinedStream.destroy();
+		await pipeline(readChunks(), createWriteStream(combinedPath));
+	} catch (error) {
+		await unlinkIfExists(combinedPath).catch(() => {});
+		throw error;
 	}
 
 	return combinedPath;

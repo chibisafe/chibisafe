@@ -1,8 +1,10 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, stat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { and, count, eq, lt } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
+import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZodOpenApi, FastifyZodOpenApiSchema } from 'fastify-zod-openapi';
 import { ulid } from 'ulid';
 import { db } from '@/db/db.ts';
@@ -17,6 +19,7 @@ import {
 	getUploadSessionResponseSchema,
 	uploadSessionChunkBodySchema,
 	uploadSessionChunkParamsSchema,
+	uploadSessionHeadersSchema,
 	uploadSessionParamsSchema,
 } from '@/schemas/uploadSessions.ts';
 import { noContentResponse } from '@/schemas/zod.ts';
@@ -41,10 +44,35 @@ import { getUserFileStats } from '@/util/userFileStats.ts';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1_000; // 24 hours
 const MAX_CHUNK_SIZE = 90 * 1_024 * 1_024;
 
+const hashSessionToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+function findSession(uuid: string, request: FastifyRequest) {
+	const token = request.headers['x-upload-session-token'];
+	const owner = request.userId
+		? eq(uploadSessions.user_id, request.userId)
+		: typeof token === 'string'
+			? and(
+					isNull(uploadSessions.user_id),
+					eq(uploadSessions.anonymous_token_hash, hashSessionToken(token)),
+					gt(uploadSessions.expires_at, new Date()),
+				)
+			: null;
+	if (!owner) return undefined;
+	return db
+		.select()
+		.from(uploadSessions)
+		.where(and(eq(uploadSessions.uuid, uuid), owner))
+		.get();
+}
+
+async function canUpload({ userId, permissions }: FastifyRequest) {
+	return userId ? Boolean(permissions?.canUploadFiles) : getSetting('anonymousUploadsEnabled');
+}
+
 const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 	const writing = new Set<string>();
 	await app.register(ipBanMiddleware);
-	await app.register(authMiddleware);
+	await app.register(authMiddleware, { passThrough: true });
 
 	await app.register(cronMiddleware, {
 		name: 'cleanupExpiredUploadSessions',
@@ -75,7 +103,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			} satisfies FastifyZodOpenApiSchema,
 		},
 		async (request, reply) => {
-			const { userId, permissions } = request;
+			const { userId } = request;
 			const {
 				filename,
 				totalSize,
@@ -89,7 +117,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				sourceNotes,
 				sourcePublishedDate,
 			} = request.body;
-			if (!permissions?.canUploadFiles) return reply.status(401).send({ message: 'Unauthorized' });
+			if (!(await canUpload(request))) return reply.status(401).send({ message: 'Unauthorized' });
 			if (chunkSize > MAX_CHUNK_SIZE)
 				return reply.status(400).send({ message: 'Chunk size exceeds the maximum allowed size' });
 
@@ -122,25 +150,26 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			const totalChunks = Math.ceil(totalSize / chunkSize);
 			if (totalChunks > 10_000) return reply.status(400).send({ message: 'Too many chunks' });
 			const sessionUuid = ulid();
+			const sessionToken = userId ? undefined : randomBytes(32).toString('hex');
 			const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
 			const reserved = db.transaction(
 				(tx) => {
-					if (!userId) return false;
-					const owner = uploadReservations(userId);
+					const owner = uploadReservations(userId ?? null);
 					const global = uploadReservations();
-					const quota = getUserAuthorization(userId).storageQuota;
+					const quota = userId ? getUserAuthorization(userId).storageQuota : -1;
 					if (
 						owner.sessions >= 8 ||
 						global.sessions >= 64 ||
 						global.bytes + totalSize > maxSize * 8 ||
-						(quota >= 0 && getUserFileStats(userId).storageQuotaUsed + owner.bytes + totalSize > quota)
+						(userId && quota >= 0 && getUserFileStats(userId).storageQuotaUsed + owner.bytes + totalSize > quota)
 					)
 						return false;
 					tx.insert(uploadSessions)
 						.values({
 							uuid: sessionUuid,
 							user_id: userId ?? null,
+							anonymous_token_hash: sessionToken ? hashSessionToken(sessionToken) : null,
 							original_filename: filename,
 							source,
 							source_creator: sourceCreator,
@@ -170,8 +199,10 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				throw error;
 			}
 
+			applyPrivateNoStoreHeaders(reply);
 			return reply.status(201).send({
 				sessionUuid,
+				sessionToken,
 				totalChunks,
 				expiresAt: expiresAt.toISOString(),
 			});
@@ -183,6 +214,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		{
 			schema: {
 				params: uploadSessionParamsSchema,
+				headers: uploadSessionHeadersSchema,
 				response: {
 					200: getUploadSessionResponseSchema,
 					401: unauthorizedSchema,
@@ -195,13 +227,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		async (request, reply) => {
 			applyPrivateNoStoreHeaders(reply);
 			const { uuid } = request.params;
-			const { userId } = request;
-
-			const session = db
-				.select()
-				.from(uploadSessions)
-				.where(and(eq(uploadSessions.uuid, uuid), eq(uploadSessions.user_id, userId!)))
-				.get();
+			const session = findSession(uuid, request);
 
 			if (!session) {
 				return reply.status(404).send({ message: 'Upload session not found' });
@@ -217,6 +243,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				totalChunks: session.total_chunks,
 				receivedChunks,
 				expiresAt: session.expires_at.toISOString(),
+				result: session.result ?? undefined,
 			});
 		},
 	);
@@ -226,6 +253,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		{
 			schema: {
 				params: uploadSessionChunkParamsSchema,
+				headers: uploadSessionHeadersSchema,
 				body: uploadSessionChunkBodySchema,
 				response: {
 					204: noContentResponse,
@@ -241,14 +269,10 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		},
 		async (request, reply) => {
 			const { uuid, index } = request.params;
-			const { userId, ip, permissions } = request;
-			if (!permissions?.canUploadFiles) return reply.status(401).send({ message: 'Unauthorized' });
+			const { userId, ip } = request;
+			if (!(await canUpload(request))) return reply.status(401).send({ message: 'Unauthorized' });
 
-			const session = db
-				.select()
-				.from(uploadSessions)
-				.where(and(eq(uploadSessions.uuid, uuid), eq(uploadSessions.user_id, userId!)))
-				.get();
+			const session = findSession(uuid, request);
 
 			if (!session) {
 				return reply.status(404).send({ message: 'Upload session not found' });
@@ -327,7 +351,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					const current = tx
 						.select({ status: uploadSessions.status })
 						.from(uploadSessions)
-						.where(eq(uploadSessions.uuid, uuid))
+						.where(and(eq(uploadSessions.uuid, uuid), gt(uploadSessions.expires_at, new Date())))
 						.get();
 					if (current?.status !== 'pending') return false;
 					tx.insert(chunkFiles)
@@ -395,6 +419,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		{
 			schema: {
 				params: uploadSessionParamsSchema,
+				headers: uploadSessionHeadersSchema,
 				response: {
 					204: noContentResponse,
 					400: badRequestSchema,
@@ -407,25 +432,20 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		},
 		async (request, reply) => {
 			const { uuid } = request.params;
-			const { userId } = request;
-
-			const session = db
-				.select({ id: uploadSessions.id, status: uploadSessions.status })
-				.from(uploadSessions)
-				.where(and(eq(uploadSessions.uuid, uuid), eq(uploadSessions.user_id, userId!)))
-				.get();
+			const session = findSession(uuid, request);
 
 			if (!session) {
 				return reply.status(404).send({ message: 'Upload session not found' });
 			}
 
-			if (session.status === 'assembling' || session.status === 'completed') {
+			const canceled = db
+				.update(uploadSessions)
+				.set({ status: 'failed', updated_at: new Date() })
+				.where(and(eq(uploadSessions.id, session.id), inArray(uploadSessions.status, ['pending', 'failed', 'expired'])))
+				.run();
+			if (!canceled.changes) {
 				return reply.status(400).send({ message: 'Upload is already processing or completed and cannot be canceled' });
 			}
-			db.update(uploadSessions)
-				.set({ status: 'failed', updated_at: new Date() })
-				.where(eq(uploadSessions.uuid, uuid))
-				.run();
 			await cleanupChunks(uuid);
 			db.delete(uploadSessions).where(eq(uploadSessions.uuid, uuid)).run();
 
@@ -509,7 +529,11 @@ async function assembleAndFinalize({
 	}
 
 	db.update(uploadSessions)
-		.set({ status: 'completed', updated_at: new Date() })
+		.set({
+			status: 'completed',
+			result: { uuid: result.uuid, identifier: result.identifier, filename: result.filename },
+			updated_at: new Date(),
+		})
 		.where(eq(uploadSessions.uuid, sessionUuid))
 		.run();
 

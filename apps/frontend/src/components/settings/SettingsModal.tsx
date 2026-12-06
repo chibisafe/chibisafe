@@ -6,6 +6,7 @@ import { PasswordSettings } from '@/components/settings/PasswordSettings';
 import { SessionSettings } from '@/components/settings/SessionSettings';
 import { SettingsTabPanel } from '@/components/settings/SettingsTabPanel';
 import { StorageSettings } from '@/components/settings/StorageSettings';
+import { TwoFactorSettings } from '@/components/settings/TwoFactorSettings';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { ModalContent } from '@/components/ui/Modal';
@@ -26,7 +27,12 @@ const sections = [
 		icon: SettingsIcon
 	},
 	{ id: 'storage', label: 'Storage', description: 'The space your files use.', icon: HardDriveIcon },
-	{ id: 'password', label: 'Password', description: 'Manage your account password.', icon: LockKeyholeIcon },
+	{
+		id: 'password',
+		label: 'Password',
+		description: 'Manage your password and two-factor authentication.',
+		icon: LockKeyholeIcon
+	},
 	{
 		id: 'api-keys',
 		label: 'API Keys',
@@ -170,8 +176,9 @@ function SettingsContent({
 					{id === 'storage' && <StorageSettings />}
 					{id === 'sessions' && <SessionSettings />}
 					{id === 'password' && (
-						<OwnAccountRequired feature="change your password">
+						<OwnAccountRequired feature="manage password sign-in">
 							<PasswordSettings />
+							<TwoFactorSettings />
 						</OwnAccountRequired>
 					)}
 					{id === 'api-keys' && (
