@@ -2,6 +2,7 @@ import { LibrarySkeleton } from '@/components/library/LibrarySkeleton';
 import { Masonry } from '@/components/ui/Masonry';
 import { useMaxColumns } from '@/hooks/useMaxColumns';
 import type { paths } from '@/utils/openapiSchema';
+import { thumbnailURL } from '@/utils/publicMedia';
 import { File } from 'lucide-react';
 import { useState } from 'react';
 
@@ -9,9 +10,10 @@ type PublicFile =
 	paths['/api/v1/folders/public/{shareIdentifier}/files']['get']['responses'][200]['content']['application/json']['results'][number];
 
 function PublicFileItem({ data: file }: { data: PublicFile }) {
-	const [failed, setFailed] = useState(false);
+	const [failedSource, setFailedSource] = useState<string>();
 	const metadata = file.fileMetadata;
-	const thumbnail = !failed && metadata?.thumbnailWidth && metadata.thumbnailHeight;
+	const source = thumbnailURL(file);
+	const thumbnail = source !== failedSource && metadata?.thumbnailWidth && metadata.thumbnailHeight;
 	return (
 		<a
 			href={`${import.meta.env.VITE_BASE_API_URL}/${file.filename}`}
@@ -22,13 +24,13 @@ function PublicFileItem({ data: file }: { data: PublicFile }) {
 		>
 			{thumbnail ? (
 				<img
-					src={`${import.meta.env.VITE_BASE_API_URL}/thumbnails/${file.identifier}.webp`}
+					src={source}
 					width={metadata.thumbnailWidth ?? undefined}
 					height={metadata.thumbnailHeight ?? undefined}
 					alt={file.filename}
 					loading="lazy"
 					className="h-auto w-full"
-					onError={() => setFailed(true)}
+					onError={() => setFailedSource(source)}
 				/>
 			) : (
 				<span className="flex min-h-32 flex-col items-center justify-center gap-3 bg-card/40 p-4 text-center text-sm text-default">

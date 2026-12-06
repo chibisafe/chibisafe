@@ -7,24 +7,52 @@ import { NumberField } from '@/components/ui/NumberField';
 import { StorageSizeField } from '@/components/ui/StorageSizeField';
 import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
-import { initialState } from '@/utils/actions';
+import { openAPIClient } from '@/lib/openAPIClient';
+import { accountError, requireSuccess } from '@/utils/account';
+import { type ActionResult, error, initialState } from '@/utils/actions';
 import { instanceSettingDetails } from '@/utils/instanceSettings';
 import type { components } from '@/utils/openapiSchema';
 import { quotaInput } from '@/utils/storageQuota';
-import { useQueryClient } from '@tanstack/react-query';
-import { startTransition, useActionState, useEffect, useId, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { startTransition, useActionState, useId, useState } from 'react';
 
-type SettingKey = keyof components['schemas']['Settings'];
+type SettingKey = keyof typeof instanceSettingDetails;
 const settingKeys = Object.keys(instanceSettingDetails) as SettingKey[];
+const uploadStorageKey = ['admin', 'upload-storage'] as const;
 
 export const SettingsForm = ({ data }: { readonly data: Partial<components['schemas']['Settings']> | undefined }) => {
 	const client = useQueryClient();
-	const [state, formAction, isPending] = useActionState(editSettings, initialState);
+	const uploadStorage = useQuery({
+		queryKey: uploadStorageKey,
+		retry: false,
+		queryFn: async ({ signal }) =>
+			requireSuccess(await openAPIClient.GET('/api/v1/settings/upload-storage', { signal }))
+	});
+	const storeThumbnails = uploadStorage.data?.mode === 's3' ? uploadStorage.data.s3?.storeThumbnails : undefined;
+	const storageHint = uploadStorage.isPending
+		? 'Loading upload storage settings…'
+		: (uploadStorage.error?.message ?? 'Requires S3 upload storage.');
+	const [state, formAction, isPending] = useActionState(async (previous: ActionResult<null>, form: FormData) => {
+		const result = await editSettings(previous, form);
+		if (!result.ok) return result;
+		void client.invalidateQueries({ queryKey: ['admin', 'settings'] });
+
+		const selected = form.has('storeThumbnails');
+		if (storeThumbnails === undefined || selected === storeThumbnails) return result;
+
+		try {
+			const { response, error: storageError } = await openAPIClient.PATCH('/api/v1/settings/upload-storage', {
+				body: { s3: { storeThumbnails: selected } }
+			});
+			if (!response.ok) throw new Error(accountError(storageError));
+			await client.invalidateQueries({ queryKey: uploadStorageKey });
+			return result;
+		} catch (cause) {
+			return error(`Other settings were saved. ${accountError(cause)}`);
+		}
+	}, initialState);
 	const id = useId();
 
-	useEffect(() => {
-		if (state?.ok) void client.invalidateQueries({ queryKey: ['admin', 'settings'] });
-	}, [state, client]);
 	return (
 		<Form
 			className="flex flex-col gap-0"
@@ -43,9 +71,13 @@ export const SettingsForm = ({ data }: { readonly data: Partial<components['sche
 				</div>
 			) : null}
 			{settingKeys.map(key => {
-				const value = data?.[key];
+				const isThumbnailStorage = key === 'storeThumbnails';
+				const value = isThumbnailStorage
+					? { type: 'boolean' as const, value: storeThumbnails ?? false }
+					: data?.[key];
 				if (!value) return null;
 				const { label, description, min, max } = instanceSettingDetails[key];
+				const unavailable = isThumbnailStorage && storeThumbnails === undefined;
 				const labelId = `${id}-${key}-label`;
 				const descriptionId = `${id}-${key}-description`;
 				return (
@@ -61,17 +93,18 @@ export const SettingsForm = ({ data }: { readonly data: Partial<components['sche
 								id={descriptionId}
 								className="mt-1 text-pretty text-xs leading-relaxed text-muted-foreground"
 							>
-								{description}
+								{unavailable ? storageHint : description}
 							</p>
 						</div>
 						{value.type === 'boolean' ? (
 							<Switch
+								key={isThumbnailStorage ? String(storeThumbnails) : undefined}
 								aria-labelledby={labelId}
 								aria-describedby={descriptionId}
 								defaultSelected={value.value}
 								name={key}
 								className="shrink-0"
-								isDisabled={isPending}
+								isDisabled={isPending || unavailable}
 							/>
 						) : value.type === 'number' ? (
 							key === 'defaultUserStorageQuota' || key === 'uploadMaxSize' ? (

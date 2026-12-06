@@ -1,3 +1,4 @@
+import { thumbnailURL } from '@/utils/publicMedia';
 import type { PublicFolder } from '@/utils/sharingMetadata';
 
 export const MAX_COVER_BYTES = 8 * 1024 * 1024;
@@ -14,9 +15,7 @@ export function sharingCoverURLs(folder: PublicFolder, mediaBase: URL): URL[] {
 		metadata.thumbnailHeight &&
 		!['failed', 'pending', 'skipped'].includes(metadata.processingStatus)
 	) {
-		const url = new URL(`thumbnails/${cover.identifier}.webp`, mediaBase);
-		if (cover.thumbnailVersion) url.searchParams.set('v', cover.thumbnailVersion);
-		urls.push(url);
+		urls.push(new URL(thumbnailURL(cover, 'webp', new URL('./', mediaBase).href)));
 	}
 	if (
 		metadata.mimeType &&

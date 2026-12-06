@@ -3,7 +3,7 @@ import { quotaBytes } from '@/utils/storageQuota';
 
 type SettingKey = keyof components['schemas']['Settings'];
 type SettingDetails = { label: string; description: string; min?: number; max?: number };
-export const instanceSettingDetails: Record<SettingKey, SettingDetails> = {
+export const instanceSettingDetails: Record<SettingKey | 'storeThumbnails', SettingDetails> = {
 	siteName: { label: 'Site name', description: 'The name used to identify your chibisafe instance.' },
 	siteUrl: {
 		label: 'Site URL',
@@ -29,6 +29,11 @@ export const instanceSettingDetails: Record<SettingKey, SettingDetails> = {
 	thumbnailGenerationEnabled: {
 		label: 'Thumbnail generation',
 		description: 'Create thumbnails for uploaded images and videos. Also allows manual thumbnail regeneration.'
+	},
+	storeThumbnails: {
+		label: 'Store thumbnails in S3',
+		description:
+			'Applies to new and regenerated thumbnails. Existing thumbnails stay where they are until regenerated.'
 	},
 	secret: {
 		label: 'Signing secret',

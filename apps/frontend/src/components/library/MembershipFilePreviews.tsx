@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/Tooltip';
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
 import { getFileDisplayName } from '@/utils/filesBrowser';
+import { thumbnailURL } from '@/utils/publicMedia';
 import { File } from 'lucide-react';
 import { useId, useState } from 'react';
 
@@ -41,10 +42,13 @@ export function MembershipFilePreviews({
 }
 
 function MembershipFilePreview({ file, uuid }: { file?: FileWithFileMetadata; uuid: string }) {
-	const [failed, setFailed] = useState(false);
+	const [failedSource, setFailedSource] = useState<string>();
 	const name = file ? getFileDisplayName(file) : uuid;
-	const hasThumbnail =
-		file && !file.quarantineFile && file.fileMetadata?.thumbnailWidth && file.fileMetadata.thumbnailHeight;
+	const source =
+		file && !file.quarantineFile && file.fileMetadata?.thumbnailWidth && file.fileMetadata.thumbnailHeight
+			? thumbnailURL(file)
+			: undefined;
+	const showThumbnail = source && source !== failedSource;
 	return (
 		<Tooltip>
 			<TooltipTrigger
@@ -52,20 +56,20 @@ function MembershipFilePreview({ file, uuid }: { file?: FileWithFileMetadata; uu
 				variant="unset"
 				aria-label={name}
 				className={
-					hasThumbnail && !failed
+					showThumbnail
 						? 'size-12 overflow-hidden rounded-md p-0'
 						: 'h-12 max-w-full gap-2 rounded-md bg-input px-3 text-xs text-highlight'
 				}
 			>
-				{hasThumbnail && !failed ? (
+				{showThumbnail ? (
 					<img
 						alt=""
 						width={48}
 						height={48}
 						loading="lazy"
 						className="size-12 object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
-						src={`${import.meta.env.VITE_BASE_API_URL}/thumbnails/${file.identifier}.webp?v=${encodeURIComponent(file.thumbnailVersion ?? '')}`}
-						onError={() => setFailed(true)}
+						src={source}
+						onError={() => setFailedSource(source)}
 					/>
 				) : (
 					<>

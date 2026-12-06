@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { test } from 'node:test';
 import { apiProxyHeaders } from '@/utils/apiProxyHeaders.server';
-import { publicMediaTarget } from '@/utils/publicMedia';
+import { publicMediaTarget, thumbnailURL } from '@/utils/publicMedia';
 import { recordSessionCookie, withServerRequestContext } from '@/utils/serverRequestContext.server';
 import { proxyBackend } from './backendProxy.server';
 
@@ -45,6 +45,16 @@ test('clean media paths exclude storage internals, nested originals, and encoded
 	assert.equal(publicMediaTarget('/thumbnails/example.webm'), '/api/media/thumbnails/example.webm');
 });
 
+test('WebP and WebM thumbnails share clean media URLs and preserve their version', () => {
+	const cover = { identifier: 'cover', thumbnailVersion: 'new&version' };
+	assert.equal(thumbnailURL(cover), '/thumbnails/cover.webp?v=new%26version');
+	assert.equal(thumbnailURL({ ...cover, thumbnailVersion: null }), '/thumbnails/cover.webp');
+	assert.equal(
+		thumbnailURL(cover, 'webm', 'https://cdn.test/media/'),
+		'https://cdn.test/media/thumbnails/cover.webm?v=new%26version'
+	);
+});
+
 test('media forwarding preserves ranges, conditional requests, HEAD, cookies, and quarantine revalidation', async () => {
 	let quarantined = false;
 	await withBackend(
@@ -73,8 +83,11 @@ test('media forwarding preserves ranges, conditional requests, HEAD, cookies, an
 			}
 		},
 		async () => {
-			const url = 'https://website.test/thumbnails/example.webm?v=123';
-			const target = `${publicMediaTarget(new URL(url).pathname)}?v=123`;
+			const thumbnail = new URL(
+				thumbnailURL({ identifier: 'example', thumbnailVersion: '123' }, 'webm', 'https://website.test')
+			);
+			const url = thumbnail.href;
+			const target = `${publicMediaTarget(thumbnail.pathname)}${thumbnail.search}`;
 			const ranged = await proxyBackend(new Request(url, { headers: { range: 'bytes=0-3' } }), target);
 			assert.equal(ranged.status, 206);
 			assert.equal(ranged.headers.get('content-range'), 'bytes 0-3/100');

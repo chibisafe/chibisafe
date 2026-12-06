@@ -11,6 +11,7 @@ import { formatBytes } from '@/utils/file';
 import { getFileDisplayName } from '@/utils/filesBrowser';
 import { overviewQueryOptions } from '@/utils/navigationQueries';
 import type { components } from '@/utils/openapiSchema';
+import { thumbnailURL } from '@/utils/publicMedia';
 import { useQuery } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { ArrowRight, EyeOff, File, Folder, ShieldAlert, Tags } from 'lucide-react';
@@ -30,9 +31,7 @@ function Thumbnail({
 	fallback: ReactNode;
 }) {
 	const [failedSource, setFailedSource] = useState<string>();
-	const source = file
-		? `${import.meta.env.VITE_BASE_API_URL}/thumbnails/${file.identifier}.webp?v=${encodeURIComponent(file.thumbnailVersion ?? '')}`
-		: undefined;
+	const source = file ? thumbnailURL(file) : undefined;
 	return !hidden &&
 		file?.fileMetadata?.thumbnailWidth &&
 		file.fileMetadata.thumbnailHeight &&
