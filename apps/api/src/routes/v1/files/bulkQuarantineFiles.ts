@@ -165,13 +165,8 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					targetType: 'file',
 					targetUuid: dbFile.uuid,
 				});
-				const mimeType = dbFile.fileMetadata?.mimeType ?? '';
-				const isImageFile = mimeType.startsWith('image/');
-				const isVideoFile = mimeType.startsWith('video/');
-
 				await generateThumbnails({
-					isVideoFile,
-					isImageFile,
+					mimeType: dbFile.fileMetadata?.mimeType,
 					filename: dbFile.filename,
 					identifier: dbFile.identifier,
 					fileMetadataId: dbFile.fileMetadata?.id,

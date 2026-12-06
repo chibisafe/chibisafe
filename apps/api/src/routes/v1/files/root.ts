@@ -403,8 +403,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (!(await getSetting('thumbnailGenerationEnabled')))
 				return reply.status(400).send({ message: 'Thumbnail generation is disabled for this library.' });
 			const generated = await generateThumbnails({
-				isVideoFile,
-				isImageFile,
+				mimeType,
 				filename: dbFile.filename,
 				identifier: dbFile.identifier,
 				fileMetadataId: dbFile.fileMetadata.id,

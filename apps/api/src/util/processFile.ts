@@ -542,8 +542,7 @@ export async function postProcessFile({
 
 		const shouldGenerate = (isImageFile || isVideoFile) && (await getSetting('thumbnailGenerationEnabled'));
 		const generated = await generateThumbnails({
-			isVideoFile,
-			isImageFile,
+			mimeType: fileType?.mime,
 			filename,
 			identifier,
 			fileMetadataId,

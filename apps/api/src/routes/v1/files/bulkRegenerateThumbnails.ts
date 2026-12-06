@@ -66,8 +66,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					attempted.push(file.id);
 					try {
 						const success = await generateThumbnails({
-							isImageFile,
-							isVideoFile,
+							mimeType: file.mimeType,
 							filename: file.filename,
 							identifier: file.identifier,
 							fileMetadataId: file.metadataId,

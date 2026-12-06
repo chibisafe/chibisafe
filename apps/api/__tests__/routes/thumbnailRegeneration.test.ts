@@ -120,11 +120,28 @@ test('validates the entire selection before processing, and permits managers to 
 		'file',
 	]);
 	expect(args.indexOf('-format_whitelist')).toBeLessThan(args.indexOf('-i'));
+	expect(args).not.toContain('-f');
 	expect(encoder.execa).toHaveBeenCalledWith(
 		'ffmpeg',
 		expect.any(Array),
 		expect.objectContaining({ timeout: 30_000, killDescendants: true, forceKillAfterDelay: 1_000, maxBuffer: 65_536 }),
 	);
+});
+test('uses the JPEG demuxer for single and bulk regeneration based on stored MIME type', async () => {
+	const file = await seed('jpeg', 'image/jpeg');
+	encoder.execa.mockClear();
+	expect((await post(`/api/v1/files/${file.uuid}/regenerate-thumbnail`, {}, ownerCookie)).statusCode).toBe(204);
+	expect((await post(endpoint, { uuids: [file.uuid] })).json().regenerated).toEqual([file.uuid]);
+	expect(encoder.execa).toHaveBeenCalledTimes(2);
+	for (const [, args] of encoder.execa.mock.calls) {
+		const inputIndex = args.indexOf('-i');
+		expect(args.slice(inputIndex - 2, inputIndex + 2)).toEqual([
+			'-f',
+			'jpeg_pipe',
+			'-i',
+			`../../uploads/${file.filename}`,
+		]);
+	}
 });
 test('reports mixed selections and regenerates both video previews without touching unsupported files', async () => {
 	await seed('photo');
@@ -331,7 +348,7 @@ test('persists skipped outcomes when thumbnail generation is disabled', async ()
 				fileMetadataId: metadata.id,
 				filename: file.filename,
 				identifier: file.identifier,
-				isImageFile: true,
+				mimeType: 'image/png',
 			}),
 		).toBe(false);
 		expect(await processingState('skipped-status')).toBe('skipped');
@@ -355,7 +372,7 @@ test('bounds simultaneous conversions, drains queued work, and rejects queue ove
 		return { exitCode: 0 };
 	});
 	const jobs = Array.from({ length: 35 }, (_, index) =>
-		generateThumbnails({ isImageFile: true, filename: `limited-${index}.png`, identifier: `limited-${index}` }),
+		generateThumbnails({ mimeType: 'image/png', filename: `limited-${index}.png`, identifier: `limited-${index}` }),
 	);
 	try {
 		await vi.waitFor(() => expect(encoder.execa.mock.calls.length).toBeGreaterThanOrEqual(2));
