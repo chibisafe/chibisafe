@@ -9,6 +9,10 @@ export const instanceSettingDetails: Record<SettingKey, SettingDetails> = {
 		label: 'Site URL',
 		description: 'Public address used for passkey sign-in. The server PUBLIC_ORIGIN setting takes precedence.'
 	},
+	useMinimalHomepage: {
+		label: 'Minimal homepage',
+		description: 'Show a compact homepage with your site branding, sign-in, and uploads when allowed.'
+	},
 	registrationEnabled: {
 		label: 'Open registration',
 		description: 'Let people create accounts without an invitation. Invitations still work when this is off.'
@@ -92,6 +96,7 @@ export function settingsPayload(form: FormData): SettingsPatch {
 	return {
 		siteName: { value: text('siteName') },
 		siteUrl: { value: text('siteUrl') },
+		useMinimalHomepage: boolean('useMinimalHomepage'),
 		secret: { value: text('secret') },
 		registrationEnabled: boolean('registrationEnabled'),
 		anonymousUploadsEnabled: boolean('anonymousUploadsEnabled'),

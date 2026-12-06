@@ -6,15 +6,18 @@ import { UploadQueueProvider } from '@/hooks/useUploadQueue';
 import { useViewer } from '@/hooks/useViewer';
 import { openAPIServer } from '@/lib/openAPIServer';
 import { PUBLIC_INDEX } from '@/utils/crawling';
-import { sharingMetadata, staticSharingImage } from '@/utils/sharingMetadata';
+import { SITE_NAME, sharingMetadata, staticSharingImage } from '@/utils/sharingMetadata';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { ArrowRight, Blocks, CodeXml, Container, Link2, Tags, Upload, Users } from 'lucide-react';
 
-const homeUploadSettings = createServerFn().handler(async () => {
+const homeSettings = createServerFn().handler(async () => {
 	try {
 		const { data } = await openAPIServer.GET('/api/v1/settings');
+		const siteName = data?.siteName?.value.trim();
 		return {
+			minimal: data?.useMinimalHomepage?.value === true,
+			siteName: siteName && siteName !== 'change me' ? siteName : SITE_NAME,
 			maxSize: data?.uploadMaxSize?.value,
 			guestEnabled: data?.anonymousUploadsEnabled?.value === true
 		};
@@ -25,10 +28,10 @@ const homeUploadSettings = createServerFn().handler(async () => {
 });
 
 export const Route = createFileRoute('/_default/')({
-	loader: ({ context: { viewer } }) => (!viewer || viewer.permissions.canUploadFiles ? homeUploadSettings() : null),
-	head: ({ match }) => {
+	loader: () => homeSettings(),
+	head: ({ loaderData, match }) => {
 		const metadata = sharingMetadata({
-			title: 'chibisafe | A home for your files',
+			title: loaderData?.minimal ? loaderData.siteName : 'chibisafe | A home for your files',
 			url: `${match.context.siteOrigin}/`,
 			image: staticSharingImage(match.context.siteOrigin)
 		});
@@ -95,6 +98,30 @@ function Home() {
 			<UploadQueue guest />
 		</UploadQueueProvider>
 	) : null;
+	const accountLink = (
+		<Link
+			href="/dashboard"
+			variant="unset"
+			className="flex min-h-11 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 text-sm font-medium hover:bg-white/10"
+		>
+			{viewer ? 'Dashboard' : 'Sign in'}
+			<ArrowRight aria-hidden className="size-4" />
+		</Link>
+	);
+	if (settings?.minimal) {
+		return (
+			<main className="mx-auto my-auto flex w-full max-w-md flex-col gap-8 px-2 py-12 antialiased sm:px-0">
+				<header className="flex flex-col items-center gap-5 text-center">
+					<SiteLogo className="size-20" />
+					<h1 className="max-w-full break-words text-3xl font-semibold tracking-tight sm:text-4xl">
+						{settings.siteName}
+					</h1>
+					{accountLink}
+				</header>
+				{uploader}
+			</main>
+		);
+	}
 	return (
 		<div className="relative isolate mx-auto w-full max-w-7xl px-2 antialiased sm:px-6 lg:px-10">
 			<header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4 sm:py-6">
@@ -117,14 +144,7 @@ function Home() {
 							</Link>
 						))}
 					</div>
-					<Link
-						href="/dashboard"
-						variant="unset"
-						className="flex min-h-11 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 text-sm font-medium hover:bg-white/10"
-					>
-						{viewer ? 'Dashboard' : 'Sign in'}
-						<ArrowRight aria-hidden className="size-4" />
-					</Link>
+					{accountLink}
 				</nav>
 			</header>
 			<main>
