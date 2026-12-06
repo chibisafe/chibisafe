@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 
 const isFinished = (task: UploadTask) => ['completed', 'cancelled'].includes(task.status);
-const canPause = (task: UploadTask) => ['queued', 'uploading', 'retrying'].includes(task.status);
+const isTransferring = (task: UploadTask) => ['queued', 'uploading', 'retrying'].includes(task.status);
 const canCancel = (task: UploadTask) => !['completed', 'cancelled', 'cancelling', 'assembling'].includes(task.status);
 const transferred = (task: UploadTask) => task.transferredPercent ?? task.percent;
 
@@ -67,7 +67,8 @@ export function UploadQueue({ guest = false }: { readonly guest?: boolean }) {
 	const [expanded, setExpanded] = useState(guest);
 	const panelId = useId();
 	const trigger = useRef<HTMLButtonElement>(null);
-	const active = tasks.filter(canPause);
+	const active = tasks.filter(isTransferring);
+	const pausable = guest ? active.filter(task => task.sessionToken) : active;
 	const processing = tasks.filter(task => task.status === 'assembling').length;
 	const unfinished = tasks.filter(task => !isFinished(task));
 	const completed = tasks.filter(task => task.status === 'completed').length;
@@ -159,19 +160,19 @@ export function UploadQueue({ guest = false }: { readonly guest?: boolean }) {
 						)}
 						{unfinished.length > 0 && (
 							<>
-								{!guest && (
+								{(!guest || pausable.length > 0 || resumable.length > 0) && (
 									<Button
 										onPress={() => {
-											if (active.length) {
-												for (const task of active) pause(task.id);
+											if (pausable.length) {
+												for (const task of pausable) pause(task.id);
 											} else {
 												for (const task of resumable) resume(task.id);
 											}
 										}}
-										isDisabled={!active.length && !resumable.length}
+										isDisabled={!pausable.length && !resumable.length}
 									>
-										{active.length ? <Pause className="size-4" /> : <Play className="size-4" />}
-										{active.length ? 'Pause all' : 'Resume all'}
+										{pausable.length ? <Pause className="size-4" /> : <Play className="size-4" />}
+										{pausable.length ? 'Pause all' : 'Resume all'}
 									</Button>
 								)}
 								<Button
@@ -262,7 +263,7 @@ export function UploadQueue({ guest = false }: { readonly guest?: boolean }) {
 									{task.status !== 'completed' && `${Math.floor(transferred(task))}%`}
 								</span>
 								<div className="upload-file-controls">
-									{!guest && canPause(task) && (
+									{pausable.includes(task) && (
 										<Button
 											variant="discreet"
 											aria-label={`Pause ${task.name}`}
@@ -274,7 +275,7 @@ export function UploadQueue({ guest = false }: { readonly guest?: boolean }) {
 									{['paused', 'failed'].includes(task.status) && task.file && (
 										<Button
 											variant="discreet"
-											aria-label={`${guest ? 'Retry' : 'Resume'} ${task.name}`}
+											aria-label={`${guest && !task.sessionToken ? 'Retry' : 'Resume'} ${task.name}`}
 											onPress={() => resume(task.id)}
 										>
 											<Play className="size-4" />
