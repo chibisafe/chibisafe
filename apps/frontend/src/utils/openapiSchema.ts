@@ -2286,6 +2286,9 @@ export type paths = {
                         siteUrl?: {
                             value: string;
                         };
+                        useMinimalHomepage?: {
+                            value: boolean;
+                        };
                         registrationEnabled?: {
                             value: boolean;
                         };
@@ -8225,6 +8228,12 @@ export type components = {
                 value: string;
                 public: boolean;
             };
+            useMinimalHomepage: {
+                /** @constant */
+                type: "boolean";
+                value: boolean;
+                public: boolean;
+            };
             registrationEnabled: {
                 /** @constant */
                 type: "boolean";
@@ -8316,6 +8325,12 @@ export type components = {
                 /** @constant */
                 type: "string";
                 value: string;
+                public: boolean;
+            };
+            useMinimalHomepage: {
+                /** @constant */
+                type: "boolean";
+                value: boolean;
                 public: boolean;
             };
             registrationEnabled: {

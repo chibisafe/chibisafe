@@ -78,6 +78,7 @@ type V6Invite = {
 type V6Settings = {
 	serviceName: string;
 	metaDomain: string;
+	useMinimalHomepage?: number;
 	userAccounts: number;
 	publicMode: number;
 	usersStorageQuota: string;
@@ -272,6 +273,7 @@ function importRows(source: Database.Database, target: Database.Database) {
 	const values: Partial<Record<SettingKey, string | number | boolean | string[]>> = {
 		siteName: v6Settings.serviceName,
 		siteUrl: v6Settings.metaDomain || settings.siteUrl.value,
+		useMinimalHomepage: Boolean(v6Settings.useMinimalHomepage),
 		registrationEnabled: Boolean(v6Settings.userAccounts),
 		anonymousUploadsEnabled: Boolean(v6Settings.publicMode),
 		defaultUserStorageQuota:
