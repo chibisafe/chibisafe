@@ -21,6 +21,7 @@ import { type FileWithFileMetadata, fileMasonryModalItemAtom, fileMasonrySelecti
 import { formatBytes } from '@/utils/file';
 import { getSelectableFileIds } from '@/utils/fileSelection';
 import { getFileDisplayName } from '@/utils/filesBrowser';
+import { thumbnailURL } from '@/utils/publicMedia';
 import { type SelectionBounds, intersectsSelectionBounds } from '@/utils/selectionBounds';
 import { type Atom, useAtom, useSetAtom } from 'jotai';
 import { File, ShieldAlert } from 'lucide-react';
@@ -154,7 +155,7 @@ export function FilesList({
 												) : file.fileMetadata?.thumbnailWidth &&
 													file.fileMetadata.thumbnailHeight ? (
 													<FileThumbnailImage
-														src={`${import.meta.env?.VITE_BASE_API_URL ?? ''}/thumbnails/${file.identifier}.webp?v=${encodeURIComponent(file.thumbnailVersion ?? '')}`}
+														src={thumbnailURL(file)}
 														alt=""
 														width={44}
 														height={44}

@@ -3631,6 +3631,7 @@ export type paths = {
                                 prefix: string;
                                 /** @enum {string} */
                                 credentialSource: "aws" | "api";
+                                storeThumbnails: boolean;
                             } | null;
                         };
                     };
@@ -3684,6 +3685,7 @@ export type paths = {
                                 secretAccessKey: string;
                                 sessionToken?: string;
                             } | null;
+                            storeThumbnails?: boolean;
                         } | null;
                     };
                 };

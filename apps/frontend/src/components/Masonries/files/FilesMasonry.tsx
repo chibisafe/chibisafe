@@ -29,6 +29,7 @@ import { showFileDetailsAtom } from '@/store/userSettings';
 import { twMerge } from '@/styles/cva';
 import { getSelectableFileIds } from '@/utils/fileSelection';
 import { type FileView, getFileDisplayName } from '@/utils/filesBrowser';
+import { thumbnailURL } from '@/utils/publicMedia';
 import { type SelectionBounds, intersectsSelectionBounds } from '@/utils/selectionBounds';
 import { type Atom, atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { AudioLines, File, Play, ShieldAlert } from 'lucide-react';
@@ -195,16 +196,12 @@ function FilesMasonryItem({
 					) : (isImage || isVideo) && hasThumbnail ? (
 						<>
 							{showPreview && isGif && <FileThumbnailGif key={fileUrl} src={fileUrl} />}
-							{showPreview && isVideo && (
-								<FileThumbnailVideo
-									src={`${import.meta.env.VITE_BASE_API_URL}/thumbnails/${item.data.identifier}.webm?v=${encodeURIComponent(item.data.thumbnailVersion ?? '')}`}
-								/>
-							)}
+							{showPreview && isVideo && <FileThumbnailVideo src={thumbnailURL(item.data, 'webm')} />}
 							<FileThumbnailImage
 								alt={item.data.identifier}
 								className="h-auto w-full outline outline-1 -outline-offset-1 outline-black/10 peer-data-[gif-loaded=true]:opacity-0 dark:outline-white/10"
 								height={item.data.fileMetadata!.thumbnailHeight!}
-								src={`${import.meta.env.VITE_BASE_API_URL}/thumbnails/${item.data.identifier}.webp?v=${encodeURIComponent(item.data.thumbnailVersion ?? '')}`}
+								src={thumbnailURL(item.data)}
 								width={item.data.fileMetadata!.thumbnailWidth!}
 							/>
 						</>

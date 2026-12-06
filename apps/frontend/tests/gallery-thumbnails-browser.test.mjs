@@ -1,11 +1,58 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { publicFolder } from './fixtures/publicSharing.ts';
 
 // Run only against the isolated navigation fixture and a production frontend.
 const baseURL = process.env.NAVIGATION_TEST_BASE_URL;
 const fixtureURL = process.env.NAVIGATION_FIXTURE_URL;
 const playwrightModule = process.env.NAVIGATION_PLAYWRIGHT_MODULE;
 const enabled = Boolean(baseURL && fixtureURL && playwrightModule);
+
+test(
+	'public shares load versioned thumbnails through the media proxy',
+	{ skip: !enabled, timeout: 30_000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage();
+			const files = [
+				{
+					...publicFolder.coverImage,
+					uuid: 'local',
+					identifier: 'local',
+					filename: 'local.png',
+					thumbnailVersion: '1796572076549'
+				},
+				{
+					...publicFolder.coverImage,
+					uuid: 'remote',
+					identifier: 'remote',
+					filename: 'remote.png',
+					thumbnailVersion: '01KBZHME11CHZ3NQDWV1VB8GNT'
+				}
+			];
+			await page.route('**/api/v1/folders/public/shared/files?*', route =>
+				route.fulfill({ json: { count: files.length, results: files } })
+			);
+			await page.goto(`${baseURL}/share/shared`);
+			for (const file of files) {
+				const image = page.getByRole('img', { name: file.filename, exact: true });
+				await image.waitFor();
+				assert.equal(
+					await image.getAttribute('src'),
+					`/thumbnails/${file.identifier}.webp?v=${file.thumbnailVersion}`
+				);
+				await page.waitForFunction(
+					name => document.querySelector(`img[alt="${name}"]`)?.naturalWidth > 0,
+					file.filename
+				);
+			}
+		} finally {
+			await browser.close();
+		}
+	}
+);
 
 async function settleGalleryScroll(page, target) {
 	await target.scrollIntoViewIfNeeded();

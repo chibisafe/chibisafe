@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/Button';
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
+import { thumbnailURL } from '@/utils/publicMedia';
 import { useZoomImageWheel } from '@zoom-image/react';
 import { Loader2 } from 'lucide-react';
 import { type CSSProperties, type TouchEventHandler, useEffect, useRef, useState } from 'react';
@@ -26,18 +27,17 @@ export function FileImagePreview({
 			: null;
 	const originalRatio =
 		metadata?.originalWidth && metadata.originalHeight ? metadata.originalWidth / metadata.originalHeight : null;
-	const thumbnailSrc = thumbnailRatio
-		? `${import.meta.env.VITE_BASE_API_URL}/thumbnails/${data.identifier}.webp?v=${encodeURIComponent(data.thumbnailVersion ?? '')}`
-		: undefined;
+	const thumbnailSrc = thumbnailRatio ? thumbnailURL(data) : undefined;
 	const originalSrc = `${import.meta.env.VITE_BASE_API_URL}/${data.filename}`;
 	const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
 	const [showLoading, setShowLoading] = useState(false);
-	const [thumbnailFailed, setThumbnailFailed] = useState(false);
+	const [failedThumbnailSrc, setFailedThumbnailSrc] = useState<string>();
 	const [decodedRatio, setDecodedRatio] = useState<number | null>(null);
 	const [attempt, setAttempt] = useState(0);
 	const zoomContainerRef = useRef<HTMLDivElement>(null);
 	const { createZoomImage } = useZoomImageWheel();
 	const ratio = thumbnailRatio ?? originalRatio ?? decodedRatio ?? 1;
+	const thumbnailFailed = thumbnailSrc === failedThumbnailSrc;
 	const hasPreview = status === 'ready' || Boolean(thumbnailSrc && !thumbnailFailed);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Each retry starts a new decode attempt.
@@ -110,7 +110,7 @@ export function FileImagePreview({
 					src={status === 'ready' ? originalSrc : thumbnailFailed ? undefined : thumbnailSrc}
 					onError={() => {
 						if (status === 'ready') setStatus('failed');
-						else setThumbnailFailed(true);
+						else setFailedThumbnailSrc(thumbnailSrc);
 					}}
 				/>
 			</div>

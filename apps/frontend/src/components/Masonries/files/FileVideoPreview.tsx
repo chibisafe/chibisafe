@@ -1,4 +1,5 @@
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
+import { thumbnailURL } from '@/utils/publicMedia';
 import {
 	MediaControlBar,
 	MediaController,
@@ -50,10 +51,7 @@ export function FileVideoPreview({
 				onError={onError}
 			/>
 			{data.fileMetadata?.thumbnailWidth && data.fileMetadata.thumbnailHeight ? (
-				<MediaPosterImage
-					slot="poster"
-					src={`${import.meta.env.VITE_BASE_API_URL}/thumbnails/${data.identifier}.webp?v=${encodeURIComponent(data.thumbnailVersion ?? '')}`}
-				/>
+				<MediaPosterImage slot="poster" src={thumbnailURL(data)} />
 			) : null}
 			<MediaControlBar className="file-video-controls">
 				<div className="file-video-control-layout">

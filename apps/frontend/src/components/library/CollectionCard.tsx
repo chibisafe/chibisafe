@@ -13,6 +13,7 @@ import {
 	tagMasonrySelectionActiveAtom,
 	tagMasonrySelectionAtom
 } from '@/store/tagsMasonry';
+import { thumbnailURL } from '@/utils/publicMedia';
 import { Link } from '@tanstack/react-router';
 import { useAtom, useAtomValue } from 'jotai';
 import { EyeOff, File } from 'lucide-react';
@@ -33,11 +34,11 @@ export function CollectionCard(props: CollectionCardProps) {
 	const isSelected = selection.includes(data.uuid);
 	const canManage = props.kind === 'tags' || props.data.isOwner;
 	const isNSFW = props.kind === 'folders' && props.data.isNSFW;
-	const isImage = data.coverImage?.fileMetadata?.mimeType?.startsWith('image/');
-	const isVideo = data.coverImage?.fileMetadata?.mimeType?.startsWith('video/');
+	const cover = data.coverImage;
+	const metadata = cover?.fileMetadata;
+	const isImage = metadata?.mimeType?.startsWith('image/');
+	const isVideo = metadata?.mimeType?.startsWith('video/');
 	const canPreviewVideo = kind === 'tags' && isVideo;
-	const hasThumbnail =
-		data.coverImage?.fileMetadata?.thumbnailWidth && data.coverImage?.fileMetadata?.thumbnailHeight;
 
 	function select(selected: boolean) {
 		setSelection(current => {
@@ -95,39 +96,34 @@ export function CollectionCard(props: CollectionCardProps) {
 						<TagEditDialog uuid={data.uuid} />
 					)}
 					<div className="min-w-0 grow">
-						{(isImage || isVideo) && hasThumbnail ? (
+						{cover && (isImage || isVideo) && metadata?.thumbnailWidth && metadata.thumbnailHeight ? (
 							<>
 								{canPreviewVideo ? (
 									<video
 										autoPlay
 										className="hidden h-auto min-h-56 w-full object-cover group-hover:block"
-										height={data.coverImage!.fileMetadata!.thumbnailHeight!}
-										key={data.coverImage!.identifier}
+										height={metadata.thumbnailHeight}
 										loop
 										muted
-										width={data.coverImage!.fileMetadata!.thumbnailWidth!}
-									>
-										<source
-											src={`${import.meta.env.VITE_BASE_API_URL}/thumbnails/${data.coverImage!.identifier}.webm`}
-											type="video/webm"
-										/>
-									</video>
+										src={thumbnailURL(cover, 'webm')}
+										width={metadata.thumbnailWidth}
+									/>
 								) : null}
 								<img
-									alt={data.coverImage!.identifier}
+									alt={cover.identifier}
 									className={twMerge(
 										'h-auto min-h-56 w-full object-cover',
 										canPreviewVideo ? 'group-hover:hidden' : ''
 									)}
-									height={data.coverImage!.fileMetadata!.thumbnailHeight!}
-									src={`${import.meta.env.VITE_BASE_API_URL}/thumbnails/${data.coverImage!.identifier}.webp`}
-									width={data.coverImage!.fileMetadata!.thumbnailWidth!}
+									height={metadata.thumbnailHeight}
+									src={thumbnailURL(cover)}
+									width={metadata.thumbnailWidth}
 								/>
 							</>
 						) : (
 							<div className="flex aspect-square min-h-56 w-full flex-col items-center justify-center pb-40">
 								<File aria-hidden size={32} />
-								{data.coverImage && <span className="sr-only">{data.coverImage.filename}</span>}
+								{cover && <span className="sr-only">{cover.filename}</span>}
 							</div>
 						)}
 					</div>
