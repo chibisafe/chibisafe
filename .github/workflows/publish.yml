@@ -11,6 +11,10 @@ on:
         description: Published release tag to build (for example, v7.0.0)
         required: true
         type: string
+      promote_latest_only:
+        description: Promote an already published image to latest without rebuilding
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +47,10 @@ jobs:
             echo "::error::The release tag is not a valid container image tag."
             exit 1
           fi
+          if [[ "$tag" == latest ]]; then
+            echo "::error::The latest image tag is reserved for the current stable release."
+            exit 1
+          fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             if [[ -z "$RELEASE_TAG" ]] || [[ $(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft) != false ]]; then
               echo "::error::Select an existing published release."
@@ -54,13 +62,14 @@ jobs:
 
       - name: Resolve existing release commit
         id: release
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && !inputs.promote_latest_only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ steps.tag.outputs.release_tag }}
           persist-credentials: false
 
   checks:
+    if: ${{ !inputs.promote_latest_only }}
     needs: prepare
     uses: ./.github/workflows/ci.yml
     with:
@@ -166,6 +175,50 @@ jobs:
               "$image@$amd64_digest" \
               "$image@$arm64_digest"
           done
+
+  promote-latest:
+    needs: [prepare, publish]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.release_tag != '' && (needs.publish.result == 'success' || inputs.promote_latest_only) }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: promote-latest-image
+      queue: max
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - *setup-buildx
+      - *docker-hub-login
+      - *ghcr-login
+
+      - name: Promote the current stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          PROMOTE_LATEST_ONLY: ${{ inputs.promote_latest_only }}
+          LATEST_RELEASE_QUERY: >-
+            query($owner: String!, $name: String!) {
+              repository(owner: $owner, name: $name) { latestRelease { tagName } }
+            }
+        run: |
+          latest_release_tag=$(gh api graphql \
+            -f query="$LATEST_RELEASE_QUERY" \
+            -f owner="$GITHUB_REPOSITORY_OWNER" \
+            -f name="${GITHUB_REPOSITORY#*/}" \
+            --jq '.data.repository.latestRelease.tagName // ""')
+          if [[ "$RELEASE_TAG" != "$latest_release_tag" ]]; then
+            if [[ "$PROMOTE_LATEST_ONLY" == true ]]; then
+              echo "::error::Select the current stable GitHub release to promote to latest."
+              exit 1
+            fi
+            echo "Keeping latest on the current stable GitHub release."
+            exit 0
+          fi
+
+          docker_hub_digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$DOCKER_HUB_IMAGE:$RELEASE_TAG")
+          ghcr_digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$GHCR_IMAGE:$RELEASE_TAG")
+          docker buildx imagetools create --tag "$DOCKER_HUB_IMAGE:latest" "$DOCKER_HUB_IMAGE@$docker_hub_digest"
+          docker buildx imagetools create --tag "$GHCR_IMAGE:latest" "$GHCR_IMAGE@$ghcr_digest"
 
   openapi:
     if: needs.prepare.outputs.release_tag != ''
