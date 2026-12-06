@@ -6,8 +6,17 @@ import { useId } from 'react';
 import { DropZone, FileTrigger, isFileDropItem } from 'react-aria-components';
 import { toast } from 'sonner';
 
-export function HomeUploader({ guest = false, maxSize }: { readonly guest?: boolean; readonly maxSize?: number }) {
+export function HomeUploader({
+	guest = false,
+	maxSize,
+	minimalist = false
+}: {
+	readonly guest?: boolean;
+	readonly maxSize?: number;
+	readonly minimalist?: boolean;
+}) {
 	const { enqueue, isReady } = useUploadQueue();
+	const Heading = minimalist ? 'h1' : 'h2';
 	const headingId = useId();
 	const descriptionId = useId();
 	const limitId = useId();
@@ -34,7 +43,7 @@ export function HomeUploader({ guest = false, maxSize }: { readonly guest?: bool
 			aria-describedby={descriptionId}
 			data-upload-dropzone="collection"
 			isDisabled={!isReady}
-			className="flex min-w-0 flex-col items-center rounded-2xl border border-dashed border-accent/40 bg-accent/5 px-5 py-8 text-center outline-accent transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 data-drop-target:border-accent data-drop-target:bg-accent/10 motion-reduce:transition-none sm:px-8 sm:py-10"
+			className={`flex min-w-0 flex-col items-center rounded-2xl border border-dashed border-accent/40 px-5 py-8 text-center outline-accent transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 data-drop-target:border-accent data-drop-target:bg-accent/10 motion-reduce:transition-none sm:px-8 ${minimalist ? 'bg-card/85 sm:py-12' : 'bg-accent/5 sm:py-10'}`}
 			onDrop={async event => {
 				try {
 					addFiles(await Promise.all(event.items.filter(isFileDropItem).map(item => item.getFile())));
@@ -46,9 +55,9 @@ export function HomeUploader({ guest = false, maxSize }: { readonly guest?: bool
 			<span className="mb-4 grid size-12 place-items-center rounded-xl bg-accent/10 text-accent">
 				<Upload aria-hidden className="size-6" />
 			</span>
-			<h2 id={headingId} className="text-balance text-xl font-semibold text-highlight">
+			<Heading id={headingId} className="text-balance text-xl font-semibold text-highlight">
 				Upload files
-			</h2>
+			</Heading>
 			<p id={descriptionId} className="mt-2 text-pretty text-sm text-default">
 				{guest ? 'Drop files here to get public links.' : 'Drop files here to add them to your library.'}
 			</p>

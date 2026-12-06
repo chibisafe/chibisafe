@@ -11,7 +11,7 @@ export const instanceSettingDetails: Record<SettingKey, SettingDetails> = {
 	},
 	useMinimalHomepage: {
 		label: 'Minimal homepage',
-		description: 'Show a compact homepage with your site branding, sign-in, and uploads when allowed.'
+		description: 'Keep the header and footer, with a centered uploader for visitors who can upload.'
 	},
 	registrationEnabled: {
 		label: 'Open registration',
