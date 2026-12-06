@@ -73,6 +73,7 @@ export async function buildApp(): Promise<ApiApp> {
 					'x-requested-with',
 					'x-api-key',
 					'x-files-user',
+					'x-upload-session-token',
 					'chibi-folder-uuid',
 					'chibi-tag-uuid',
 					'mcp-protocol-version',

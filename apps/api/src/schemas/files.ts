@@ -156,6 +156,7 @@ export const filesSearchBodySchema = strictObject({
 	}),
 	tagUuids: z.array(z.string()).optional().meta({ description: 'UUIDs of the tags to search within' }),
 	folderUuid: z.string().optional().meta({ description: 'Limit results to a folder available to the user' }),
+	withoutFolders: z.boolean().optional().meta({ description: 'Only include files with no folder memberships' }),
 	scopeTagUuid: z.string().optional().meta({ description: 'Limit results to a tag and its descendants' }),
 	query: z.string().trim().max(200).optional().meta({ description: 'Text to find in the original filename' }),
 	source: sourceFilterSchema.optional(),

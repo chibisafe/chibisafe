@@ -4,13 +4,14 @@ import { acceptSessionCookie } from '@/utils/sessionCookie.server';
 import { broadcastIdentityChange } from '@/utils/sessionExpiry';
 import { createServerFn } from '@tanstack/react-start';
 
-export type LoginState = { readonly error: string | null };
+export type LoginState = { readonly error: string | null; readonly requiresCode?: boolean };
 
 const submitLogin = createServerFn({ method: 'POST' })
 	.validator((data: FormData) => data)
 	.handler(async ({ data: formData }) => {
 		const username = formData.get('username');
 		const password = formData.get('password');
+		const code = formData.get('code');
 		if (typeof username !== 'string' || !username.trim())
 			return { error: 'Please enter your username.', redirectTo: null };
 		if (typeof password !== 'string' || !password)
@@ -18,9 +19,19 @@ const submitLogin = createServerFn({ method: 'POST' })
 
 		try {
 			const { error, response } = await openAPIServer.POST('/api/v1/auth/login', {
-				body: { username: username.trim(), password }
+				body: {
+					username: username.trim(),
+					password,
+					code: typeof code === 'string' ? code.trim() || undefined : undefined
+				}
 			});
-			if (error) return { error: error.message, redirectTo: null };
+			if (error)
+				return {
+					error: error.message,
+					redirectTo: null,
+					requiresCode:
+						'code' in error && (error.code === 'TWO_FACTOR_REQUIRED' || error.code === 'TWO_FACTOR_INVALID')
+				};
 			if (!acceptSessionCookie(response))
 				return { error: 'Login succeeded, but the server did not provide a session cookie.', redirectTo: null };
 			return { error: null, redirectTo: sanitizeRedirectPath(formData.get('redirect_url')?.toString()) };
@@ -35,5 +46,5 @@ export async function login(_: LoginState, formData: FormData): Promise<LoginSta
 		broadcastIdentityChange();
 		window.location.assign(result.redirectTo);
 	}
-	return { error: result.error };
+	return { error: result.error, requiresCode: 'requiresCode' in result && result.requiresCode };
 }

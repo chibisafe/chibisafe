@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -260,6 +260,97 @@ async function searchSource(payload: object, query = '', cookie = ownerCookie) {
 	expect(response.statusCode, response.body).toBe(200);
 	return response.json<{ count: number; results: { uuid: string }[] }>();
 }
+
+test('filtering files without folders applies before pagination and reflects membership changes', async () => {
+	const source = 'folder-membership-filter';
+	const expected: string[] = [];
+	for (const content of ['first', 'second', 'third']) {
+		const result = await upload(`folder-membership-${content}`, [source]);
+		expect(result.statusCode, result.body).toBe(201);
+		expected.push(result.json().uuid);
+	}
+	const { folders, filesToFolders } = await import('@/db/schema/folders.ts');
+	const file = db.select().from(tables.files).where(eq(tables.files.uuid, expected[0]!)).get()!;
+	const folder = db
+		.insert(folders)
+		.values({ uuid: 'folder-membership-filter', name: 'Membership filter', user_id: file.user_id! })
+		.returning()
+		.get()!;
+	db.insert(filesToFolders).values({ file_id: file.id, folder_id: folder.id }).run();
+	const filter = { withoutFolders: true, source: { kind: 'exact', value: source }, sort: 'oldest' };
+	const first = await searchSource(filter, '?limit=1');
+	const second = await searchSource(filter, '?limit=1&offset=1');
+	expect(first.count).toBe(2);
+	expect(second.count).toBe(2);
+	expect([...first.results, ...second.results].map((item) => item.uuid)).toEqual(expected.slice(1));
+	expect((await searchSource(filter, '', otherCookie)).count).toBe(0);
+	db.delete(filesToFolders).where(eq(filesToFolders.folder_id, folder.id)).run();
+	expect((await searchSource(filter, '?limit=1')).count).toBe(3);
+});
+
+test('anonymous sessions protect uploaded chunks and return the completed file to the token holder', async () => {
+	const path = '/api/v1/upload-sessions';
+	const payload = { filename: 'anonymous-session.txt', totalSize: 10, chunkSize: 5 };
+	const created = await app.inject({ method: 'POST', url: path, payload });
+	expect(created.statusCode, created.body).toBe(201);
+	expect(created.headers['cache-control']).toContain('no-store');
+	const { sessionUuid, sessionToken } = created.json<{ sessionUuid: string; sessionToken: string }>();
+	const url = `${path}/${sessionUuid}`;
+	const headers = { 'x-upload-session-token': sessionToken };
+	const wrongHeaders = { 'x-upload-session-token': '0'.repeat(64) };
+	const chunk = (index: number, content: string, tokenHeaders = headers) =>
+		app.inject({
+			method: 'PUT',
+			url: `${url}/chunks/${index}`,
+			headers: { ...tokenHeaders, 'content-type': 'multipart/form-data; boundary=source-test' },
+			payload: multipart(content),
+		});
+
+	expect((await app.inject({ url })).statusCode).toBe(404);
+	expect((await app.inject({ url, headers: wrongHeaders })).statusCode).toBe(404);
+	expect((await app.inject({ method: 'DELETE', url, headers: wrongHeaders })).statusCode).toBe(404);
+	expect((await chunk(0, 'anon-', wrongHeaders)).statusCode).toBe(404);
+	expect(
+		(await app.inject({ method: 'POST', url: path, payload: { ...payload, folderUuid: 'any-folder' } })).statusCode,
+	).toBe(400);
+
+	expect((await chunk(0, 'anon-')).statusCode).toBe(204);
+	expect((await app.inject({ url, headers })).json()).toMatchObject({ status: 'pending', receivedChunks: [0] });
+	const { settings } = await import('@/db/schema/settings.ts');
+	const setAnonymousUploads = (value: boolean) =>
+		db
+			.update(settings)
+			.set({ value: { type: 'boolean', value, public: true } })
+			.where(eq(settings.key, 'anonymousUploadsEnabled'))
+			.run();
+	setAnonymousUploads(false);
+	try {
+		expect((await app.inject({ method: 'POST', url: path, payload })).statusCode).toBe(401);
+		expect((await chunk(1, 'chunk')).statusCode).toBe(401);
+	} finally {
+		setAnonymousUploads(true);
+	}
+	expect((await chunk(1, 'chunk')).statusCode).toBe(204);
+	await vi.waitFor(async () => {
+		const completed = await app.inject({ url, headers });
+		expect(completed.json()).toMatchObject({
+			status: 'completed',
+			result: { uuid: expect.any(String), identifier: expect.any(String), filename: expect.stringMatching(/\.txt$/) },
+		});
+		expect(readFileSync(`../../uploads/${completed.json().result.filename}`, 'utf8')).toBe('anon-chunk');
+	});
+	const pending = await app.inject({ method: 'POST', url: path, payload });
+	const pendingResponse = pending.json<{ sessionUuid: string; sessionToken: string }>();
+	expect(
+		(
+			await app.inject({
+				method: 'DELETE',
+				url: `${path}/${pendingResponse.sessionUuid}`,
+				headers: { 'x-upload-session-token': pendingResponse.sessionToken },
+			})
+		).statusCode,
+	).toBe(204);
+});
 
 test('source text is a literal case-insensitive filter and exact references distinguish post IDs and case', async () => {
 	const source = 'https://browse.example/post/12';

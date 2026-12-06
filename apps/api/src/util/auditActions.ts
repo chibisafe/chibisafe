@@ -6,6 +6,8 @@ export const AUDIT_ACTIONS = {
 	USER_UNBANNED: 'user.unbanned',
 	USER_PROFILE_UPDATED: 'user.profile_updated',
 	USER_PASSWORD_CHANGED: 'user.password_changed',
+	USER_TWO_FACTOR_ENABLED: 'user.two_factor_enabled',
+	USER_TWO_FACTOR_DISABLED: 'user.two_factor_disabled',
 	IMPERSONATION_STARTED: 'impersonation.started',
 	IMPERSONATION_STOPPED: 'impersonation.stopped',
 	FOLDER_PURGED: 'folder.purged',

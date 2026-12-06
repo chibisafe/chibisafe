@@ -33,7 +33,7 @@ Run it as a personal library, an invite-only instance, or a public uploader. Man
 - **Rebuilt library and upload queue.** Paste files from the clipboard, resume interrupted uploads, and follow upload progress and thumbnail status.
 - **Collaborative folders and richer shares.** Add collaborators to a folder, set expiry dates on public links, and share links with generated social previews. Sensitive folders can hide previews until the viewer chooses to reveal them.
 - **Source and creator details.** Record a source link or reference, creator, publication date, and notes. Find related uploads by source or creator.
-- **Account and access controls.** Sign in with passkeys, manage active sessions, scope API keys, and review administrative actions in the audit log.
+- **Account and access controls.** Sign in with passkeys or add an authenticator app to password sign-in, manage active sessions, scope API keys, and review administrative actions in the audit log.
 - **Statistics and automation.** See your library's storage, upload activity, and duplicates. The API also includes an [OAuth-protected MCP server](#api-keys) for scoped access from compatible clients.
 
 ---
@@ -222,6 +222,18 @@ The API also supports **Creator profile URL** (`sourceCreatorUrl`, HTTP(S), up t
 The multipart upload, resumable upload, and MCP upload APIs accept all six source fields. MCP clients can fill or clear them with `files_update_source`, and retrieve them with `files_get` or file search/list tools. Updating existing files requires the `files:write` OAuth scope; uploading metadata with a new file uses `files:upload`. No source metadata is fetched or inferred automatically.
 
 Uploading the same file again fills missing source metadata fields for the authenticated owner but preserves existing values. Anonymous duplicate uploads never change existing source metadata. Run `pnpm db:migrate` before deploying this version.
+
+### Resumable uploads and file filters
+
+When anonymous uploads are enabled, clients can create a session without cookies or an API key. Save the returned `sessionUuid` and `sessionToken`. Send the token in `X-Upload-Session-Token` when uploading chunks, checking status, or canceling. The completed status includes the uploaded file in `result`. Anonymous sessions expire after 24 hours.
+
+Select **Files without folders** in the file filters to find unassigned uploads. API clients can include `{"withoutFolders":true}` in `POST /api/v1/search`.
+
+### Authenticator app
+
+Open **Settings → Password** to set up an authenticator app. Confirm with your current password and the six-digit code, then save the one-time recovery codes. Enabling two-factor authentication signs out your other sessions. Passkey sign-in is still available.
+
+When password sign-in returns `TWO_FACTOR_REQUIRED`, send the authenticator or recovery code in the `code` field of `POST /api/v1/auth/login`. Keep the instance's `JWT_SECRET` or configured signing secret stable so the API can decrypt authenticator keys. Run `pnpm db:migrate` before deploying these changes.
 
 Source text supports a case-insensitive substring match or an exact, case-sensitive match of the complete stored reference. Free-text artist names and archive references work alongside URLs. Domain filters match HTTP(S) hostnames, ignore case, ports, a trailing dot, and the `www.` prefix, and keep other subdomains separate. Enter a hostname such as `pixiv.net`, without a protocol or path.
 

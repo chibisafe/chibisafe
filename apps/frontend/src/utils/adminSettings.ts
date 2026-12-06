@@ -12,6 +12,8 @@ export const auditActions = [
 	'user.unbanned',
 	'user.profile_updated',
 	'user.password_changed',
+	'user.two_factor_enabled',
+	'user.two_factor_disabled',
 	'impersonation.started',
 	'impersonation.stopped',
 	'folder.purged',
