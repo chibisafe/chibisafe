@@ -24,7 +24,7 @@ import {
 	PlugIcon,
 	SettingsIcon
 } from 'lucide-react';
-import { useActionState, useState } from 'react';
+import { useActionState, useLayoutEffect, useState } from 'react';
 import { Tab, TabList, Tabs } from 'react-aria-components';
 import { useMediaQuery } from 'usehooks-ts';
 
@@ -78,6 +78,37 @@ export function SettingsModal({
 	readonly initialSection?: SettingsSection;
 }) {
 	const [secretVisible, setSecretVisible] = useState(false);
+	useLayoutEffect(() => {
+		if (!isOpen) return;
+
+		// 1Password mounts its inline controls alongside the modal in document.body.
+		// Mark them before React Aria starts making the rest of the page inert.
+		const topLayerAttribute = 'data-react-aria-top-layer';
+		const hosts = new Set<Element>();
+		function updateInlineControls() {
+			for (const host of hosts) {
+				if (host.parentElement === document.body) continue;
+				host.removeAttribute(topLayerAttribute);
+				hosts.delete(host);
+			}
+			for (const host of document.body.querySelectorAll(
+				':scope > :is(com-1password-button, com-1password-menu)'
+			)) {
+				if (host.hasAttribute(topLayerAttribute)) continue;
+				host.setAttribute(topLayerAttribute, '');
+				hosts.add(host);
+			}
+		}
+
+		const observer = new MutationObserver(updateInlineControls);
+		observer.observe(document.body, { childList: true });
+		updateInlineControls();
+		return () => {
+			observer.disconnect();
+			for (const host of hosts) host.removeAttribute(topLayerAttribute);
+		};
+	}, [isOpen]);
+
 	return (
 		<ModalContent
 			aria-label="Settings"
