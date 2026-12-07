@@ -30,23 +30,20 @@ export type TextFieldProps = RACTextFieldProps & {
 export function TextField(props: TextFieldProps) {
 	const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 	const inputType = props.isRevealable ? (isPasswordVisible ? 'text' : 'password') : (props.type ?? 'text');
+	const isInvalid =
+		props.isInvalid ?? (typeof props.errorMessage === 'string' && props.errorMessage ? true : undefined);
 
 	return (
 		<RACTextField
 			{...props}
 			className={composeTailwindRenderProps(props.className, 'group flex w-full flex-col gap-2')}
-			isInvalid={props.isInvalid ?? (typeof props.errorMessage === 'string' && Boolean(props.errorMessage))}
+			isInvalid={isInvalid}
 			type={inputType}
 		>
 			{props.children ?? (
 				<>
 					{props.label && <Label>{props.label}</Label>}
-					<FieldGroup
-						isDisabled={props.isDisabled!}
-						isInvalid={
-							props.isInvalid ?? (typeof props.errorMessage === 'string' && Boolean(props.errorMessage))
-						}
-					>
+					<FieldGroup>
 						{props.prefix && typeof props.prefix === 'string' ? (
 							<span className="ml-3">{props.prefix}</span>
 						) : (

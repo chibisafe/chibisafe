@@ -8,7 +8,7 @@ export function useGallerySearch() {
 	const search = parseGallerySearch(useSearch({ strict: false }));
 	const navigate = useNavigate();
 	const updateSearch = useCallback(
-		(patch: Partial<GallerySearch> & { ip?: string; userUuid?: string }, replace = false) =>
+		(patch: Partial<GallerySearch> & { ip?: string; userUuid?: string }, replace = false, resetScroll = false) =>
 			void navigate({
 				to: '.',
 				search: previous => ({
@@ -17,13 +17,14 @@ export function useGallerySearch() {
 					...patch
 				}),
 				replace,
-				resetScroll: false
+				resetScroll
 			}),
 		[navigate]
 	);
 	const setPage = useCallback(
-		(page: number, options?: { replace: boolean }) =>
-			updateSearch({ page: page > 0 ? page + 1 : undefined }, options?.replace),
+		(page: number, { replace = false }: { replace?: boolean } = {}) =>
+			// Explicit pagination pushes a new history entry and resets the document scroll.
+			updateSearch({ page: page > 0 ? page + 1 : undefined }, replace, !replace),
 		[updateSearch]
 	);
 	return { search, page: (search.page ?? 1) - 1, updateSearch, setPage };

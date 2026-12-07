@@ -27,6 +27,7 @@ export type DialogContainerProps = PropsWithChildren<{
 	readonly className?: string;
 	readonly hasIcon?: boolean;
 	readonly confirmText?: string;
+	readonly confirmForm?: string;
 	readonly hasConfirmButton?: boolean;
 	readonly onOpenChange: (isOpen: boolean) => void;
 	readonly onConfirm?: () => void;
@@ -44,6 +45,7 @@ export function DialogContainer({
 	isConfirmDisabled = false,
 	cancelText = 'Cancel',
 	confirmText = 'Save',
+	confirmForm,
 	isDismissable = true,
 	className,
 	hasIcon = true,
@@ -65,6 +67,7 @@ export function DialogContainer({
 				aria-label={title ?? description ?? 'Dialog'}
 				isBlurred
 				isDismissable={isDismissable && !isSubmitting}
+				isKeyboardDismissDisabled={isSubmitting}
 			>
 				{title || description ? (
 					<ModalHeader>
@@ -76,10 +79,21 @@ export function DialogContainer({
 				) : null}
 				{children ? <ModalBody>{children}</ModalBody> : null}
 				<ModalFooter>
-					<ModalClose>{cancelText}</ModalClose>
+					<ModalClose isDisabled={isSubmitting}>{cancelText}</ModalClose>
 					{hasConfirmButton ? (
-						<Button variant="filled" isDisabled={isSubmitting || isConfirmDisabled} onPress={onConfirm}>
-							{isSubmitting ? <LoaderIcon className="mr-2 h-4 w-4 animate-spin" /> : confirmText}
+						<Button
+							variant="filled"
+							form={confirmForm}
+							type={confirmForm ? 'submit' : 'button'}
+							isDisabled={isSubmitting || isConfirmDisabled}
+							aria-label={isSubmitting ? confirmText : undefined}
+							onPress={onConfirm}
+						>
+							{isSubmitting ? (
+								<LoaderIcon aria-hidden className="mr-2 h-4 w-4 animate-spin" />
+							) : (
+								confirmText
+							)}
 						</Button>
 					) : null}
 				</ModalFooter>
