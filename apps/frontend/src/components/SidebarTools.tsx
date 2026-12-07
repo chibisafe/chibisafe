@@ -5,7 +5,7 @@ import { accountError } from '@/utils/account';
 import { downloadShareXConfig } from '@/utils/sharex';
 import { Link as RouterLink } from '@tanstack/react-router';
 import { DownloadIcon, ExternalLinkIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from 'react-aria-components';
 
 const toolClassName =
@@ -14,9 +14,10 @@ const iconClassName = 'size-3 shrink-0 text-inherit opacity-60';
 
 export function SidebarTools() {
 	const [open, setOpen] = useState(false);
+	const titleId = useId();
 	return (
-		<section aria-labelledby="sidebar-tools" className="flex flex-col gap-2 px-4">
-			<h2 id="sidebar-tools" className="text-sm font-normal text-default">
+		<section aria-labelledby={titleId} className="flex flex-col gap-2 px-4">
+			<h2 id={titleId} className="text-sm font-normal text-default">
 				Tools
 			</h2>
 			<div className="flex flex-col">

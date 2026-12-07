@@ -38,7 +38,7 @@ export function UploadsToolbar({
 	readonly onViewChange: (value: FileView) => void;
 }) {
 	return (
-		<div className="flex items-center gap-2 overflow-x-auto pb-1 sm:gap-3">
+		<div className="flex flex-wrap items-center gap-2 overflow-x-auto pb-1 sm:gap-3 md:flex-nowrap">
 			{showSearch && (
 				<TextField
 					aria-label="Search files"
@@ -48,21 +48,21 @@ export function UploadsToolbar({
 					isClearable
 					value={search}
 					onChange={onSearchChange}
-					className="min-w-32 flex-1"
+					className="min-w-32 flex-1 max-md:basis-full"
 				/>
 			)}
 			<div className="flex items-center gap-2 sm:gap-3">
 				<Menu respectScreen={false}>
 					<MenuTrigger
 						aria-label={`Sort files: ${fileSortOptions.find(option => option.id === sort)?.label}`}
-						className="shrink-0 justify-between whitespace-nowrap"
+						className="shrink-0 justify-between whitespace-nowrap max-sm:size-11 max-sm:justify-center max-sm:p-0"
 						static
 					>
 						<ArrowDownUp aria-hidden data-slot="icon" />
 						<span className="hidden xl:inline">
 							{fileSortOptions.find(option => option.id === sort)?.label}
 						</span>
-						<ChevronDown aria-hidden data-slot="icon" />
+						<ChevronDown aria-hidden className="hidden sm:block" data-slot="icon" />
 					</MenuTrigger>
 					<MenuContent
 						aria-label="Sort files"
@@ -115,7 +115,7 @@ export function UploadsToolbar({
 					))}
 				</ButtonGroup>
 			</div>
-			<div className="ml-auto flex items-center gap-3">
+			<div className="ml-auto flex items-center gap-2 sm:gap-3">
 				{children}
 				{showUpload && <UploadFilesButton isDisabled={!canUpload} folderUuid={folderUuid} tagUuid={tagUuid} />}
 			</div>
