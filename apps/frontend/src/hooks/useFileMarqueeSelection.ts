@@ -22,7 +22,8 @@ export function useFileMarqueeSelection(selectable: ReadonlySet<string>) {
 				const added = keys.filter(key => selectable.has(key) && !previous.includes(key));
 				return added.length ? [...previous, ...added] : previous;
 			}),
-		onClear: () => setSelection(previous => (previous.length ? [] : previous))
+		onClear: () => setSelection(previous => (previous.length ? [] : previous)),
+		onSelectAll: () => setSelection([...selectable])
 	};
 }
 

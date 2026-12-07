@@ -13,6 +13,12 @@ export const instanceSettingDetails: Record<SettingKey | 'storeThumbnails', Sett
 		label: 'Minimal homepage',
 		description: 'Keep the header and footer, with a centered uploader for visitors who can upload.'
 	},
+	masonryColumnCount: {
+		label: 'Masonry columns',
+		description: 'Maximum columns in masonry views. Narrow screens use fewer columns.',
+		min: 1,
+		max: 12
+	},
 	registrationEnabled: {
 		label: 'Open registration',
 		description: 'Let people create accounts without an invitation. Invitations still work when this is off.'
@@ -102,6 +108,7 @@ export function settingsPayload(form: FormData): SettingsPatch {
 		siteName: { value: text('siteName') },
 		siteUrl: { value: text('siteUrl') },
 		useMinimalHomepage: boolean('useMinimalHomepage'),
+		...(form.has('masonryColumnCount') ? { masonryColumnCount: number('masonryColumnCount') } : {}),
 		secret: { value: text('secret') },
 		registrationEnabled: boolean('registrationEnabled'),
 		anonymousUploadsEnabled: boolean('anonymousUploadsEnabled'),

@@ -6,12 +6,12 @@ const fixtureURL = process.env.NAVIGATION_FIXTURE_URL;
 const playwrightModule = process.env.NAVIGATION_PLAYWRIGHT_MODULE;
 const skip = !baseURL || !fixtureURL || !playwrightModule;
 
-async function withGallery(view, run) {
+async function withGallery(view, run, contextOptions = {}) {
 	const { chromium } = await import(playwrightModule);
 	const browser = await chromium.launch();
 	try {
 		await fetch(`${fixtureURL}/__fixture?count=50&thumbnailFiles=true`, { method: 'POST' });
-		const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+		const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...contextOptions });
 		await context.addCookies([{ name: 'files.session_token', value: 'fixture', url: baseURL }]);
 		const page = await context.newPage();
 		const errors = [];
@@ -32,6 +32,63 @@ async function withGallery(view, run) {
 const selectionBar = page => page.getByRole('region', { name: 'Selection actions' });
 const checkboxLabel = checkbox => checkbox.locator('xpath=ancestor::label[1]');
 const selectedCount = (page, count) => selectionBar(page).getByText(`${count} selected`, { exact: true }).waitFor();
+
+for (const view of ['masonry', 'list']) {
+	test(`Select All uses the loaded page in ${view} and preserves search text selection`, { skip }, async () =>
+		withGallery(view, async page => {
+			const modifier = await page.evaluate(() =>
+				/mac|ipad|iphone/i.test(navigator.userAgentData?.platform ?? navigator.platform) ? 'Meta' : 'Control'
+			);
+			await page.keyboard.press(`${modifier}+a`);
+			await selectedCount(page, 50);
+			await selectionBar(page).getByRole('button', { name: 'Reset selection' }).click();
+			const search = page.getByRole('searchbox', { name: 'Search files' });
+			await search.fill('Gallery');
+			await search.press(`${modifier}+a`);
+			assert.ok(
+				await search.evaluate(input => input.selectionStart === 0 && input.selectionEnd === input.value.length)
+			);
+			await selectionBar(page).waitFor({ state: 'hidden' });
+		})
+	);
+}
+
+test('holding and dragging on file list preview buttons selects rows without opening a preview', { skip }, async () =>
+	withGallery(
+		'list',
+		async page => {
+			const session = await page.context().newCDPSession(page);
+			const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+			const points = await Promise.all(
+				[0, 1, 2].map(async index => {
+					const button = page.getByRole('button', { name: `Preview Gallery file ${index}`, exact: true });
+					const box = await button.boundingBox();
+					assert.ok(box);
+					return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2), id: 1 };
+				})
+			);
+			await touch('touchStart', points[0]);
+			await touch('touchStart', points[0], { ...points[1], id: 2 });
+			await page.waitForTimeout(550);
+			await touch('touchEnd');
+			// React Aria's fallback click runs after the touch ends.
+			await page.waitForTimeout(150);
+			assert.equal(await selectionBar(page).count(), 0);
+			assert.equal(await page.getByRole('dialog').count(), 0);
+
+			await touch('touchStart', points[0]);
+			await selectedCount(page, 1);
+			await touch('touchMove', points[1]);
+			await selectedCount(page, 2);
+			await touch('touchMove', points[2]);
+			await selectedCount(page, 3);
+			await touch('touchEnd');
+			await selectedCount(page, 3);
+			assert.equal(await page.getByRole('dialog').count(), 0);
+		},
+		{ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true }
+	)
+);
 
 async function checkBlankClick(page, x, y, count) {
 	await page.waitForFunction(
@@ -184,6 +241,22 @@ test('masonry drag starts in gaps and either outer margin and adds files while s
 		await page.mouse.up();
 		assert.equal(await marquee.count(), 0);
 		await selectedCount(page, 1);
+
+		// The navigation is excluded, but the same horizontal position below it is a drag origin.
+		await page.evaluate(() => window.scrollBy({ top: 320, behavior: 'instant' }));
+		await page.waitForFunction(() => window.scrollY >= 320);
+		const belowSidebar = await page.locator('aside').boundingBox();
+		assert.ok(belowSidebar);
+		const belowY = belowSidebar.y + belowSidebar.height + 12;
+		await page.mouse.move(belowSidebar.x + 2, belowY);
+		await page.mouse.down();
+		await page.mouse.move(endX, belowY - 96, { steps: 6 });
+		await marquee.waitFor();
+		await page.locator('[data-selection-preview]').first().waitFor();
+		await page.keyboard.press('Escape');
+		await page.mouse.up();
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+		await page.waitForFunction(() => window.scrollY === 0);
 
 		await page.mouse.move(leftMargin, startY);
 		await page.mouse.down();

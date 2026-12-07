@@ -1,14 +1,17 @@
 import { TextField } from '@/components/ui/TextField';
+import { cx } from '@/styles/cva';
 import { Search } from 'lucide-react';
 
 export function LibrarySearchField({
 	kind,
 	value,
-	onChange
+	onChange,
+	className
 }: {
 	kind: 'files' | 'folders' | 'tags';
 	value: string;
 	onChange: (value: string) => void;
+	className?: string;
 }) {
 	return (
 		<TextField
@@ -19,7 +22,7 @@ export function LibrarySearchField({
 			isClearable
 			value={value}
 			onChange={onChange}
-			className="min-w-32 flex-1"
+			className={cx('min-w-32 flex-1', className)}
 		/>
 	);
 }

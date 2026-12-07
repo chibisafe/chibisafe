@@ -40,11 +40,13 @@ const booleanSettingPatchSchema = strictObject({
 const numberSettingPatchSchema = (value: z.ZodNumber) => strictObject({ value });
 const positiveIntegerSettingPatchSchema = numberSettingPatchSchema(z.number().int().positive());
 const identifierLengthSettingPatchSchema = numberSettingPatchSchema(z.number().int().min(26).max(64));
+const masonryColumnCountSchema = z.number().int().min(1).max(12);
 
 export const DEFAULT_SETTINGS = {
 	siteName: { type: 'string', value: 'change me', public: true },
 	siteUrl: { type: 'string', value: 'http://localhost:3001', public: true },
 	useMinimalHomepage: { type: 'boolean', value: false, public: true },
+	masonryColumnCount: { type: 'number', value: 4, public: true },
 	registrationEnabled: { type: 'boolean', value: false, public: true },
 	anonymousUploadsEnabled: { type: 'boolean', value: false, public: true },
 	defaultUserStorageQuota: { type: 'number', value: 1 * 1_024 * 1_024 * 1_024, public: false },
@@ -78,6 +80,7 @@ export const allSettingsSchema = strictObject({
 	siteName: stringSettingSchema,
 	siteUrl: stringSettingSchema,
 	useMinimalHomepage: booleanSettingSchema,
+	masonryColumnCount: numberSettingSchema.extend({ value: masonryColumnCountSchema }),
 	registrationEnabled: booleanSettingSchema,
 	anonymousUploadsEnabled: booleanSettingSchema,
 	defaultUserStorageQuota: numberSettingSchema,
@@ -100,6 +103,7 @@ export const settingsPatchBodySchema = strictObject({
 	siteName: stringSettingPatchSchema.optional(),
 	siteUrl: stringSettingPatchSchema.optional(),
 	useMinimalHomepage: booleanSettingPatchSchema.optional(),
+	masonryColumnCount: numberSettingPatchSchema(masonryColumnCountSchema).optional(),
 	registrationEnabled: booleanSettingPatchSchema.optional(),
 	anonymousUploadsEnabled: booleanSettingPatchSchema.optional(),
 	defaultUserStorageQuota: numberSettingPatchSchema(z.number().int().min(-1)).optional(),
@@ -122,6 +126,7 @@ export const publicSettingsSchema = allSettingsSchema
 		siteName: true,
 		siteUrl: true,
 		useMinimalHomepage: true,
+		masonryColumnCount: true,
 		registrationEnabled: true,
 		anonymousUploadsEnabled: true,
 		uploadMaxSize: true,

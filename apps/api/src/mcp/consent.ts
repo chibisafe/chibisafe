@@ -35,7 +35,7 @@ small{display:block;color:light-dark(#555,#bbb)}code{overflow-wrap:anywhere}a{co
 ${input.scopes.map((scope) => `<label><input type="checkbox" name="scope" value="${escape(scope)}" ${scope.endsWith(':read') ? 'checked' : ''}><span>${escape(descriptions.get(scope) ?? scope)}<small>${escape(scope)}${scope.endsWith(':write') ? ' · Allows changes and deletion' : ''}</small></span></label>`).join('')}
 <p><small>Approval returns you to <code>${escape(new URL(input.callback).origin)}</code>. Access ends when you revoke this connection or its Files login session.</small></p>
 <button name="decision" value="approve" type="submit">Allow selected access</button><button name="decision" value="deny" type="submit">Cancel</button>
-</form><p><a href="/api/oauth/connections">Manage connected apps</a></p></main></html>`;
+</form><p><a href="/uploads?settings=connected-apps">Manage connected apps</a></p></main></html>`;
 }
 
 export function connectionsPage(connections: { id: string; clientName: string; scopes: string[] }[], nonce: string) {

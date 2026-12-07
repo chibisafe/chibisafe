@@ -17,6 +17,7 @@ import { canOpenAdminSection } from '@/utils/adminAccess';
 import { usersQueryOptions } from '@/utils/adminNavigationQueries';
 import { type AdminSection, parseAdminSection } from '@/utils/adminSettings';
 import { roleMembers } from '@/utils/adminUsers';
+import { instanceSettingsQueryOptions } from '@/utils/instanceSettingsQuery';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useAtom } from 'jotai';
@@ -140,13 +141,7 @@ export function AdminSettingsDialog() {
 }
 
 function InstanceSettings() {
-	const query = useQuery({
-		queryKey: ['admin', 'settings'],
-		retry: false,
-		queryFn: async ({ signal }) => {
-			return requireSuccess(await openAPIClient.GET('/api/v1/settings', { signal }));
-		}
-	});
+	const query = useQuery(instanceSettingsQueryOptions(useViewer()));
 	return (
 		<AccountFeedback
 			pending={query.isPending}

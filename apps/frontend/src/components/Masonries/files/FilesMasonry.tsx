@@ -96,6 +96,7 @@ function FilesMasonryItem({
 			isSelected={isSelected}
 			isSelectionPreview={isSelectionPreview}
 			marqueeItem
+			touchFile={selectable ? uuid : undefined}
 			className={displayDetails ? 'overflow-hidden rounded-lg bg-card shadow-base-sm' : undefined}
 		>
 			<div
@@ -119,6 +120,7 @@ function FilesMasonryItem({
 					/>
 				) : (
 					<a
+						data-touch-file-trigger
 						aria-label={`${quarantined ? 'File information for' : 'Preview'} ${displayName}${previewType ? ` (${previewType})` : ''}`}
 						title={canPreview ? `${isVideo ? 'Video' : previewType} · Hover to preview` : undefined}
 						className={twMerge(
@@ -152,6 +154,7 @@ function FilesMasonryItem({
 					<>
 						<Button
 							aria-label={`Toggle selection for ${displayName}`}
+							data-touch-file-trigger
 							aria-describedby={isRangeStart ? rangeStartId : undefined}
 							className={twMerge(
 								'absolute inset-0 z-10 hidden',
