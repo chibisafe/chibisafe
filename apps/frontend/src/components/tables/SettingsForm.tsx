@@ -11,6 +11,7 @@ import { openAPIClient } from '@/lib/openAPIClient';
 import { accountError, requireSuccess } from '@/utils/account';
 import { type ActionResult, error, initialState } from '@/utils/actions';
 import { instanceSettingDetails } from '@/utils/instanceSettings';
+import { instanceSettingsQueryKey } from '@/utils/instanceSettingsQuery';
 import type { components } from '@/utils/openapiSchema';
 import { quotaInput } from '@/utils/storageQuota';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,7 +36,7 @@ export const SettingsForm = ({ data }: { readonly data: Partial<components['sche
 	const [state, formAction, isPending] = useActionState(async (previous: ActionResult<null>, form: FormData) => {
 		const result = await editSettings(previous, form);
 		if (!result.ok) return result;
-		void client.invalidateQueries({ queryKey: ['admin', 'settings'] });
+		await client.invalidateQueries({ queryKey: instanceSettingsQueryKey });
 
 		const selected = form.has('storeThumbnails');
 		if (storeThumbnails === undefined || selected === storeThumbnails) return result;

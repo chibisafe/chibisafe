@@ -1,3 +1,5 @@
+import { useFileTouchSelection } from '@/hooks/useFileTouchSelection';
+import { isSelectAllShortcut } from '@/utils/selectAllShortcut';
 import type { SelectionBounds } from '@/utils/selectionBounds';
 import { type ReactNode, type RefObject, createContext, use, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -74,6 +76,7 @@ type MarqueeSelectionProps = {
 	readonly onPreview: (keys: readonly string[]) => void;
 	readonly onCommit: (keys: readonly string[]) => void;
 	readonly onClear: () => void;
+	readonly onSelectAll: () => void;
 };
 
 export function MarqueeSelection({
@@ -82,7 +85,8 @@ export function MarqueeSelection({
 	getHitKeys,
 	onPreview,
 	onCommit,
-	onClear
+	onClear,
+	onSelectAll
 }: MarqueeSelectionProps) {
 	const gridArea = useRef<HTMLDivElement>(null);
 	const area = use(MarqueeAreaContext) ?? gridArea;
@@ -91,6 +95,28 @@ export function MarqueeSelection({
 	const preview = useEventCallback(onPreview);
 	const commit = useEventCallback(onCommit);
 	const clear = useEventCallback(onClear);
+	const selectAll = useEventCallback(onSelectAll);
+	useFileTouchSelection(gridArea, enabled, commit);
+
+	useEffect(() => {
+		if (!enabled) return;
+		function handleSelectAll(event: KeyboardEvent) {
+			if (
+				!isSelectAllShortcut(event) ||
+				gridArea.current?.closest('[aria-hidden="true"], [inert]') ||
+				(event.target instanceof Element &&
+					event.target.closest(
+						'dialog, [role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]'
+					))
+			)
+				return;
+			event.preventDefault();
+			event.stopPropagation();
+			selectAll();
+		}
+		window.addEventListener('keydown', handleSelectAll, true);
+		return () => window.removeEventListener('keydown', handleSelectAll, true);
+	}, [enabled, selectAll]);
 
 	useEffect(() => {
 		const element = area.current;
@@ -235,7 +261,7 @@ export function MarqueeSelection({
 	return (
 		<div
 			ref={gridArea}
-			className="relative -mx-1 px-1 [@media(pointer:fine)]:data-[marquee-surface]:cursor-crosshair [&_[data-marquee-item]]:cursor-auto"
+			className="relative -mx-1 px-1 [@media(pointer:fine)]:data-[marquee-surface]:cursor-crosshair [&_[data-marquee-item]]:cursor-auto [@media(any-pointer:coarse)]:[&_[data-touch-file]]:select-none [@media(any-pointer:coarse)]:[&_[data-touch-file]]:[-webkit-touch-callout:none]"
 			data-marquee-surface={enabled || undefined}
 		>
 			{children}

@@ -41,7 +41,7 @@ function DefaultLayout() {
 			{viewer && (isDashboard || isStyle) && (
 				<>
 					<SettingsDialog />
-					<aside data-marquee-exclude className="hidden shrink-0 md:block">
+					<aside data-marquee-exclude className="hidden shrink-0 self-start md:block">
 						<Sidebar />
 					</aside>
 					<details data-marquee-exclude className="p-4 md:hidden">

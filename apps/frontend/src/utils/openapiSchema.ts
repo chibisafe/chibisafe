@@ -2289,6 +2289,9 @@ export type paths = {
                         useMinimalHomepage?: {
                             value: boolean;
                         };
+                        masonryColumnCount?: {
+                            value: number;
+                        };
                         registrationEnabled?: {
                             value: boolean;
                         };
@@ -8236,6 +8239,12 @@ export type components = {
                 value: boolean;
                 public: boolean;
             };
+            masonryColumnCount: {
+                /** @constant */
+                type: "number";
+                value: number;
+                public: boolean;
+            };
             registrationEnabled: {
                 /** @constant */
                 type: "boolean";
@@ -8333,6 +8342,12 @@ export type components = {
                 /** @constant */
                 type: "boolean";
                 value: boolean;
+                public: boolean;
+            };
+            masonryColumnCount: {
+                /** @constant */
+                type: "number";
+                value: number;
                 public: boolean;
             };
             registrationEnabled: {
