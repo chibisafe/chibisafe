@@ -47,7 +47,7 @@ const sections = [
 	}
 ];
 
-export const Sidebar = () => {
+export const Sidebar = ({ onNavigate }: { readonly onNavigate?: () => void }) => {
 	const setAdminSection = useSetAtom(adminSettingsSectionAtom);
 	const viewer = useViewer();
 	const visibleSections = sections
@@ -65,7 +65,8 @@ export const Sidebar = () => {
 			<Link
 				href="/"
 				disableActiveStatus
-				className="flex mt-7 h-[82px] w-full items-center justify-center rounded-lg outline-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+				onNavigate={onNavigate}
+				className="flex h-[82px] w-full items-center justify-center rounded-lg outline-accent focus-visible:outline-2 focus-visible:outline-offset-2 md:mt-7"
 			>
 				<SiteLogo className="h-full w-auto" />
 				<span className="sr-only">chibisafe home</span>
@@ -80,7 +81,10 @@ export const Sidebar = () => {
 									static
 									variant="unset"
 									onPress={() => {
-										if (initialAdminSection) setAdminSection(initialAdminSection);
+										if (initialAdminSection) {
+											onNavigate?.();
+											setAdminSection(initialAdminSection);
+										}
 									}}
 									className="sidebar-link w-full justify-start rounded-none border-0 text-[#b1bacb]"
 									aria-haspopup="dialog"
@@ -92,6 +96,7 @@ export const Sidebar = () => {
 								<Link
 									key={label}
 									href={href}
+									onNavigate={onNavigate}
 									className="sidebar-link w-full border-0 text-[#b1bacb] hover:text-highlight aria-[current=page]:text-accent"
 								>
 									<Icon
@@ -106,6 +111,7 @@ export const Sidebar = () => {
 						{section.title === 'Admin' && import.meta.env.DEV && (
 							<Link
 								href="/style"
+								onNavigate={onNavigate}
 								className="sidebar-link w-full border-0 text-[#b1bacb] hover:text-highlight aria-[current=page]:text-accent"
 							>
 								<PaintbrushIcon
@@ -116,7 +122,7 @@ export const Sidebar = () => {
 								Style
 							</Link>
 						)}
-						{section.title === 'Account' && <UserSettings />}
+						{section.title === 'Account' && <UserSettings onOpen={onNavigate} />}
 					</div>
 				</Panel>
 			))}

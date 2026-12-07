@@ -1,3 +1,4 @@
+import { MobileDashboardNavigation } from '@/components/MobileDashboardNavigation';
 import { Sidebar } from '@/components/Sidebar';
 import { LibraryRouteError } from '@/components/library/LibraryRouteError';
 import { LibraryUploads } from '@/components/library/LibraryUploads';
@@ -44,10 +45,7 @@ function DefaultLayout() {
 					<aside data-marquee-exclude className="hidden shrink-0 md:block">
 						<Sidebar />
 					</aside>
-					<details data-marquee-exclude className="p-4 md:hidden">
-						<summary className="cursor-pointer py-3">Dashboard sections</summary>
-						<Sidebar />
-					</details>
+					<MobileDashboardNavigation />
 				</>
 			)}
 			<div className="min-w-0 flex-1 p-4 gap-4 flex flex-col">
