@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { openAPIClient } from '@/lib/openAPIClient';
 import { accountError, requireSuccess } from '@/utils/account';
+import { requireOk } from '@/utils/management';
 import { registrationOptionsSchema } from '@/utils/passkeys';
 import { browserSupportsWebAuthn, startRegistration } from '@simplewebauthn/browser';
 import { useQuery } from '@tanstack/react-query';
@@ -141,7 +142,7 @@ export function PasskeySettings() {
 									onSubmit={event => {
 										event.preventDefault();
 										void mutate(async () => {
-											requireSuccess(
+											requireOk(
 												await openAPIClient.PATCH('/api/v1/auth/passkey/credentials/{uuid}', {
 													params: { path: { uuid: item.uuid } },
 													body: { name: newName.trim() }
