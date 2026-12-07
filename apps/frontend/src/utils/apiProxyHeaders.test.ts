@@ -80,3 +80,23 @@ test('sensitive account guards remain restricted to same-origin clients', () => 
 		assert.equal(response.status, 403);
 	}
 });
+
+test('MCP requests and preflights retain their origin without forwarding browser cookies', () => {
+	for (const method of ['POST', 'OPTIONS']) {
+		const headers = apiProxyHeaders(
+			new Request('https://website.test/api/mcp', {
+				method,
+				headers: {
+					Origin: 'https://chatgpt.com',
+					Authorization: 'Bearer fixture',
+					Cookie: 'files.session_token=admin',
+					'Access-Control-Request-Method': 'POST'
+				}
+			})
+		);
+		assert.ok(headers instanceof Headers);
+		assert.equal(headers.get('origin'), 'https://chatgpt.com');
+		assert.equal(headers.get('authorization'), 'Bearer fixture');
+		assert.equal(headers.get('cookie'), null);
+	}
+});
