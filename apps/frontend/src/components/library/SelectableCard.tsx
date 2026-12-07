@@ -6,12 +6,14 @@ export function SelectableCard({
 	isSelected,
 	isSelectionPreview,
 	marqueeItem,
+	touchFile,
 	className,
 	children
 }: {
 	isSelected: boolean;
 	isSelectionPreview?: boolean;
 	marqueeItem?: boolean;
+	touchFile?: string;
 	className?: string;
 	children: ReactNode;
 }) {
@@ -24,6 +26,7 @@ export function SelectableCard({
 			)}
 			data-library-card
 			data-marquee-item={marqueeItem || undefined}
+			data-touch-file={touchFile}
 			data-selection-preview={isSelectionPreview || undefined}
 			data-selected={isSelected || undefined}
 		>

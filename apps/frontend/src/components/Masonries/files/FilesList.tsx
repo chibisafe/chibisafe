@@ -35,10 +35,12 @@ function FileListSelectionCheckbox({ fileId }: { readonly fileId: string }) {
 
 function FileListRow({
 	fileId,
+	selectable,
 	preview,
 	...props
 }: TableRowProps<FileWithFileMetadata> & {
 	readonly fileId: string;
+	readonly selectable: boolean;
 	readonly preview: Atom<ReadonlySet<string>>;
 }) {
 	const isPreviewed = useFileSelectionPreview(preview, fileId);
@@ -48,6 +50,7 @@ function FileListRow({
 			id={fileId}
 			className="group/file-row data-[selection-preview]:bg-accent/15 forced-colors:data-[selection-preview]:outline forced-colors:data-[selection-preview]:outline-[Highlight]"
 			data-marquee-item={fileId}
+			data-touch-file={selectable ? fileId : undefined}
 			data-selection-preview={isPreviewed || undefined}
 			selectionCheckbox={<FileListSelectionCheckbox fileId={fileId} />}
 		/>
@@ -63,6 +66,7 @@ function FileListPreviewButton({
 	return (
 		<Button
 			{...props}
+			data-touch-file-trigger
 			onPress={event => {
 				if (event.shiftKey && manager?.canSelectItem(fileId)) manager.extendSelection(fileId);
 				else onPress?.(event);
@@ -136,7 +140,12 @@ export function FilesList({
 				</TableHeader>
 				<TableBody items={files}>
 					{file => (
-						<FileListRow fileId={file.uuid} preview={preview} textValue={getFileDisplayName(file)}>
+						<FileListRow
+							fileId={file.uuid}
+							selectable={selectable.has(file.uuid)}
+							preview={preview}
+							textValue={getFileDisplayName(file)}
+						>
 							<TableCell className="min-w-0 px-2 sm:px-4">
 								<div className="flex min-w-0 items-center gap-3">
 									<div className="relative shrink-0">
