@@ -5,35 +5,31 @@ import { PageHeader } from '@/components/PageHeader';
 import { Panel } from '@/components/Panel';
 import { FolderCreateDialog } from '@/components/dialogs/folders/FolderCreateDialog';
 import { TagCreateDialog } from '@/components/dialogs/tags/TagCreateDialog';
+import { LibrarySearchField } from '@/components/library/LibrarySearchField';
 import { Pagination, PaginationSummary } from '@/components/library/Pagination';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/Menu';
-import { TextField } from '@/components/ui/TextField';
 import { useGallerySearch, useGallerySearchInput, useGallerySelection } from '@/hooks/useGallerySearch';
 import { useLibraryMutation } from '@/hooks/useLibrary';
 import { useViewer } from '@/hooks/useViewer';
 import { folderMasonrySelectionAtom } from '@/store/foldersMasonry';
 import { tagMasonrySelectionAtom } from '@/store/tagsMasonry';
+import { fileSortOptions } from '@/utils/filesBrowser';
 import { galleryCollectionSort } from '@/utils/gallerySearch';
 import { collectionQueryOptions } from '@/utils/navigationQueries';
-import type { paths } from '@/utils/openapiSchema';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDownUp, ChevronDown, Search } from 'lucide-react';
+import { ArrowDownUp, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
-
-type FolderSort = NonNullable<paths['/api/v1/folders']['get']['parameters']['query']>['sort'];
-const folderSortOptions = [
-	{ id: 'newest', label: 'Newest first' },
-	{ id: 'oldest', label: 'Oldest first' },
-	{ id: 'name-asc', label: 'Name A–Z' },
-	{ id: 'name-desc', label: 'Name Z–A' }
-] satisfies { id: FolderSort; label: string }[];
 import { LibraryError } from './LibraryError';
 import { LibrarySkeleton } from './LibrarySkeleton';
 import { SelectionBar } from './SelectionBar';
 
+const folderSortOptions = fileSortOptions.filter(option => option.id !== 'largest' && option.id !== 'smallest');
+
 export function CollectionBrowser({ kind }: { kind: 'folders' | 'tags' }) {
 	const { search: gallery, page, updateSearch, setPage } = useGallerySearch();
 	const sort = galleryCollectionSort(gallery);
+	const selectedSort = sort === 'name-asc' ? 'name' : sort;
+	const sortLabel = folderSortOptions.find(option => option.id === selectedSort)?.label;
 	const {
 		input: search,
 		isSearchPending,
@@ -64,41 +60,30 @@ export function CollectionBrowser({ kind }: { kind: 'folders' | 'tags' }) {
 				}
 				actions={canCreate && (kind === 'folders' ? <FolderCreateDialog /> : <TagCreateDialog />)}
 			/>
-			{kind === 'folders' && (
-				<Panel>
-					<div className="flex items-center gap-3 overflow-x-auto pb-1 [&>button]:shrink-0">
-						<TextField
-							aria-label="Search folders"
-							placeholder="Search folders…"
-							type="search"
-							prefix={<Search aria-hidden data-slot="icon" />}
-							isClearable
-							value={search}
-							onChange={onInputChange}
-							className="min-w-32 flex-1"
-						/>
+			<Panel>
+				<div className="flex items-center gap-2 overflow-x-auto pb-1 sm:gap-3">
+					<LibrarySearchField kind={kind} value={search} onChange={onInputChange} />
+					{kind === 'folders' && (
 						<Menu respectScreen={false}>
 							<MenuTrigger
-								aria-label={`Sort folders: ${folderSortOptions.find(option => option.id === sort)?.label}`}
+								aria-label={`Sort by: ${sortLabel}`}
 								className="shrink-0 whitespace-nowrap"
 								static
 							>
-								<ArrowDownUp aria-hidden data-slot="icon" />
-								<span className="hidden sm:inline">
-									{folderSortOptions.find(option => option.id === sort)?.label}
+								<ArrowDownUp aria-hidden data-slot="icon" className="hidden sm:inline" />
+								<span>
+									Sort by<span className="hidden sm:inline">: {sortLabel}</span>
 								</span>
 								<ChevronDown aria-hidden data-slot="icon" />
 							</MenuTrigger>
 							<MenuContent
 								aria-label="Sort folders"
 								selectionMode="single"
-								selectedKeys={[sort ?? 'newest']}
+								selectedKeys={[selectedSort]}
 								disallowEmptySelection
 								onAction={key => {
 									const option = folderSortOptions.find(option => option.id === key);
-									if (option) {
-										updateSearch({ sort: option.id === 'name-asc' ? 'name' : option.id });
-									}
+									if (option) updateSearch({ sort: option.id });
 								}}
 							>
 								{folderSortOptions.map(option => (
@@ -108,9 +93,9 @@ export function CollectionBrowser({ kind }: { kind: 'folders' | 'tags' }) {
 								))}
 							</MenuContent>
 						</Menu>
-					</div>
-				</Panel>
-			)}
+					)}
+				</div>
+			</Panel>
 			<div className="min-w-0">
 				<Pagination
 					label="Top pagination"

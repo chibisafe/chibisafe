@@ -1,13 +1,13 @@
 'use client';
 
 import { UploadFilesButton } from '@/components/UploadFilesButton';
+import { LibrarySearchField } from '@/components/library/LibrarySearchField';
 import { Button } from '@/components/ui/Button';
 import { ButtonGroup } from '@/components/ui/ButtonGroup';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/Menu';
-import { TextField } from '@/components/ui/TextField';
 import { Tooltip, TooltipContent } from '@/components/ui/Tooltip';
 import { type FileSort, type FileView, fileSortOptions } from '@/utils/filesBrowser';
-import { ArrowDownUp, ChevronDown, LayoutGrid, List, Search } from 'lucide-react';
+import { ArrowDownUp, ChevronDown, LayoutGrid, List } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export function UploadsToolbar({
@@ -39,18 +39,7 @@ export function UploadsToolbar({
 }) {
 	return (
 		<div className="flex items-center gap-2 overflow-x-auto pb-1 sm:gap-3">
-			{showSearch && (
-				<TextField
-					aria-label="Search files"
-					placeholder="Search files…"
-					type="search"
-					prefix={<Search aria-hidden data-slot="icon" />}
-					isClearable
-					value={search}
-					onChange={onSearchChange}
-					className="min-w-32 flex-1"
-				/>
-			)}
+			{showSearch && <LibrarySearchField kind="files" value={search} onChange={onSearchChange} />}
 			<div className="flex items-center gap-2 sm:gap-3">
 				<Menu respectScreen={false}>
 					<MenuTrigger
