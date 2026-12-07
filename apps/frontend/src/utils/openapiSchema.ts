@@ -37,6 +37,160 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            connections: {
+                                id: string;
+                                clientName: string;
+                                scopes: string[];
+                                createdAt: number;
+                                expiresAt: number;
+                            }[];
+                            nonce: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            error_description?: string;
+                        } | {
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            error_description?: string;
+                        } | {
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/connections/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        id: string;
+                        nonce: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Connection revocation processed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            error_description?: string;
+                        } | {
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            error_description?: string;
+                        } | {
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            error_description?: string;
+                        } | {
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -2288,6 +2442,9 @@ export type paths = {
                         };
                         useMinimalHomepage?: {
                             value: boolean;
+                        };
+                        masonryColumnCount?: {
+                            value: number;
                         };
                         registrationEnabled?: {
                             value: boolean;
@@ -8236,6 +8393,12 @@ export type components = {
                 value: boolean;
                 public: boolean;
             };
+            masonryColumnCount: {
+                /** @constant */
+                type: "number";
+                value: number;
+                public: boolean;
+            };
             registrationEnabled: {
                 /** @constant */
                 type: "boolean";
@@ -8333,6 +8496,12 @@ export type components = {
                 /** @constant */
                 type: "boolean";
                 value: boolean;
+                public: boolean;
+            };
+            masonryColumnCount: {
+                /** @constant */
+                type: "number";
+                value: number;
                 public: boolean;
             };
             registrationEnabled: {

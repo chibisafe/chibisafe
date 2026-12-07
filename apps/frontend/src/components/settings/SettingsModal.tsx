@@ -1,5 +1,6 @@
 import { logout } from '@/actions/logout';
 import { ApiKeySettings } from '@/components/settings/ApiKeySettings';
+import { ConnectedAppSettings } from '@/components/settings/ConnectedAppSettings';
 import { OwnAccountRequired } from '@/components/settings/OwnAccountRequired';
 import { PasskeySettings } from '@/components/settings/PasskeySettings';
 import { PasswordSettings } from '@/components/settings/PasswordSettings';
@@ -14,7 +15,15 @@ import { useViewer } from '@/hooks/useViewer';
 import { blurNSFWThumbnailsAtom, isUltrawideModeAtom, showFileDetailsAtom } from '@/store/userSettings';
 import type { SettingsSection } from '@/utils/account';
 import { useAtom } from 'jotai';
-import { FingerprintIcon, HardDriveIcon, KeyRoundIcon, LockKeyholeIcon, LogOutIcon, SettingsIcon } from 'lucide-react';
+import {
+	FingerprintIcon,
+	HardDriveIcon,
+	KeyRoundIcon,
+	LockKeyholeIcon,
+	LogOutIcon,
+	PlugIcon,
+	SettingsIcon
+} from 'lucide-react';
 import { useActionState, useLayoutEffect, useState } from 'react';
 import { Tab, TabList, Tabs } from 'react-aria-components';
 import { useMediaQuery } from 'usehooks-ts';
@@ -38,6 +47,12 @@ const sections = [
 		label: 'API Keys',
 		description: 'Connect your apps and upload tools to chibisafe.',
 		icon: KeyRoundIcon
+	},
+	{
+		id: 'connected-apps',
+		label: 'Connected apps',
+		description: 'Review and revoke access you granted to apps through OAuth.',
+		icon: PlugIcon
 	},
 	{
 		id: 'passkeys',
@@ -215,6 +230,11 @@ function SettingsContent({
 					{id === 'api-keys' && (
 						<OwnAccountRequired feature="manage API keys">
 							<ApiKeySettings onSecretChange={onSecretChange} />
+						</OwnAccountRequired>
+					)}
+					{id === 'connected-apps' && (
+						<OwnAccountRequired feature="manage connected apps">
+							<ConnectedAppSettings />
 						</OwnAccountRequired>
 					)}
 					{id === 'passkeys' && (

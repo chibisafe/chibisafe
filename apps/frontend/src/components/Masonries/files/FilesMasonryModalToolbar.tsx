@@ -7,7 +7,8 @@ import { DeleteFileDialog } from '@/components/dialogs/files/DeleteFileDialog';
 import { LibraryError } from '@/components/library/LibraryError';
 import { Button } from '@/components/ui/Button';
 import { Link } from '@/components/ui/Link';
-import { ModalBody, ModalContent, ModalFooter, ModalHeader } from '@/components/ui/Modal';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/Menu';
+import { ModalBody, ModalContent, ModalHeader } from '@/components/ui/Modal';
 import { PopoverClose, PopoverContent, PopoverDescription } from '@/components/ui/Popover';
 import { TextField } from '@/components/ui/TextField';
 import { Tooltip, TooltipContent } from '@/components/ui/Tooltip';
@@ -18,7 +19,18 @@ import { buttonStyles } from '@/styles/ui/button';
 import { copyText } from '@/utils/clipboard';
 import { uploadFileUrl } from '@/utils/uploadResult';
 import { useAtom, useSetAtom } from 'jotai';
-import { Download, ExternalLink, Info, LinkIcon, QrCode, RefreshCw, ShieldAlert, Trash2, X } from 'lucide-react';
+import {
+	Download,
+	Ellipsis,
+	ExternalLink,
+	Info,
+	LinkIcon,
+	QrCode,
+	RefreshCw,
+	ShieldAlert,
+	Trash2,
+	X
+} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 import { DialogTrigger } from 'react-aria-components';
@@ -32,12 +44,29 @@ export function FilesMasonryModalToolbar({
 }: { readonly data: FileWithFileMetadata; readonly isAdmin?: boolean }) {
 	const mutation = useLibraryMutation();
 	const user = useViewer();
-	const canEdit = data.isOwner === true || Boolean(user?.permissions.canManageFiles);
+	const isOwner = data.isOwner === true;
+	const canEdit = isOwner || Boolean(user?.permissions.canManageFiles);
+	const canModerate = isAdmin && user?.permissions.canManageFiles;
+	const canShare = !data.quarantineFile;
 	const setModalItem = useSetAtom(fileMasonryModalItemAtom);
 	const [openDialog, setOpenDialog] = useAtom(openDialogAtom);
 	const [reason, setReason] = useState('');
 	const isDesktop = useMediaQuery('(min-width: 640px)', { initializeWithValue: false });
 	const fileUrl = uploadFileUrl(data.filename);
+	const downloadUrl = `/api/v1/files/${data.uuid}/download`;
+	const openFileUrl = `${import.meta.env.VITE_BASE_API_URL}/${data.filename}`;
+	const moderationLabel = canShare ? 'Quarantine file' : 'Restore file';
+	const mimeType = data.fileMetadata?.mimeType;
+	const supportsThumbnails = mimeType?.startsWith('image/') || mimeType?.startsWith('video/');
+	const showInformation = () => setOpenDialog('file-information');
+	const deleteFile = () => setOpenDialog('delete-file');
+	const moderateFile = () => {
+		setReason('');
+		setOpenDialog('moderate-file');
+	};
+	const regenerateThumbnail = () =>
+		void mutation.run({ operation: 'files', action: 'regenerate', uuids: [data.uuid] });
+	const onQrOpenChange = (isOpen: boolean) => setOpenDialog(isOpen ? 'file-qr' : null);
 	const copyFileLink = () => {
 		void copyText(fileUrl).then(
 			() => toast.success('Link copied.'),
@@ -56,13 +85,13 @@ export function FilesMasonryModalToolbar({
 
 	return (
 		<div className="fixed inset-x-0 top-0 z-10 flex min-h-24 max-w-full flex-wrap place-content-center p-4 items-center gap-2 w-fit justify-self-center">
-			{!data.quarantineFile && (
+			{isDesktop && canShare && (
 				<Tooltip delay={250}>
 					<Link
 						aria-label="Download"
 						download
 						className={buttonStyles({ variant: 'unset', size: 'icon' })}
-						href={`/api/v1/files/${data.uuid}/download`}
+						href={downloadUrl}
 						rel="noreferrer noopener external"
 						variant="unset"
 					>
@@ -71,130 +100,162 @@ export function FilesMasonryModalToolbar({
 					<TooltipContent>Download</TooltipContent>
 				</Tooltip>
 			)}
-			<Tooltip delay={250}>
-				<Button
-					aria-label="Show file information"
-					id="file-modal-top-bar-open-in-new-tab"
-					size="icon"
-					variant="unset"
-					onPress={() => setOpenDialog('file-information')}
-				>
-					<Info aria-hidden size={22} />
-				</Button>
-				<TooltipContent>File information</TooltipContent>
-			</Tooltip>
-			{!data.quarantineFile && (
+			{(isDesktop || !canShare) && (
+				<Tooltip delay={250}>
+					<Button
+						aria-label="Show file information"
+						size="icon"
+						variant="unset"
+						className="max-sm:size-11"
+						onPress={showInformation}
+					>
+						<Info aria-hidden size={22} />
+					</Button>
+					<TooltipContent>File information</TooltipContent>
+				</Tooltip>
+			)}
+			{isDesktop && canShare && (
+				<Tooltip delay={250}>
+					<Link
+						aria-label="Open in new tab"
+						className={buttonStyles({ variant: 'unset', size: 'icon' })}
+						href={openFileUrl}
+						rel="noreferrer noopener external"
+						target="_blank"
+						variant="unset"
+					>
+						<ExternalLink aria-hidden size={22} />
+					</Link>
+					<TooltipContent>Open in new tab</TooltipContent>
+				</Tooltip>
+			)}
+			{canShare && (
+				<Tooltip delay={250}>
+					<Button
+						aria-label="Copy link"
+						size="icon"
+						variant="unset"
+						className="max-sm:size-11"
+						onPress={copyFileLink}
+					>
+						<LinkIcon aria-hidden size={22} />
+					</Button>
+					<TooltipContent>Copy link</TooltipContent>
+				</Tooltip>
+			)}
+			{isDesktop && canShare && (
 				<>
-					<Tooltip delay={250}>
-						<Link
-							aria-label="Open in new tab"
-							className={buttonStyles({ variant: 'unset', size: 'icon' })}
-							href={`${import.meta.env.VITE_BASE_API_URL}/${data.filename}`}
-							rel="noreferrer noopener external"
-							target="_blank"
-							variant="unset"
-						>
-							<ExternalLink aria-hidden size={22} />
-						</Link>
-						<TooltipContent>Open in new tab</TooltipContent>
-					</Tooltip>
-					<Tooltip delay={250}>
-						<Button aria-label="Share" size="icon" variant="unset" onPress={copyFileLink}>
-							<LinkIcon aria-hidden size={22} />
-						</Button>
-						<TooltipContent>Share</TooltipContent>
-					</Tooltip>
-					<DialogTrigger key={data.uuid}>
+					<DialogTrigger key={data.uuid} isOpen={openDialog === 'file-qr'} onOpenChange={onQrOpenChange}>
 						<Tooltip delay={250}>
 							<Button aria-label="Show QR code" size="icon" variant="unset">
 								<QrCode aria-hidden size={22} />
 							</Button>
 							<TooltipContent>Show QR code</TooltipContent>
 						</Tooltip>
-						{isDesktop ? (
-							<PopoverContent
-								aria-label="Share by QR code"
-								placement="bottom"
-								offset={8}
-								className="z-50 w-80 rounded-xl border-divider/30 bg-card text-highlight shadow-floating dark:border-divider/30 dark:bg-card"
-								respectScreen={false}
-								showArrow={false}
-							>
-								<div className="flex min-h-0 flex-col items-center gap-3 p-4 text-center">
-									<div className="flex w-full flex-col items-center gap-3 overflow-y-auto">
-										{qrCode}
-										<PopoverDescription className="text-default">
-											Scan to open this file
-										</PopoverDescription>
-									</div>
-									<div className="flex shrink-0 items-center gap-2">
-										<Button size="sm" variant="filled" onPress={copyFileLink}>
-											Copy link
-										</Button>
-										<PopoverClose size="sm">Close</PopoverClose>
-									</div>
+						<PopoverContent
+							aria-label="Share by QR code"
+							placement="bottom"
+							offset={8}
+							className="z-50 w-80 rounded-xl border-divider/30 bg-card text-highlight shadow-floating dark:border-divider/30 dark:bg-card"
+							respectScreen={false}
+							showArrow={false}
+						>
+							<div className="flex min-h-0 flex-col items-center gap-3 p-4 text-center">
+								<div className="flex w-full flex-col items-center gap-3 overflow-y-auto">
+									{qrCode}
+									<PopoverDescription className="text-default">
+										Scan to open this file
+									</PopoverDescription>
 								</div>
-							</PopoverContent>
-						) : (
-							<ModalContent aria-label="Share by QR code" size="sm" isBlurred>
-								<ModalHeader title="Share by QR code" description="Scan to open this file" />
-								<ModalBody className="items-center">{qrCode}</ModalBody>
-								<ModalFooter>
-									<Button variant="filled" onPress={copyFileLink}>
-										Copy link
-									</Button>
-								</ModalFooter>
-							</ModalContent>
-						)}
+								<PopoverClose className="shrink-0" size="sm">
+									Close
+								</PopoverClose>
+							</div>
+						</PopoverContent>
 					</DialogTrigger>
 					<Tooltip delay={250}>
 						<Button
 							aria-label="Regenerate thumbnail"
 							size="icon"
 							variant="unset"
-							isDisabled={data.isOwner !== true || mutation.pending}
-							onPress={() =>
-								void mutation.run({ operation: 'files', action: 'regenerate', uuids: [data.uuid] })
-							}
+							isDisabled={!isOwner || mutation.pending}
+							onPress={regenerateThumbnail}
 						>
 							<RefreshCw aria-hidden size={22} />
 						</Button>
 						<TooltipContent>
-							{data.isOwner === true
-								? 'Regenerate thumbnail'
-								: 'Only the owner can regenerate thumbnails'}
+							{isOwner ? 'Regenerate thumbnail' : 'Only the owner can regenerate thumbnails'}
 						</TooltipContent>
 					</Tooltip>
 				</>
 			)}
-			<Tooltip delay={250}>
-				<Button
-					aria-label="Delete file"
-					isDisabled={!canEdit}
-					size="icon"
-					variant="unset"
-					onPress={() => setOpenDialog('delete-file')}
-				>
-					<Trash2 aria-hidden size={22} />
-				</Button>
-				<TooltipContent>Delete file</TooltipContent>
-			</Tooltip>
-
-			{isAdmin && user?.permissions.canManageFiles && (
+			{isDesktop && (
 				<Tooltip delay={250}>
 					<Button
-						aria-label={data.quarantineFile ? 'Restore file' : 'Quarantine file'}
+						aria-label="Delete file"
+						isDisabled={!canEdit}
 						size="icon"
 						variant="unset"
-						onPress={() => {
-							setReason('');
-							setOpenDialog('moderate-file');
-						}}
+						onPress={deleteFile}
 					>
+						<Trash2 aria-hidden size={22} />
+					</Button>
+					<TooltipContent>Delete file</TooltipContent>
+				</Tooltip>
+			)}
+			{isDesktop && canModerate && (
+				<Tooltip delay={250}>
+					<Button aria-label={moderationLabel} size="icon" variant="unset" onPress={moderateFile}>
 						<ShieldAlert aria-hidden size={22} />
 					</Button>
-					<TooltipContent>{data.quarantineFile ? 'Restore file' : 'Quarantine file'}</TooltipContent>
+					<TooltipContent>{moderationLabel}</TooltipContent>
 				</Tooltip>
+			)}
+			{!isDesktop && (canShare || canEdit || canModerate) && (
+				<Menu respectScreen={false}>
+					<MenuTrigger aria-label="More file actions" size="icon" variant="unset" className="size-11">
+						<Ellipsis aria-hidden size={22} />
+					</MenuTrigger>
+					<MenuContent aria-label="File actions" placement="bottom" offset={8}>
+						{canShare && (
+							<>
+								{isOwner && (
+									<MenuItem href={downloadUrl} download>
+										Download
+									</MenuItem>
+								)}
+								<MenuItem onAction={showInformation}>File information</MenuItem>
+								<MenuItem href={openFileUrl} target="_blank" rel="noreferrer noopener external">
+									Open in new tab
+								</MenuItem>
+								<MenuItem onAction={() => onQrOpenChange(true)}>Show QR code</MenuItem>
+								{isOwner && supportsThumbnails && (
+									<MenuItem isDisabled={mutation.pending} onAction={regenerateThumbnail}>
+										Regenerate thumbnail
+									</MenuItem>
+								)}
+							</>
+						)}
+						{canModerate && <MenuItem onAction={moderateFile}>{moderationLabel}</MenuItem>}
+						{canEdit && (
+							<MenuItem isDestructive onAction={deleteFile}>
+								Delete file
+							</MenuItem>
+						)}
+					</MenuContent>
+				</Menu>
+			)}
+			{!isDesktop && canShare && (
+				<ModalContent
+					aria-label="Share by QR code"
+					size="sm"
+					isBlurred
+					isOpen={openDialog === 'file-qr'}
+					onOpenChange={onQrOpenChange}
+				>
+					<ModalHeader title="Share by QR code" description="Scan to open this file" />
+					<ModalBody className="items-center pb-6">{qrCode}</ModalBody>
+				</ModalContent>
 			)}
 			{openDialog === 'moderate-file' && (
 				<ManagementDialog
@@ -235,7 +296,13 @@ export function FilesMasonryModalToolbar({
 				</ManagementDialog>
 			)}
 
-			<Button aria-label="Close preview" size="icon" variant="unset" onPress={() => setModalItem(null)}>
+			<Button
+				aria-label="Close preview"
+				size="icon"
+				variant="unset"
+				className="max-sm:size-11"
+				onPress={() => setModalItem(null)}
+			>
 				<X aria-hidden size={22} />
 			</Button>
 			<LibraryError error={mutation.error} />

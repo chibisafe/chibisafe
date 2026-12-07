@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/Button';
 import { openAPIClient } from '@/lib/openAPIClient';
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
 import { copyText } from '@/utils/clipboard';
+import { isSelectAllShortcut } from '@/utils/selectAllShortcut';
 import { getTextPreviewLanguage } from '@/utils/textPreview/fileType';
 import type { PreviewTokens } from '@/utils/textPreview/highlight';
 import {
@@ -11,7 +12,7 @@ import {
 	readPreviewText
 } from '@/utils/textPreview/readText';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { FileDetailsPreview } from './FileDetailsPreview';
 
@@ -25,6 +26,7 @@ export function FileTextPreview({
 	const [wrap, setWrap] = useState(true);
 	const [tokens, setTokens] = useState<PreviewTokens | null>(null);
 	const [highlighting, setHighlighting] = useState(false);
+	const code = useRef<HTMLElement>(null);
 	const unavailable = data.quarantineFile
 		? 'Quarantined files cannot be previewed.'
 		: data.isOwner !== true
@@ -62,6 +64,31 @@ export function FileTextPreview({
 			return result;
 		});
 	}, [text]);
+
+	useEffect(() => {
+		function selectContents(event: KeyboardEvent) {
+			const contents = code.current;
+			const dialog = contents?.closest('[role="dialog"]');
+			if (
+				!contents ||
+				!dialog ||
+				!(event.target instanceof Element) ||
+				event.target.closest('[role="dialog"]') !== dialog ||
+				!isSelectAllShortcut(event)
+			)
+				return;
+			const selection = window.getSelection();
+			if (!selection) return;
+			event.preventDefault();
+			event.stopPropagation();
+			const range = document.createRange();
+			range.selectNodeContents(contents);
+			selection.removeAllRanges();
+			selection.addRange(range);
+		}
+		window.addEventListener('keydown', selectContents, true);
+		return () => window.removeEventListener('keydown', selectContents, true);
+	}, []);
 
 	useEffect(() => {
 		setTokens(null);
@@ -170,15 +197,14 @@ export function FileTextPreview({
 					<pre
 						className={`m-0 min-w-full w-fit text-sm leading-6 text-highlight [&_*]:[font-family:inherit] ${language === 'text' ? 'font-noto-sans' : 'font-mono'} ${wrap ? 'w-full whitespace-pre-wrap [overflow-wrap:anywhere]' : 'whitespace-pre'}`}
 					>
-						<code>
+						<code ref={code}>
 							{lines.map((line, index) => (
 								<span key={line.offset} className="flex">
 									<span
 										aria-hidden
-										className="mr-4 w-10 shrink-0 select-none text-right text-default tabular-nums"
-									>
-										{index + 1}
-									</span>
+										data-line-number={index + 1}
+										className="mr-4 w-10 shrink-0 select-none text-right text-default tabular-nums before:content-[attr(data-line-number)]"
+									/>
 									<span className="min-w-0 flex-1">
 										{tokens?.[index]?.map(token => (
 											<span key={token.offset} style={{ color: token.color }}>

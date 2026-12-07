@@ -9,6 +9,7 @@ type Props = PropsWithChildren<{
 	className?: string;
 	disableActiveStatus?: boolean;
 	isNative?: boolean;
+	onNavigate?: () => void;
 }>;
 
 export const Link = (props: Props) => {
@@ -26,7 +27,23 @@ export const Link = (props: Props) => {
 			{props.children}
 		</a>
 	) : (
-		<RouterLink to={props.href} className={classes} aria-current={isActive ? 'page' : undefined}>
+		<RouterLink
+			to={props.href}
+			className={classes}
+			aria-current={isActive ? 'page' : undefined}
+			onClick={event => {
+				if (
+					!event.defaultPrevented &&
+					event.button === 0 &&
+					!event.metaKey &&
+					!event.ctrlKey &&
+					!event.shiftKey &&
+					!event.altKey
+				) {
+					props.onNavigate?.();
+				}
+			}}
+		>
 			{props.children}
 		</RouterLink>
 	);

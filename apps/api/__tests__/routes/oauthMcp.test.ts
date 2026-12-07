@@ -235,7 +235,7 @@ test('unauthenticated MCP challenges point to usable OAuth and resource metadata
 	});
 });
 
-test('registration rejects unsafe redirects and authorization requires a signed-in session', async () => {
+test('registration rejects unsafe redirects and authorization sends signed-out users through login', async () => {
 	for (const redirect of [
 		'https://client.example/callback#fragment',
 		'https://client.example/*',
@@ -250,7 +250,12 @@ test('registration rejects unsafe redirects and authorization requires a signed-
 	}
 	const consent = await pending();
 	const response = await app.inject({ method: 'GET', url: `/api/oauth/authorize?${consent.query}` });
-	expect(response.statusCode).toBe(401);
+	expect(response.statusCode).toBe(303);
+	const login = new URL(String(response.headers.location), origin);
+	expect(login.origin).toBe(origin);
+	expect(login.pathname).toBe('/auth/login');
+	expect(login.searchParams.get('redirect_url')).toBe(`/api/oauth/authorize?${consent.query}`);
+	expect(response.headers['cache-control']).toBe('no-store');
 });
 
 test('form PKCE exchange issues usable tokens and durable storage contains hashes instead of secrets', async () => {
@@ -696,6 +701,52 @@ test('connection management is session-owned, CSRF protected, and revokes access
 	expect(revoked.statusCode).toBe(303);
 	expect((await rpc(connection.access_token, 'tools/list')).statusCode).toBe(401);
 	expect((await refresh(connection.refresh_token)).json().error).toBe('invalid_grant');
+});
+
+test('settings can list and revoke only the signed-in account’s connections', async () => {
+	const connection = await connect();
+	const list = (headers: Record<string, string> = {}) =>
+		app.inject({ method: 'GET', url: '/api/v1/auth/connections', headers });
+	const page = await list({ cookie: ownerCookie });
+	expect(page.statusCode, page.body).toBe(200);
+	const { connections, nonce } = page.json<{ connections: { id: string; scopes: string[] }[]; nonce: string }>();
+	const { oauthTokens } = await import('@/db/schema/oauth.ts');
+	const target = db
+		.select({ id: oauthTokens.grant_id })
+		.from(oauthTokens)
+		.where(eq(oauthTokens.hash, hash(connection.access_token)))
+		.get()!;
+	expect(connections).toContainEqual(
+		expect.objectContaining({ id: target.id, scopes: ['files:read'], clientName: expect.any(String) }),
+	);
+	expect(page.body).not.toContain(connection.access_token);
+	expect((await list()).statusCode).toBe(401);
+	expect((await list({ cookie: ownerCookie, 'x-api-key': 'fixture-key' })).statusCode).toBe(401);
+	expect((await list({ cookie: ownerCookie, ...bearer(connection.access_token) })).statusCode).toBe(401);
+	const { createImpersonationSession } = await import('@/services/session.ts');
+	const parent = await freshCookie(owner.id);
+	const impersonated = createImpersonationSession(owner.id, other.id, parent.session.id, null, null);
+	expect((await list({ cookie: `${SESSION_COOKIE_NAME}=${impersonated!.token}` })).statusCode).toBe(403);
+	const otherPage = (await list({ cookie: otherCookie })).json<{ connections: unknown[]; nonce: string }>();
+	expect(otherPage.connections).not.toContainEqual(expect.objectContaining({ id: target.id }));
+
+	const revoke = (cookie: string, formToken: string, requestOrigin = origin) =>
+		app.inject({
+			method: 'POST',
+			url: '/api/v1/auth/connections/revoke',
+			headers: { cookie, origin: requestOrigin },
+			payload: { id: target.id, nonce: formToken },
+		});
+	expect((await revoke(ownerCookie, nonce, 'https://foreign.example')).statusCode).toBe(403);
+	expect((await revoke(ownerCookie, otherPage.nonce)).statusCode).toBe(403);
+	expect((await revoke(otherCookie, otherPage.nonce)).statusCode).toBe(204);
+	expect((await rpc(connection.access_token, 'tools/list')).statusCode).toBe(200);
+	expect((await revoke(ownerCookie, nonce)).statusCode).toBe(204);
+	expect((await rpc(connection.access_token, 'tools/list')).statusCode).toBe(401);
+	expect((await refresh(connection.refresh_token)).json().error).toBe('invalid_grant');
+	expect((await list({ cookie: ownerCookie })).json().connections).not.toContainEqual(
+		expect.objectContaining({ id: target.id }),
+	);
 });
 
 test('OAuth token revocation is client-bound, idempotent, and handles unknown credentials', async () => {
