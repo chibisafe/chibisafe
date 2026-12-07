@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import formbody from '@fastify/formbody';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyZodOpenApiSchema } from 'fastify-zod-openapi';
 import { db } from '@/db/db.ts';
 import { users } from '@/db/schema/users.ts';
 import { MCP_SCOPES } from '@/mcp/catalogue.ts';
@@ -55,6 +56,22 @@ const tokenSchema = z.discriminatedUnion('grant_type', [
 		scope: z.string().max(2_048).optional(),
 	}),
 ]);
+const connectionNonceSchema = z.string().regex(/^[a-f0-9]{64}$/);
+const revokeConnectionSchema = z.object({ id: boundedString, nonce: connectionNonceSchema });
+const connectionsSchema = z.object({
+	connections: z.array(
+		z.object({
+			id: boundedString,
+			clientName: z.string(),
+			scopes: z.array(z.string()),
+			createdAt: z.number().int(),
+			expiresAt: z.number().int(),
+		}),
+	),
+	nonce: connectionNonceSchema,
+});
+const oauthErrorSchema = z.object({ error: z.string(), error_description: z.string().optional() });
+const connectionErrorSchema = z.union([oauthErrorSchema, z.object({ message: z.string() })]);
 
 function browserSession(request: FastifyRequest) {
 	if (request.headers.authorization || request.headers['x-api-key'])
@@ -86,6 +103,21 @@ function audit(
 		requestIp: request.ip,
 		userAgent: request.headers['user-agent'],
 	});
+}
+
+function connectionNonce(request: FastifyRequest) {
+	return hashOAuthSecret(`connections:${request.cookies[SESSION_COOKIE_NAME]}`);
+}
+
+function revokeBrowserConnection(request: FastifyRequest) {
+	requireBrowserOrigin(request);
+	const session = browserSession(request);
+	if (!session) throw new OAuthError('access_denied', 'Sign in again.', 401);
+	const input = revokeConnectionSchema.parse(request.body);
+	if (!timingSafeEqual(Buffer.from(input.nonce), Buffer.from(connectionNonce(request))))
+		throw new OAuthError('access_denied', 'Invalid form token.', 403);
+	if (revokeOAuthConnection(input.id, session.user_id))
+		audit(request, session.user_id, AUDIT_ACTIONS.OAUTH_REVOKED, input.id);
 }
 
 function html(reply: FastifyReply, body: string, redirectUri?: string) {
@@ -209,8 +241,11 @@ const route: FastifyPluginAsync = async (app) => {
 		if (!scopes.length || scopes.some((scope) => !Object.hasOwn(MCP_SCOPES, scope)))
 			throw new OAuthError('invalid_scope', 'Unknown or empty scope.');
 		const session = browserSession(request);
-		if (!session)
-			return reply.status(401).send({ message: 'Sign in via POST /api/v1/auth/login and retry this request.' });
+		if (!session) {
+			const query = new URL(request.url, oauthUrls().origin).search;
+			const login = new URLSearchParams({ redirect_url: `/api/oauth/authorize${query}` });
+			return reply.status(303).redirect(`/auth/login?${login}`);
+		}
 		const user = db.select({ username: users.username }).from(users).where(eq(users.id, session.user_id)).get();
 		if (!user) throw new OAuthError('access_denied', 'Account not found.', 401);
 		const nonce = createOAuthConsent({
@@ -286,21 +321,47 @@ const route: FastifyPluginAsync = async (app) => {
 		const session = browserSession(request);
 		if (!session)
 			return reply.status(401).send({ message: 'Sign in via POST /api/v1/auth/login and retry this request.' });
-		const nonce = hashOAuthSecret(`connections:${request.cookies[SESSION_COOKIE_NAME]}`);
-		return html(reply, connectionsPage(listOAuthConnections(session.user_id), nonce));
+		return html(reply, connectionsPage(listOAuthConnections(session.user_id), connectionNonce(request)));
 	});
 	app.post('/api/oauth/connections/revoke', { bodyLimit: 4_096, schema: { hide: true } }, async (request, reply) => {
-		requireBrowserOrigin(request);
-		const session = browserSession(request);
-		if (!session) throw new OAuthError('access_denied', 'Sign in again.', 401);
-		const input = z.object({ id: boundedString, nonce: z.string().regex(/^[a-f0-9]{64}$/) }).parse(request.body);
-		const expected = hashOAuthSecret(`connections:${request.cookies[SESSION_COOKIE_NAME]}`);
-		if (!timingSafeEqual(Buffer.from(input.nonce), Buffer.from(expected)))
-			throw new OAuthError('access_denied', 'Invalid form token.', 403);
-		if (revokeOAuthConnection(input.id, session.user_id))
-			audit(request, session.user_id, AUDIT_ACTIONS.OAUTH_REVOKED, input.id);
+		revokeBrowserConnection(request);
 		return reply.status(303).redirect('/api/oauth/connections');
 	});
+
+	app.get(
+		'/api/v1/auth/connections',
+		{
+			schema: {
+				response: { 200: connectionsSchema, 401: connectionErrorSchema, 403: connectionErrorSchema },
+				tags: ['Auth'],
+			} satisfies FastifyZodOpenApiSchema,
+		},
+		async (request, reply) => {
+			const session = browserSession(request);
+			if (!session) throw new OAuthError('access_denied', 'Sign in again.', 401);
+			return reply.send({ connections: listOAuthConnections(session.user_id), nonce: connectionNonce(request) });
+		},
+	);
+	app.post(
+		'/api/v1/auth/connections/revoke',
+		{
+			bodyLimit: 4_096,
+			schema: {
+				body: revokeConnectionSchema,
+				response: {
+					204: { description: 'Connection revocation processed' },
+					400: connectionErrorSchema,
+					401: connectionErrorSchema,
+					403: connectionErrorSchema,
+				},
+				tags: ['Auth'],
+			} satisfies FastifyZodOpenApiSchema,
+		},
+		async (request, reply) => {
+			revokeBrowserConnection(request);
+			return reply.status(204).send();
+		},
+	);
 };
 
 export default route;
