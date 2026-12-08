@@ -1,6 +1,6 @@
 import type { components, paths } from '@/utils/openapiSchema';
 
-export const adminSections = ['settings', 'roles', 'audits', 'statistics', 'impersonation'] as const;
+export const adminSections = ['settings', 'roles', 'audits', 'impersonation'] as const;
 export type AdminSection = (typeof adminSections)[number];
 export function parseAdminSection(value: unknown): AdminSection | undefined {
 	return adminSections.find(section => section === value);

@@ -21,6 +21,8 @@ describe('account input validation', () => {
 	});
 	test('only known settings deep links are accepted', () => {
 		assert.equal(parseSettingsSection('api-keys'), 'api-keys');
+		assert.equal(parseSettingsSection('statistics'), 'statistics');
+		assert.equal(parseSettingsSection('storage'), 'statistics');
 		assert.equal(parseSettingsSection('admin'), undefined);
 		assert.equal(parseSettingsSection({}), undefined);
 	});

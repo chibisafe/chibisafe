@@ -38,6 +38,53 @@ test(
 );
 
 test(
+	'personal statistics open from account settings and existing links',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+			await context.addCookies([
+				{ name: 'files.session_token', value: 'fixture', domain: new URL(baseURL).hostname, path: '/' }
+			]);
+			const page = await context.newPage();
+			const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+			const statistics = settings.getByRole('tab', { name: 'Statistics', exact: true });
+			await fetch(`${fixtureURL}/__fixture?statisticsAllowed=false`, { method: 'POST' });
+			await page.goto(`${baseURL}/uploads`);
+			await page
+				.getByRole('navigation', { name: 'Dashboard navigation' })
+				.getByRole('button', { name: 'Settings', exact: true })
+				.click();
+			await statistics.click();
+			await settings.getByText('Total storage', { exact: true }).waitFor();
+			await settings.getByRole('progressbar', { name: 'Storage quota used' }).waitFor();
+			assert.equal(await settings.getByRole('tab', { name: 'Storage', exact: true }).count(), 0);
+
+			for (const path of ['/account', '/uploads?settings=storage', '/uploads?settings=statistics']) {
+				await page.goto(`${baseURL}${path}`);
+				await settings.getByRole('tab', { name: 'Statistics', selected: true }).waitFor();
+				await settings.getByText('Total storage', { exact: true }).waitFor();
+			}
+
+			await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
+			for (const path of ['/admin/statistics', '/uploads?admin=statistics']) {
+				await page.goto(`${baseURL}${path}`);
+				await page.waitForURL('**/uploads?settings=statistics');
+				await settings.getByRole('tab', { name: 'Statistics', selected: true }).waitFor();
+			}
+			await page.goto(`${baseURL}/uploads?admin=settings`);
+			const administration = page.getByRole('dialog', { name: 'Administration', exact: true });
+			await administration.waitFor();
+			assert.equal(await administration.getByRole('tab', { name: 'Statistics', exact: true }).count(), 0);
+		} finally {
+			await browser.close();
+		}
+	}
+);
+
+test(
 	'impersonation banner avoids ordinary-session requests and preserves backup-session recovery',
 	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
 	async () => {
