@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { useAdminMutation } from '@/hooks/useAdminMutation';
 import { openAPIClient } from '@/lib/openAPIClient';
-import { validateRegistration } from '@/utils/account';
+import { newPasswordDescription, validateRegistration } from '@/utils/account';
 import { requireOk } from '@/utils/management';
 import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -69,7 +69,7 @@ function CreateUserForm({ onClose }: { readonly onClose: () => void }) {
 					name="password"
 					type="password"
 					autoComplete="new-password"
-					description="At least 12 characters, up to 72 UTF-8 bytes."
+					description={newPasswordDescription}
 					isRequired
 					isDisabled={mutation.pending}
 				/>

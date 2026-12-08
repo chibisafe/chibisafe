@@ -38,10 +38,11 @@ export function validateRegistration(username: string, password: string, confirm
 	return validateNewPassword(password, confirmation);
 }
 
+export const newPasswordDescription = 'Use at least 12 characters.';
+
 export function validateNewPassword(password: string, confirmation: string): string | null {
-	if (password.length < 12 || new TextEncoder().encode(password).length > 72) {
-		return 'Use at least 12 characters and at most 72 UTF-8 bytes for your password.';
-	}
+	if (password.length < 12) return newPasswordDescription;
+	if (new TextEncoder().encode(password).length > 72) return 'Password is too long. Try a shorter one.';
 	if (password !== confirmation) return 'Passwords do not match.';
 	return null;
 }
