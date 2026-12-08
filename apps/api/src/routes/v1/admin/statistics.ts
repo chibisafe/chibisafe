@@ -1,5 +1,4 @@
 import type { FastifyPluginAsyncZodOpenApi } from 'fastify-zod-openapi';
-
 import { authMiddleware } from '@/middlewares/auth.ts';
 import { badRequestSchema, forbiddenSchema, internalServerErrorSchema, unauthorizedSchema } from '@/schemas/error.ts';
 import { instanceStatisticsGetResponseSchema, statisticsGetQuerySchema } from '@/schemas/statistics.ts';

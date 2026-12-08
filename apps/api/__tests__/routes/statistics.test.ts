@@ -2,13 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 import cookie from '@fastify/cookie';
 import Database from 'better-sqlite3';
 import fastify, { type FastifyInstance } from 'fastify';
 import { fastifyZodOpenApiPlugin, serializerCompiler, validatorCompiler } from 'fastify-zod-openapi';
 import { afterAll, beforeAll, expect, test, vi } from 'vite-plus/test';
-
 import { migrate } from '@/db/runMigrations.ts';
 import { instanceStatisticsGetResponseSchema, statisticsGetResponseSchema } from '@/schemas/statistics.ts';
 import { SESSION_COOKIE_NAME } from '@/util/cookie.ts';

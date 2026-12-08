@@ -3,11 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, expect, test, vi } from 'vite-plus/test';
-
 import { migrate } from '@/db/runMigrations.ts';
 import { fileMembershipsPostResponseSchema } from '@/schemas/fileMemberships.ts';
 import { folderPostShareResponseSchema } from '@/schemas/folders.ts';

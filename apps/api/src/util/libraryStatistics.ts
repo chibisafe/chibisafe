@@ -1,5 +1,4 @@
 import { and, asc, count, desc, eq, exists, sql, type SQL } from 'drizzle-orm';
-
 import { db } from '@/db/db.ts';
 import { fileMetadata, files, quarantineFiles } from '@/db/schema/files.ts';
 import { filesToFolders, folders } from '@/db/schema/folders.ts';
