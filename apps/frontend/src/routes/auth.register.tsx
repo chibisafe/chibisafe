@@ -3,6 +3,7 @@ import { Link } from '@/components/Link';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { openAPIServer } from '@/lib/openAPIServer';
+import { newPasswordDescription } from '@/utils/account';
 import { sanitizeRedirectPath } from '@/utils/auth';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -77,7 +78,7 @@ function Registration() {
 					isRevealable
 					isRequired
 					minLength={12}
-					description="At least 12 characters, at most 72 UTF-8 bytes."
+					description={newPasswordDescription}
 					isDisabled={pending}
 				/>
 				<TextField

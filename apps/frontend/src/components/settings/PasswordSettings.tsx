@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { accountError } from '@/utils/account';
+import { accountError, newPasswordDescription } from '@/utils/account';
 import { changePassword } from '@/utils/password';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -63,7 +63,7 @@ export function PasswordSettings() {
 				name="newPassword"
 				type="password"
 				autoComplete="new-password"
-				description="At least 12 characters, up to 72 UTF-8 bytes."
+				description={newPasswordDescription}
 				onChange={() => setSaved(false)}
 				isRevealable
 				isRequired
