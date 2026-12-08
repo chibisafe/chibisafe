@@ -23,7 +23,7 @@ test('audit filters reject inverted and impossible dates', () => {
 test('admin deep links only accept known sections', () => {
 	assert.equal(parseAdminSection('audits'), 'audits');
 	assert.equal(parseAdminSection('impersonation'), 'impersonation');
-	assert.equal(parseAdminSection('statistics'), undefined);
+	assert.equal(parseAdminSection('statistics'), 'statistics');
 	assert.equal(parseAdminSection('unknown'), undefined);
 });
 test('settings submit booleans, numeric values and extension arrays using the API types', () => {

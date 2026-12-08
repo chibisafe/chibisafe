@@ -4,11 +4,14 @@ import { fileMetadata, files, quarantineFiles } from '@/db/schema/files.ts';
 import { filesToFolders, folders } from '@/db/schema/folders.ts';
 import { filesToTags, tags } from '@/db/schema/tags.ts';
 import { processingStatusSchema } from '@/schemas/entities.ts';
-import type { statisticsGetResponseSchema } from '@/schemas/statistics.ts';
+import type { instanceStatisticsGetResponseSchema, statisticsGetResponseSchema } from '@/schemas/statistics.ts';
 import type { z } from '@/schemas/zod.ts';
 
 const tally = (condition: SQL) => sql<number>`coalesce(sum(case when ${condition} then 1 else 0 end), 0)`;
 const nonblank = (value: SQL) => sql`trim(coalesce(${value}, '')) <> ''`;
+
+type StatisticsScope = { kind: 'personal'; userId: number } | { kind: 'instance' };
+type StatisticsMetrics = Omit<z.output<typeof statisticsGetResponseSchema>, 'scope'>;
 
 export function getLibraryStatistics({
 	userId,
@@ -17,6 +20,21 @@ export function getLibraryStatistics({
 	userId: number;
 	topLimit: number;
 }): z.output<typeof statisticsGetResponseSchema> {
+	return { scope: 'personal', ...getStatistics({ scope: { kind: 'personal', userId }, topLimit }) };
+}
+
+export function getInstanceStatistics({
+	topLimit,
+}: {
+	topLimit: number;
+}): z.output<typeof instanceStatisticsGetResponseSchema> {
+	return { scope: 'instance', ...getStatistics({ scope: { kind: 'instance' }, topLimit }) };
+}
+
+function getStatistics({ scope, topLimit }: { scope: StatisticsScope; topLimit: number }): StatisticsMetrics {
+	const currentFileOwner = scope.kind === 'personal' ? eq(files.user_id, scope.userId) : undefined;
+	const currentFolderOwner = scope.kind === 'personal' ? eq(folders.user_id, scope.userId) : undefined;
+	const currentTagOwner = scope.kind === 'personal' ? eq(tags.user_id, scope.userId) : undefined;
 	return db.transaction((tx) => {
 		const inventory = tx
 			.select({
@@ -48,11 +66,12 @@ export function getLibraryStatistics({
 			.from(files)
 			.leftJoin(fileMetadata, eq(files.id, fileMetadata.file_id))
 			.leftJoin(quarantineFiles, eq(files.id, quarantineFiles.file_id))
-			.where(eq(files.user_id, userId))
+			.where(currentFileOwner)
 			.as('inventory');
 
 		const totalBytes = sql<number>`coalesce(sum(${inventory.size}), 0)`;
-		const summary = tx
+		const hasHash = nonblank(sql`${inventory.hash}`);
+		const { firstUpload, latestUpload, filesWithHash, ...summary } = tx
 			.select({
 				totalFiles: count(),
 				totalBytes,
@@ -62,6 +81,9 @@ export function getLibraryStatistics({
 				filesWithMetadata: count(inventory.metadataId),
 				filesWithoutMetadata: tally(sql`${inventory.metadataId} is null`),
 				quarantinedFiles: count(inventory.quarantineId),
+				firstUpload: sql<number | null>`min(${inventory.createdAt})`,
+				latestUpload: sql<number | null>`max(${inventory.createdAt})`,
+				filesWithHash: tally(hasHash),
 			})
 			.from(inventory)
 			.get()!;
@@ -97,14 +119,6 @@ export function getLibraryStatistics({
 			(busiest, day) => (!busiest || day.count > busiest.count ? day : busiest),
 			null,
 		);
-		const uploadDate = (order: SQL) =>
-			tx
-				.select({ date: inventory.createdAt })
-				.from(inventory)
-				.orderBy(order, asc(inventory.id))
-				.limit(1)
-				.get()
-				?.date.toISOString() ?? null;
 		const extremes = (order: SQL) =>
 			tx
 				.select({
@@ -129,7 +143,7 @@ export function getLibraryStatistics({
 				bytes: sql<number>`sum(${inventory.size}) - max(${inventory.size})`.as('bytes'),
 			})
 			.from(inventory)
-			.where(sql`trim(coalesce(${inventory.hash}, '')) <> ''`)
+			.where(hasHash)
 			.groupBy(inventory.hash)
 			.having(sql`count(*) > 1`)
 			.as('duplicate_groups');
@@ -141,12 +155,6 @@ export function getLibraryStatistics({
 			})
 			.from(duplicateGroups)
 			.get()!;
-		const filesWithHash = tx
-			.select({ count: count() })
-			.from(inventory)
-			.where(sql`trim(coalesce(${inventory.hash}, '')) <> ''`)
-			.get()!.count;
-
 		const hasDimensions = sql`${inventory.width} > 0 and ${inventory.height} > 0`;
 		const ratio = sql`${inventory.width} * 1.0 / ${inventory.height}`;
 		const mediaCounts = tx
@@ -161,22 +169,22 @@ export function getLibraryStatistics({
 			.where(sql`${inventory.mimeType} like 'image/%' or ${inventory.mimeType} like 'video/%'`)
 			.get()!;
 
-		const inOwnedFolder = exists(
+		const inFolder = exists(
 			tx
 				.select({ id: filesToFolders.file_id })
 				.from(filesToFolders)
 				.innerJoin(folders, eq(folders.id, filesToFolders.folder_id))
-				.where(and(eq(filesToFolders.file_id, inventory.id), eq(folders.user_id, userId))),
+				.where(and(eq(filesToFolders.file_id, inventory.id), currentFolderOwner)),
 		);
-		const hasOwnedTag = exists(
+		const hasTag = exists(
 			tx
 				.select({ id: filesToTags.file_id })
 				.from(filesToTags)
 				.innerJoin(tags, eq(tags.id, filesToTags.tag_id))
-				.where(and(eq(filesToTags.file_id, inventory.id), eq(tags.user_id, userId))),
+				.where(and(eq(filesToTags.file_id, inventory.id), currentTagOwner)),
 		);
 		const memberships = tx
-			.select({ filesInFolders: tally(inOwnedFolder), filesWithTags: tally(hasOwnedTag) })
+			.select({ filesInFolders: tally(inFolder), filesWithTags: tally(hasTag) })
 			.from(inventory)
 			.get()!;
 		const folderCounts = tx
@@ -188,12 +196,12 @@ export function getLibraryStatistics({
 							.select({ id: files.id })
 							.from(filesToFolders)
 							.innerJoin(files, eq(files.id, filesToFolders.file_id))
-							.where(and(eq(filesToFolders.folder_id, folders.id), eq(files.user_id, userId))),
+							.where(and(eq(filesToFolders.folder_id, folders.id), currentFileOwner)),
 					),
 				),
 			})
 			.from(folders)
-			.where(eq(folders.user_id, userId))
+			.where(currentFolderOwner)
 			.get()!;
 		const tagCounts = tx
 			.select({
@@ -204,12 +212,12 @@ export function getLibraryStatistics({
 							.select({ id: files.id })
 							.from(filesToTags)
 							.innerJoin(files, eq(files.id, filesToTags.file_id))
-							.where(and(eq(filesToTags.tag_id, tags.id), eq(files.user_id, userId))),
+							.where(and(eq(filesToTags.tag_id, tags.id), currentFileOwner)),
 					),
 				),
 			})
 			.from(tags)
-			.where(eq(tags.user_id, userId))
+			.where(currentTagOwner)
 			.get()!;
 		const sources = tx
 			.select({
@@ -229,7 +237,6 @@ export function getLibraryStatistics({
 
 		return {
 			generatedAt: new Date().toISOString(),
-			scope: 'personal',
 			basis: 'current_inventory',
 			summary,
 			byCategory,
@@ -237,8 +244,8 @@ export function getLibraryStatistics({
 			byExtension,
 			uploads: {
 				timezone: 'UTC',
-				firstUploadAt: uploadDate(asc(inventory.createdAt)),
-				latestUploadAt: uploadDate(desc(inventory.createdAt)),
+				firstUploadAt: firstUpload === null ? null : new Date(firstUpload).toISOString(),
+				latestUploadAt: latestUpload === null ? null : new Date(latestUpload).toISOString(),
 				busiestDay,
 				byDay,
 				byMonth,

@@ -15,6 +15,12 @@ const file = strictObject({
 	quarantined: z.boolean(),
 });
 const activity = strictObject({ period: z.string(), ...usage.shape });
+const organization = strictObject({
+	folders: collectionUsage,
+	tags: collectionUsage,
+	filesInFolders: count,
+	filesWithTags: count,
+});
 
 export const statisticsGetQuerySchema = strictObject({
 	topLimit: z.coerce.number().int().min(1).max(20).default(5).meta({
@@ -22,9 +28,7 @@ export const statisticsGetQuerySchema = strictObject({
 	}),
 });
 
-export const statisticsGetResponseSchema = strictObject({
-	generatedAt: z.iso.datetime(),
-	scope: z.literal('personal'),
+const statisticsMetrics = {
 	basis: z.literal('current_inventory'),
 	summary: strictObject({
 		totalFiles: count,
@@ -67,21 +71,37 @@ export const statisticsGetResponseSchema = strictObject({
 		portrait: count,
 		nearSquare: count,
 	}).meta({ description: 'Images and videos only. Near-square means width/height is between 0.95 and 1.05 inclusive' }),
-	organization: strictObject({
-		folders: collectionUsage,
-		tags: collectionUsage,
-		filesInFolders: count,
-		filesWithTags: count,
-	}).meta({
-		description:
-			'Owned folders and tags only; populated means containing at least one owned file. Counts use direct memberships, not descendant tags',
-	}),
+	organization,
 	sources: strictObject({ filesWithSource: count, filesWithCreator: count, filesWithSourceMetadata: count }),
 	processing: z.array(strictObject({ status: processingStatusSchema, count })).meta({
 		description: 'Files without metadata are counted as unknown',
+	}),
+};
+
+export const statisticsGetResponseSchema = strictObject({
+	generatedAt: z.iso.datetime(),
+	scope: z.literal('personal'),
+	...statisticsMetrics,
+	organization: organization.meta({
+		description:
+			'Owned folders and tags only; populated means containing at least one owned file. Counts use direct memberships, not descendant tags',
 	}),
 }).meta({
 	id: 'LibraryStatistics',
 	description:
 		'Current personal inventory, including quarantined files. Unknown sizes contribute zero bytes. Excludes deleted files, download counts, bandwidth, and historical storage growth',
+});
+
+export const instanceStatisticsGetResponseSchema = strictObject({
+	generatedAt: z.iso.datetime(),
+	scope: z.literal('instance'),
+	...statisticsMetrics,
+	organization: organization.meta({
+		description:
+			'All folders and tags. A collection is populated when it has a direct file membership. Each file counts once per membership metric',
+	}),
+}).meta({
+	id: 'InstanceStatistics',
+	description:
+		'Current instance inventory, including anonymous and quarantined files. Sizes describe original uploads with recorded metadata. Excludes deleted files, download counts, bandwidth, and historical storage growth',
 });

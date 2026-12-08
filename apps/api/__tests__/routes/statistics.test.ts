@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cookie from '@fastify/cookie';
+import Database from 'better-sqlite3';
 import fastify, { type FastifyInstance } from 'fastify';
 import { fastifyZodOpenApiPlugin, serializerCompiler, validatorCompiler } from 'fastify-zod-openapi';
 import { afterAll, beforeAll, expect, test, vi } from 'vite-plus/test';
 import { migrate } from '@/db/runMigrations.ts';
-import { statisticsGetResponseSchema } from '@/schemas/statistics.ts';
+import { instanceStatisticsGetResponseSchema, statisticsGetResponseSchema } from '@/schemas/statistics.ts';
 import { SESSION_COOKIE_NAME } from '@/util/cookie.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'files-statistics-'));
@@ -18,18 +19,25 @@ let ownerId: number;
 let cookieHeader: string;
 let apiKey: string;
 let emptyCookie: string;
+let settingsManagerCookie: string;
+let fileManagerCookie: string;
+let fileManagerRoleId: number;
+let fileManagerKey: string;
+let restrictedAdminKey: string;
+const instanceStatisticsPath = '/api/v1/admin/statistics';
 
 beforeAll(async () => {
 	process.env.DATABASE_FILE = join(directory, 'test.db');
 	({ db } = await import('@/db/db.ts'));
 	migrate(db, { migrationsFolder: fileURLToPath(new URL('../../drizzle', import.meta.url)) });
 	const { users } = await import('@/db/schema/users.ts');
-	const [owner, other, empty] = db
+	const [owner, other, empty, fileManager] = db
 		.insert(users)
 		.values([
 			{ uuid: 'stats-owner', username: 'stats_owner', password: 'hash' },
 			{ uuid: 'stats-other', username: 'stats_other', password: 'hash' },
 			{ uuid: 'stats-empty', username: 'stats_empty', password: 'hash' },
+			{ uuid: 'stats-file-manager', username: 'stats_file_manager', password: 'hash' },
 		])
 		.returning()
 		.all();
@@ -38,10 +46,29 @@ beforeAll(async () => {
 	// Even a manager receives only their personal library.
 	const { ensureAdminAppRole, assignAppRoleToUser } = await import('@/services/role.ts');
 	assignAppRoleToUser(ownerId, (await ensureAdminAppRole()).id);
+	const { roles } = await import('@/db/schema/roles.ts');
+	const [settingsRole, filesRole] = db
+		.insert(roles)
+		.values([
+			{ uuid: 'settings-only', name: 'Settings only', can_manage_settings: true },
+			{ uuid: 'files-only', name: 'Files only', can_manage_files: true },
+		])
+		.returning({ id: roles.id })
+		.all();
+	fileManagerRoleId = filesRole!.id;
+	assignAppRoleToUser(otherId, settingsRole!.id);
+	assignAppRoleToUser(fileManager!.id, fileManagerRoleId);
 	const { createSession } = await import('@/services/session.ts');
 	cookieHeader = `${SESSION_COOKIE_NAME}=${createSession(ownerId, null, null)!.token}`;
 	emptyCookie = `${SESSION_COOKIE_NAME}=${createSession(empty!.id, null, null)!.token}`;
-	apiKey = (await import('@/services/apiKey.ts')).createApiKey(ownerId, {}).plainText;
+	settingsManagerCookie = `${SESSION_COOKIE_NAME}=${createSession(otherId, null, null)!.token}`;
+	fileManagerCookie = `${SESSION_COOKIE_NAME}=${createSession(fileManager!.id, null, null)!.token}`;
+	const { createApiKey } = await import('@/services/apiKey.ts');
+	apiKey = createApiKey(ownerId, {}).plainText;
+	fileManagerKey = createApiKey(fileManager!.id, {
+		permissions: JSON.stringify({ app: ['canManageFiles'] }),
+	}).plainText;
+	restrictedAdminKey = createApiKey(ownerId, { permissions: JSON.stringify({ app: ['canManageSettings'] }) }).plainText;
 	const { files, fileMetadata, quarantineFiles } = await import('@/db/schema/files.ts');
 	const addFile = (uuid: string, userId: number | null, createdAt: string) =>
 		db
@@ -181,13 +208,22 @@ beforeAll(async () => {
 			})
 			.run();
 	db.insert(quarantineFiles)
-		.values({
-			file_id: ids.get('video')!,
-			uuid: 'quarantine-video',
-			identifier: 'quarantine-video',
-			filename: 'quarantine-video.mkv',
-			path: join(directory, 'quarantine-video'),
-		})
+		.values([
+			{
+				file_id: ids.get('video')!,
+				uuid: 'quarantine-video',
+				identifier: 'quarantine-video',
+				filename: 'quarantine-video.mkv',
+				path: join(directory, 'quarantine-video'),
+			},
+			{
+				file_id: anonymous.id,
+				uuid: 'quarantine-anonymous',
+				identifier: 'quarantine-anonymous',
+				filename: 'quarantine-anonymous.zip',
+				path: join(directory, 'quarantine-anonymous'),
+			},
+		])
 		.run();
 	const { folders, filesToFolders, usersToFolders } = await import('@/db/schema/folders.ts');
 	const { tags, filesToTags, tagsToTags } = await import('@/db/schema/tags.ts');
@@ -208,6 +244,10 @@ beforeAll(async () => {
 			db.insert(filesToFolders).values({ file_id: fileId, folder_id: folder.id }).run();
 			db.insert(filesToTags).values({ file_id: fileId, tag_id: tag.id }).run();
 		}
+		if (uuid === 'shared') {
+			db.insert(filesToFolders).values({ file_id: anonymous.id, folder_id: folder.id }).run();
+			db.insert(filesToTags).values({ file_id: anonymous.id, tag_id: tag.id }).run();
+		}
 		// Cyclic tag hierarchies do not inflate direct membership counts or hang the request.
 		if (index === 0) db.insert(tagsToTags).values({ parent_tag_id: tag.id, child_tag_id: tag.id }).run();
 	}
@@ -220,6 +260,7 @@ beforeAll(async () => {
 	await app.register(cookie);
 	await app.register(fastifyZodOpenApiPlugin);
 	await app.register((await import('@/routes/v1/statistics.ts')).default);
+	await app.register((await import('@/routes/v1/admin/statistics.ts')).default);
 	await app.ready();
 });
 
@@ -265,6 +306,111 @@ test('aggregates all owned files, including quarantine and missing metadata, wit
 		expect(list.reduce((sum, row) => sum + row.bytes, 0)).toBe(1_285);
 	}
 	expect(JSON.stringify(result)).not.toMatch(/foreign-file|anonymous-file|secret\.zip|quarantine-video/);
+});
+
+test('aggregates every current upload and counts direct memberships and duplicate hashes across owners', async () => {
+	const response = await app.inject({
+		url: `${instanceStatisticsPath}?topLimit=2`,
+		headers: { cookie: fileManagerCookie },
+	});
+	expect(response.statusCode, response.body).toBe(200);
+	const result = instanceStatisticsGetResponseSchema.parse(response.json());
+	expect(result.scope).toBe('instance');
+	expect(result.summary).toEqual({
+		totalFiles: 10,
+		totalBytes: 201_283,
+		averageFileSize: 201_283 / 9,
+		filesWithMetadata: 9,
+		filesWithoutMetadata: 1,
+		quarantinedFiles: 2,
+	});
+	expect(result.largestFiles).toMatchObject([
+		{ uuid: 'foreign-file', filename: 'foreign-file.BIN', originalFilename: 'secret.zip', quarantined: false },
+		{ uuid: 'anonymous-file', filename: 'anonymous-file.BIN', originalFilename: 'secret.zip', quarantined: true },
+	]);
+	expect(result.smallestFiles.map(({ uuid }) => uuid)).toEqual(['zero', 'dotfile']);
+	expect(result.uploads.byDay[0]).toEqual({ period: '2020-01-01', count: 2, bytes: 199_998 });
+	expect(result.duplicates).toEqual({ filesWithHash: 7, groups: 1, redundantFiles: 3, redundantBytes: 100_199 });
+	expect(result.organization).toEqual({
+		folders: { total: 5, populated: 4, empty: 1 },
+		tags: { total: 5, populated: 4, empty: 1 },
+		filesInFolders: 3,
+		filesWithTags: 3,
+	});
+	expect(response.body).not.toContain('quarantine-anonymous.zip');
+	expect(response.body).not.toContain('https://artist.example/art');
+});
+
+test('authorizes instance statistics before using the cached body or ETag', async () => {
+	const { eq } = await import('drizzle-orm');
+	const { roles } = await import('@/db/schema/roles.ts');
+	const url = instanceStatisticsPath;
+	const first = await app.inject({ url, headers: { cookie: fileManagerCookie } });
+	expect(first.statusCode, first.body).toBe(200);
+	expect(first.headers['cache-control']).toBe('private, max-age=0, must-revalidate');
+	const etag = first.headers.etag!;
+	expect(etag).toBeTypeOf('string');
+	expect((await app.inject({ url, headers: { cookie: cookieHeader, 'if-none-match': etag } })).statusCode).toBe(304);
+	expect((await app.inject({ url, headers: { 'x-api-key': fileManagerKey } })).body).toBe(first.body);
+	const limited = await app.inject({
+		url: `${url}?topLimit=1`,
+		headers: { cookie: fileManagerCookie, 'if-none-match': etag },
+	});
+	expect(limited.statusCode).toBe(200);
+	expect(limited.headers.etag).not.toBe(etag);
+	const { largestFiles, smallestFiles } = instanceStatisticsGetResponseSchema.parse(limited.json());
+	expect(largestFiles).toHaveLength(1);
+	expect(smallestFiles).toHaveLength(1);
+	expect((await app.inject({ url, headers: { 'if-none-match': etag } })).statusCode).toBe(401);
+	for (const headers of [
+		{ cookie: emptyCookie },
+		{ cookie: settingsManagerCookie },
+		{ cookie: cookieHeader, 'x-api-key': restrictedAdminKey },
+	]) {
+		const denied = await app.inject({ url, headers: { ...headers, 'if-none-match': etag } });
+		expect(denied.statusCode).toBe(403);
+		expect(denied.headers.etag).toBeUndefined();
+		expect(denied.json()).toEqual({ message: 'Manage all files permission is required.' });
+	}
+	const personal = await app.inject({
+		url: '/api/v1/statistics',
+		headers: { cookie: cookieHeader, 'if-none-match': etag },
+	});
+	expect(personal.statusCode).toBe(200);
+	expect(statisticsGetResponseSchema.parse(personal.json()).scope).toBe('personal');
+	expect(personal.body).not.toContain('secret.zip');
+	expect((await app.inject({ url: `${url}?topLimit=21`, headers: { cookie: cookieHeader } })).statusCode).toBe(400);
+	try {
+		db.update(roles).set({ can_manage_files: false }).where(eq(roles.id, fileManagerRoleId)).run();
+		for (const headers of [{ cookie: fileManagerCookie }, { 'x-api-key': fileManagerKey }]) {
+			const denied = await app.inject({ url, headers: { ...headers, 'if-none-match': etag } });
+			expect(denied.statusCode).toBe(403);
+			expect(denied.headers.etag).toBeUndefined();
+		}
+	} finally {
+		db.update(roles).set({ can_manage_files: true }).where(eq(roles.id, fileManagerRoleId)).run();
+	}
+});
+
+test('refreshes an instance snapshot after another connection updates anonymous metadata', async () => {
+	const url = `${instanceStatisticsPath}?topLimit=1`;
+	const headers = { cookie: fileManagerCookie };
+	const first = await app.inject({ url, headers });
+	expect(first.statusCode, first.body).toBe(200);
+	const writer = new Database(join(directory, 'test.db'));
+	const setSize = writer.prepare('UPDATE file_metadata SET size = ? WHERE uuid = ?');
+	try {
+		setSize.run(100_000, 'metadata-anonymous-file');
+		const updated = await app.inject({ url, headers: { ...headers, 'if-none-match': first.headers.etag } });
+		expect(updated.statusCode, updated.body).toBe(200);
+		expect(updated.headers.etag).not.toBe(first.headers.etag);
+		const result = instanceStatisticsGetResponseSchema.parse(updated.json());
+		expect(result.summary.totalBytes).toBe(201_284);
+		expect(result.largestFiles.map(({ uuid }) => uuid)).toEqual(['anonymous-file']);
+	} finally {
+		setSize.run(99_999, 'metadata-anonymous-file');
+		writer.close();
+	}
 });
 
 test('returns UTC inventory upload activity with deterministic ties and unrounded byte totals', async () => {

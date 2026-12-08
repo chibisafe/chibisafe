@@ -8104,6 +8104,84 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get statistics for the entire instance
+         * @description Requires Manage files permission and includes anonymous and quarantined uploads.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Maximum number of largest and smallest files to return (1–20) */
+                    topLimit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InstanceStatistics"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BadRequest"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Unauthorized"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Forbidden"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalServerError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 };
 export type webhooks = Record<string, never>;
 export type components = {
@@ -8994,6 +9072,134 @@ export type components = {
             megapixels: number | null;
             /** @description Field of view of the camera */
             fov: string | null;
+        };
+        /** @description Current instance inventory, including anonymous and quarantined files. Sizes describe original uploads with recorded metadata. Excludes deleted files, download counts, bandwidth, and historical storage growth */
+        InstanceStatistics: {
+            /** Format: date-time */
+            generatedAt: string;
+            /** @constant */
+            scope: "instance";
+            /** @constant */
+            basis: "current_inventory";
+            summary: {
+                totalFiles: number;
+                /** @description Size in bytes, without unit conversion or rounding */
+                totalBytes: number;
+                /** @description Mean bytes per file with metadata; null when no file sizes are known */
+                averageFileSize: number | null;
+                filesWithMetadata: number;
+                filesWithoutMetadata: number;
+                quarantinedFiles: number;
+            };
+            byCategory: {
+                count: number;
+                /** @description Size in bytes, without unit conversion or rounding */
+                bytes: number;
+                key: string;
+            }[];
+            byMimeType: {
+                count: number;
+                /** @description Size in bytes, without unit conversion or rounding */
+                bytes: number;
+                key: string;
+            }[];
+            /** @description Lowercase final extension of the original filename, without a dot; empty string for no extension */
+            byExtension: {
+                count: number;
+                /** @description Size in bytes, without unit conversion or rounding */
+                bytes: number;
+                key: string;
+            }[];
+            /** @description Upload dates of files still in the library; periods with no files are omitted */
+            uploads: {
+                /** @constant */
+                timezone: "UTC";
+                firstUploadAt: string | null;
+                latestUploadAt: string | null;
+                busiestDay: {
+                    period: string;
+                    count: number;
+                    /** @description Size in bytes, without unit conversion or rounding */
+                    bytes: number;
+                } | null;
+                byDay: {
+                    period: string;
+                    count: number;
+                    /** @description Size in bytes, without unit conversion or rounding */
+                    bytes: number;
+                }[];
+                byMonth: {
+                    period: string;
+                    count: number;
+                    /** @description Size in bytes, without unit conversion or rounding */
+                    bytes: number;
+                }[];
+            };
+            largestFiles: {
+                uuid: string;
+                filename: string;
+                originalFilename: string;
+                mimeType: string;
+                /** @description Size in bytes, without unit conversion or rounding */
+                size: number;
+                /** Format: date-time */
+                createdAt: string;
+                quarantined: boolean;
+            }[];
+            smallestFiles: {
+                uuid: string;
+                filename: string;
+                originalFilename: string;
+                mimeType: string;
+                /** @description Size in bytes, without unit conversion or rounding */
+                size: number;
+                /** Format: date-time */
+                createdAt: string;
+                quarantined: boolean;
+            }[];
+            /** @description Exact stored-hash matches within this library; redundant values exclude one copy per group */
+            duplicates: {
+                filesWithHash: number;
+                groups: number;
+                redundantFiles: number;
+                /** @description Size in bytes, without unit conversion or rounding */
+                redundantBytes: number;
+            };
+            /** @description Images and videos only. Near-square means width/height is between 0.95 and 1.05 inclusive */
+            media: {
+                totalFiles: number;
+                withDimensions: number;
+                withoutDimensions: number;
+                landscape: number;
+                portrait: number;
+                nearSquare: number;
+            };
+            /** @description All folders and tags. A collection is populated when it has a direct file membership. Each file counts once per membership metric */
+            organization: {
+                folders: {
+                    total: number;
+                    populated: number;
+                    empty: number;
+                };
+                tags: {
+                    total: number;
+                    populated: number;
+                    empty: number;
+                };
+                filesInFolders: number;
+                filesWithTags: number;
+            };
+            sources: {
+                filesWithSource: number;
+                filesWithCreator: number;
+                filesWithSourceMetadata: number;
+            };
+            /** @description Files without metadata are counted as unknown */
+            processing: {
+                /** @enum {string} */
+                status: "unknown" | "pending" | "completed" | "failed" | "skipped";
+                count: number;
+            }[];
         };
     };
     responses: never;
