@@ -3,6 +3,8 @@ name: Publish Chibisafe image
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - package.json
   release:
     types: [published]
   workflow_dispatch:
@@ -21,6 +23,7 @@ permissions:
 
 concurrency:
   group: publish-${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 env:
   DOCKER_HUB_IMAGE: docker.io/chibisafe/chibisafe
