@@ -4,6 +4,7 @@ import { ImpersonationSettings } from '@/components/admin/ImpersonationSettings'
 import { CreateRoleDialog } from '@/components/dialogs/roles/CreateRoleDialog';
 import { AccountFeedback } from '@/components/settings/AccountFeedback';
 import { SettingsTabPanel } from '@/components/settings/SettingsTabPanel';
+import { StatisticsSettings } from '@/components/settings/StatisticsSettings';
 import { RolesTable } from '@/components/tables/RolesTable';
 import { SettingsForm } from '@/components/tables/SettingsForm';
 import { Button } from '@/components/ui/Button';
@@ -21,7 +22,7 @@ import { instanceSettingsQueryOptions } from '@/utils/instanceSettingsQuery';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useAtom } from 'jotai';
-import { HistoryIcon, SettingsIcon, ShieldIcon, UserRoundCogIcon } from 'lucide-react';
+import { ChartColumnIcon, HistoryIcon, SettingsIcon, ShieldIcon, UserRoundCogIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Tab, TabList, Tabs } from 'react-aria-components';
 import { useMediaQuery } from 'usehooks-ts';
@@ -35,6 +36,12 @@ const adminSettingsSections = (siteName: string) =>
 			label: 'Audit log',
 			description: 'Account, access, and instance activity. All times are UTC.',
 			icon: HistoryIcon
+		},
+		{
+			id: 'statistics',
+			label: 'Statistics',
+			description: 'Files across this instance, including anonymous and quarantined uploads.',
+			icon: ChartColumnIcon
 		},
 		{
 			id: 'impersonation',
@@ -128,6 +135,7 @@ export function AdminSettingsDialog() {
 							{id === 'settings' && <InstanceSettings />}
 							{id === 'roles' && <RoleSettings />}
 							{id === 'audits' && <AuditSettings />}
+							{id === 'statistics' && <StatisticsSettings scope="instance" />}
 							{id === 'impersonation' && <ImpersonationSettings />}
 						</SettingsTabPanel>
 					))}

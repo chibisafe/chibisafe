@@ -2,6 +2,7 @@ import { formatBytes } from '@/utils/file';
 import type { components } from '@/utils/openapiSchema';
 
 export type LibraryStatistics = components['schemas']['LibraryStatistics'];
+export type StatisticsSnapshot = LibraryStatistics | components['schemas']['InstanceStatistics'];
 export type UploadPeriod = LibraryStatistics['uploads']['byDay'][number];
 export type ActivityRange = 'days' | 'months';
 

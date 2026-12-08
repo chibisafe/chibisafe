@@ -7,9 +7,10 @@ import { useViewer } from '@/hooks/useViewer';
 import { openAPIClient } from '@/lib/openAPIClient';
 import { cx } from '@/styles/cva';
 import { requireSuccess } from '@/utils/account';
+import { SessionExpiredError } from '@/utils/sessionQueries';
 import {
 	type ActivityRange,
-	type LibraryStatistics,
+	type StatisticsSnapshot,
 	formatStatisticsBytes as bytes,
 	statisticsActivity,
 	statisticsDate,
@@ -41,20 +42,31 @@ const categoryNames: Record<string, string> = {
 };
 const panel = 'rounded-xl bg-background/50 p-5 shadow-[inset_0_1px_0_#ffffff08,0_0_0_1px_#ffffff0c]';
 
-export function StatisticsSettings() {
+class StatisticsAccessError extends Error {}
+
+export function StatisticsSettings({ scope = 'personal' }: { readonly scope?: StatisticsSnapshot['scope'] }) {
 	const viewer = useViewer();
+	const isInstance = scope === 'instance';
+	const enabled = Boolean(viewer && (!isInstance || viewer.permissions.canManageFiles));
 	const query = useQuery({
-		queryKey: ['account', 'statistics', viewer?.uuid],
-		queryFn: async ({ signal }) =>
-			requireSuccess(
-				await openAPIClient.GET('/api/v1/statistics', { params: { query: { topLimit: 5 } }, signal })
-			),
-		enabled: Boolean(viewer),
+		queryKey: [isInstance ? 'admin' : 'account', 'statistics', viewer?.uuid],
+		queryFn: async ({ signal }): Promise<StatisticsSnapshot> => {
+			const options = { params: { query: { topLimit: 5 } }, signal };
+			if (!isInstance) return requireSuccess(await openAPIClient.GET('/api/v1/statistics', options));
+
+			const result = await openAPIClient.GET('/api/v1/admin/statistics', options);
+			if (result.response.status === 403) throw new StatisticsAccessError('Manage files permission is required.');
+			return requireSuccess(result);
+		},
+		enabled,
 		retry: false,
 		staleTime: 60_000,
 		gcTime: 0,
 		refetchOnWindowFocus: false
 	});
+	if (!enabled) return null;
+	const accessLost = query.error instanceof StatisticsAccessError || query.error instanceof SessionExpiredError;
+	const data = accessLost ? undefined : query.data;
 	return (
 		<div className="space-y-5">
 			<div className="flex justify-end">
@@ -66,30 +78,33 @@ export function StatisticsSettings() {
 					Refresh
 				</Button>
 			</div>
-			{query.error && query.data && (
+			{query.error && data && (
 				<p role="alert" className="text-sm text-base-sunset-400">
 					Refresh failed: {query.error.message} Showing the previous snapshot.
 				</p>
 			)}
 			<AccountFeedback
 				pending={query.isPending}
-				error={query.data ? null : query.error}
+				error={data ? null : query.error}
 				onRetry={() => void query.refetch()}
-				loadingLabel="Loading library statistics"
+				loadingLabel={isInstance ? 'Loading instance statistics' : 'Loading library statistics'}
 			>
-				{query.data && <StatisticsOverview data={query.data} />}
+				{data && <StatisticsOverview data={data} />}
 			</AccountFeedback>
 		</div>
 	);
 }
 
-export function StatisticsOverview({ data }: { readonly data: LibraryStatistics }) {
+export function StatisticsOverview({ data }: { readonly data: StatisticsSnapshot }) {
 	const { summary } = data;
+	const isInstance = data.scope === 'instance';
 	return (
 		<div className="space-y-5">
 			{summary.totalFiles === 0 && (
 				<p className="rounded-lg bg-accent/8 p-4 text-sm text-accent">
-					No files in your library yet. Upload a file to see your statistics.
+					{isInstance
+						? 'No files have been uploaded to this instance yet.'
+						: 'No files in your library yet. Upload a file to see your statistics.'}
 				</p>
 			)}
 			<div className="grid grid-cols-2 gap-3">
@@ -99,14 +114,17 @@ export function StatisticsOverview({ data }: { readonly data: LibraryStatistics 
 						strokeWidth={0.8}
 						className="pointer-events-none absolute -right-4 -bottom-5 size-32 -rotate-12 text-accent opacity-10"
 					/>
-					<p className="text-xs font-medium text-accent">Total storage</p>
+					<p className="text-xs font-medium text-accent">
+						{isInstance ? 'Total file size' : 'Total storage'}
+					</p>
 					<p className="mt-2 text-4xl font-semibold tracking-tight text-highlight tabular-nums">
 						{bytes(summary.totalBytes)}
 					</p>
 					<p className="mt-2 text-xs text-muted-foreground">
-						Across {count(summary.totalFiles)} files in your current library
+						Across {count(summary.totalFiles)} files{' '}
+						{isInstance ? 'on this instance' : 'in your current library'}
 					</p>
-					<StorageQuota used={summary.totalBytes} />
+					{!isInstance && <StorageQuota used={summary.totalBytes} />}
 				</div>
 				<Metric label="Files" value={count(summary.totalFiles)} icon={<FileIcon />} />
 				<Metric
@@ -150,7 +168,7 @@ function Metric({ label, value, icon }: { readonly label: string; readonly value
 	);
 }
 
-function FileBreakdown({ data }: { readonly data: LibraryStatistics }) {
+function FileBreakdown({ data }: { readonly data: StatisticsSnapshot }) {
 	const [grouping, setGrouping] = useState<'category' | 'extension' | 'mime'>('category');
 	const [measure, setMeasure] = useState<'count' | 'bytes'>('count');
 	const rows =
@@ -283,7 +301,7 @@ function FileBreakdown({ data }: { readonly data: LibraryStatistics }) {
 				The ring shows categories.{' '}
 				{measure === 'bytes' && total === 0
 					? 'No known storage sizes yet.'
-					: 'Switch between file counts and storage to see what fills your library.'}
+					: 'Switch between file counts and storage to compare file types.'}
 			</p>
 		</section>
 	);
@@ -313,7 +331,7 @@ function BreakdownRow({
 	);
 }
 
-function UploadActivity({ data }: { readonly data: LibraryStatistics }) {
+function UploadActivity({ data }: { readonly data: StatisticsSnapshot }) {
 	const [range, setRange] = useState<ActivityRange>('days');
 	const periods = statisticsActivity(data.uploads, data.generatedAt, range);
 	const total = periods.reduce((sum, period) => sum + period.count, 0);
@@ -396,7 +414,7 @@ function UploadActivity({ data }: { readonly data: LibraryStatistics }) {
 				<span>{periods[periods.length - 1].period}</span>
 			</div>
 			<p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-				Upload dates of files still in your library, in UTC. Deleted files are excluded.
+				Upload dates for files in the current inventory, in UTC.
 			</p>
 			<details className="mt-2 text-xs text-muted-foreground">
 				<summary className="min-h-11 cursor-pointer py-3 text-accent">View activity data</summary>
@@ -444,7 +462,7 @@ function UploadActivity({ data }: { readonly data: LibraryStatistics }) {
 	);
 }
 
-function DuplicateSummary({ data }: { readonly data: LibraryStatistics }) {
+function DuplicateSummary({ data }: { readonly data: StatisticsSnapshot }) {
 	return (
 		<section className={cx(panel, 'relative overflow-hidden')} aria-label="Duplicates">
 			<CopyIcon aria-hidden className="absolute right-5 top-5 size-5 text-base-tangerine-300/70" />
@@ -463,7 +481,7 @@ function DuplicateSummary({ data }: { readonly data: LibraryStatistics }) {
 	);
 }
 
-function MediaSummary({ data }: { readonly data: LibraryStatistics }) {
+function MediaSummary({ data }: { readonly data: StatisticsSnapshot }) {
 	const orientations = [
 		{ label: 'Landscape', value: data.media.landscape, shape: 'h-4 w-6' },
 		{ label: 'Portrait', value: data.media.portrait, shape: 'h-6 w-4' },
@@ -494,7 +512,7 @@ function MediaSummary({ data }: { readonly data: LibraryStatistics }) {
 	);
 }
 
-function FileExtremes({ data }: { readonly data: LibraryStatistics }) {
+function FileExtremes({ data }: { readonly data: StatisticsSnapshot }) {
 	const [order, setOrder] = useState<'largest' | 'smallest'>('largest');
 	const files = order === 'largest' ? data.largestFiles : data.smallestFiles;
 	return (
@@ -543,8 +561,9 @@ function FileExtremes({ data }: { readonly data: LibraryStatistics }) {
 	);
 }
 
-function LibraryDetails({ data }: { readonly data: LibraryStatistics }) {
+function LibraryDetails({ data }: { readonly data: StatisticsSnapshot }) {
 	const { organization, summary, sources } = data;
+	const isInstance = data.scope === 'instance';
 	return (
 		<details className={panel}>
 			<summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-highlight">
@@ -557,15 +576,17 @@ function LibraryDetails({ data }: { readonly data: LibraryStatistics }) {
 							label: 'Folders',
 							icon: FolderIcon,
 							collection: organization.folders,
-							files: organization.filesInFolders
+							files: organization.filesInFolders,
+							filesLabel: isInstance ? 'in folders' : 'in owned folders'
 						},
 						{
 							label: 'Tags',
 							icon: TagsIcon,
 							collection: organization.tags,
-							files: organization.filesWithTags
+							files: organization.filesWithTags,
+							filesLabel: isInstance ? 'with tags' : 'with owned tags'
 						}
-					].map(({ label, icon: Icon, collection, files }) => (
+					].map(({ label, icon: Icon, collection, files, filesLabel }) => (
 						<div key={label}>
 							<h5 className="flex items-center gap-2 text-xs text-accent">
 								<Icon aria-hidden className="size-3.5" />
@@ -575,13 +596,15 @@ function LibraryDetails({ data }: { readonly data: LibraryStatistics }) {
 								{count(collection.populated)} populated · {count(collection.empty)} empty
 							</p>
 							<p className="mt-1 text-xs text-muted-foreground">
-								{count(files)} files {label === 'Folders' ? 'in owned folders' : 'with owned tags'}
+								{count(files)} files {filesLabel}
 							</p>
 						</div>
 					))}
 				</div>
 				<p className="text-xs text-muted-foreground">
-					Owned collections and direct memberships only. Shared collections and descendant tags are excluded.
+					{isInstance
+						? 'All folders and tags are included. File counts use direct memberships.'
+						: 'Owned collections and direct memberships only. Shared collections and descendant tags are excluded.'}
 				</p>
 				<ul className="space-y-4" aria-label="Metadata coverage">
 					{[

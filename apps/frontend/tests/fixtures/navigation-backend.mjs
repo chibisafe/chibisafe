@@ -238,15 +238,20 @@ http.createServer(async (req, res) => {
 				...user,
 				permissions: {
 					...user.permissions,
-					canManageSettings: statisticsAllowed,
+					canManageFiles: statisticsAllowed,
 					canUploadFiles: !req.headers.cookie?.includes('files.session_token=fixture-read-only')
 				},
 				impersonating: Boolean(req.headers.cookie?.includes('files.session_token=fixture-impersonated'))
 			})
 		);
 	}
-	if (path === '/api/v1/statistics') {
+	if (path === '/api/v1/statistics' || path === '/api/v1/admin/statistics') {
+		const isInstance = path === '/api/v1/admin/statistics';
 		await new Promise(resolve => setTimeout(resolve, 500));
+		if (isInstance && !statisticsAllowed) {
+			res.statusCode = 403;
+			return res.end(JSON.stringify({ message: 'Manage files permission is required.' }));
+		}
 		if (statisticsMode === 'error' || statisticsMode === 'forbidden') {
 			res.statusCode = statisticsMode === 'forbidden' ? 403 : 503;
 			return res.end(
@@ -255,7 +260,8 @@ http.createServer(async (req, res) => {
 				})
 			);
 		}
-		return res.end(JSON.stringify(statisticsMode === 'empty' ? emptyStatisticsFixture : statisticsFixture));
+		const snapshot = statisticsMode === 'empty' ? emptyStatisticsFixture : statisticsFixture;
+		return res.end(JSON.stringify(isInstance ? { ...snapshot, scope: 'instance' } : snapshot));
 	}
 	if (path === '/api/v1/search') {
 		let body = '';

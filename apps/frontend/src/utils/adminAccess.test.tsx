@@ -63,7 +63,13 @@ test('custom management roles only expose their relevant sections', () => {
 	const moderator = { ...user, permissions: { ...user.permissions, canManageFiles: true } };
 	assert.equal(canOpenAdminPage(moderator, '/admin/files'), true);
 	assert.equal(canOpenAdminPage(moderator, '/admin/quarantine'), true);
-	assert.equal(canOpenAdminPage(moderator, '/admin/settings'), false);
+	assert.equal(canOpenAdminPage(moderator, '/admin/settings'), true);
+	assert.equal(canOpenAdminSection(moderator, 'settings'), false);
+	assert.equal(canOpenAdminSection(moderator, 'statistics'), true);
+	assert.equal(canVisitAdminRoute(moderator, '/admin/statistics'), true);
+	const settingsManager = { ...user, permissions: { ...user.permissions, canManageSettings: true } };
+	assert.equal(canOpenAdminSection(settingsManager, 'statistics'), false);
+	assert.equal(canVisitAdminRoute(settingsManager, '/admin/statistics'), false);
 	const roleManager = { ...user, permissions: { ...user.permissions, canManageRoles: true } };
 	assert.equal(canOpenAdminPage(roleManager, '/admin/settings'), true);
 	assert.equal(canOpenAdminSection(roleManager, 'roles'), true);

@@ -38,7 +38,7 @@ test(
 );
 
 test(
-	'personal statistics open from account settings and existing links',
+	'account and administration statistics use distinct routes, data, and permissions',
 	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
 	async () => {
 		const { chromium } = await import(playwrightModule);
@@ -51,6 +51,8 @@ test(
 			const page = await context.newPage();
 			const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
 			const statistics = settings.getByRole('tab', { name: 'Statistics', exact: true });
+			const administration = page.getByRole('dialog', { name: 'Administration', exact: true });
+			const requests = async () => (await (await fetch(`${fixtureURL}/__fixture`)).json()).requests;
 			await fetch(`${fixtureURL}/__fixture?statisticsAllowed=false`, { method: 'POST' });
 			await page.goto(`${baseURL}/uploads`);
 			await page
@@ -68,16 +70,37 @@ test(
 				await settings.getByText('Total storage', { exact: true }).waitFor();
 			}
 
+			await page.goto(`${baseURL}/uploads?admin=settings`);
+			await administration.waitFor();
+			assert.equal(await administration.getByRole('tab', { name: 'Statistics', exact: true }).count(), 0);
+			assert.ok((await requests()).some(request => request.path === '/api/v1/statistics'));
+			assert.ok((await requests()).every(request => request.path !== '/api/v1/admin/statistics'));
+
 			await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
 			for (const path of ['/admin/statistics', '/uploads?admin=statistics']) {
 				await page.goto(`${baseURL}${path}`);
-				await page.waitForURL('**/uploads?settings=statistics');
-				await settings.getByRole('tab', { name: 'Statistics', selected: true }).waitFor();
+				await page.waitForURL('**/uploads?admin=statistics');
+				await administration.getByRole('tab', { name: 'Statistics', selected: true }).waitFor();
+				await administration.getByText('Total file size', { exact: true }).waitFor();
+				await administration
+					.getByText('Files across this instance, including anonymous and quarantined uploads.')
+					.waitFor();
+				assert.equal(await administration.getByRole('progressbar', { name: 'Storage quota used' }).count(), 0);
+				assert.equal(await settings.count(), 0);
 			}
-			await page.goto(`${baseURL}/uploads?admin=settings`);
-			const administration = page.getByRole('dialog', { name: 'Administration', exact: true });
-			await administration.waitFor();
-			assert.equal(await administration.getByRole('tab', { name: 'Statistics', exact: true }).count(), 0);
+			assert.ok((await requests()).some(request => request.path === '/api/v1/admin/statistics'));
+			assert.ok((await requests()).every(request => request.path !== '/api/v1/statistics'));
+			await page.setViewportSize({ width: 390, height: 844 });
+			assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+			await page.route('**/api/v1/admin/statistics?*', route =>
+				route.fulfill({ status: 403, json: { message: 'Forbidden' } })
+			);
+			await administration.getByRole('button', { name: 'Refresh', exact: true }).click();
+			await administration
+				.getByRole('alert')
+				.filter({ hasText: 'Manage files permission is required.' })
+				.waitFor();
+			await administration.getByText('Total file size', { exact: true }).waitFor({ state: 'hidden' });
 		} finally {
 			await browser.close();
 		}

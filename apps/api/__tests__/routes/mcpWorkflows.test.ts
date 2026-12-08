@@ -3,9 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, expect, test, vi } from 'vite-plus/test';
+
 import { migrate } from '@/db/runMigrations.ts';
 import { fileMembershipsPostResponseSchema } from '@/schemas/fileMemberships.ts';
 import { folderPostShareResponseSchema } from '@/schemas/folders.ts';
@@ -182,6 +184,7 @@ test('library statistics expose the REST aggregates as structured MCP data and e
 	const docs = await app.inject({ url: '/api/docs/json' });
 	expect(docs.statusCode).toBe(200);
 	expect(docs.json().paths['/api/v1/statistics'].get.responses['200']).toBeDefined();
+	expect(docs.json().paths['/api/v1/admin/statistics'].get.responses['200']).toBeDefined();
 	for (const scopes of [
 		['files:read', 'folders:read', 'tags:read'],
 		['files:read'],
@@ -194,6 +197,11 @@ test('library statistics expose the REST aggregates as structured MCP data and e
 				url: '/api/v1/statistics?topLimit=1',
 				headers: { authorization: `Bearer ${scoped.token}` },
 			});
+			const instanceStatistics = await app.inject({
+				url: '/api/v1/admin/statistics',
+				headers: { authorization: `Bearer ${scoped.token}` },
+			});
+			expect(instanceStatistics.statusCode).toBe(401);
 			const called = await scoped.client.callTool({ name: 'statistics_get', arguments: { query: { topLimit: 1 } } });
 			if (scopes.length === 3) {
 				expect(response.statusCode, response.body).toBe(200);

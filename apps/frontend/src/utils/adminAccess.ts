@@ -19,6 +19,8 @@ export function canOpenAdminSection(viewer: Viewer | null, section: AdminSection
 		case 'audits':
 		case 'impersonation':
 			return permissions.canManageUsers;
+		case 'statistics':
+			return permissions.canManageFiles;
 	}
 }
 export function canOpenAdminPage(viewer: Viewer | null, path: string): boolean {
@@ -31,8 +33,8 @@ export function canOpenAdminPage(viewer: Viewer | null, path: string): boolean {
 
 export function canVisitAdminRoute(viewer: Viewer | null, pathname: string): boolean {
 	const segment = pathname.toLowerCase().split('/')[2];
-	if (segment === 'roles' || segment === 'audits') return canOpenAdminSection(viewer, segment);
-	if (segment === 'statistics') return canOpenAdminSection(viewer, 'settings'); // Legacy redirect.
+	if (segment === 'roles' || segment === 'audits' || segment === 'statistics')
+		return canOpenAdminSection(viewer, segment);
 	if (segment === 'invites') return canOpenAdminPage(viewer, '/admin/users');
 	return canOpenAdminPage(viewer, `/admin/${segment}`);
 }
