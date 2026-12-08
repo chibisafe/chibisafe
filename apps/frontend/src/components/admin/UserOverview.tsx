@@ -43,7 +43,7 @@ export function UserOverview({ uuid }: { readonly uuid: string }) {
 		storage.error ?? (storage.isSuccess && !storage.data ? new Error('Storage information is unavailable.') : null);
 	const user = profile.data;
 	const [action, setAction] = useState<UserAction | null>(null);
-	useDocumentTitle(`${user?.username ?? 'User overview'} | chibisafe`);
+	useDocumentTitle(user?.username ?? 'User overview');
 
 	return (
 		<div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">

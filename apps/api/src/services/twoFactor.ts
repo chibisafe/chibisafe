@@ -4,7 +4,7 @@ import { Secret, TOTP } from 'otpauth';
 import QRCode from 'qrcode';
 import { db } from '@/db/db.ts';
 import { twoFactor } from '@/db/schema/twoFactor.ts';
-import { getSetting } from '@/util/settings.ts';
+import { getSetting, getSiteName } from '@/util/settings.ts';
 
 type Factor = typeof twoFactor.$inferSelect;
 
@@ -19,7 +19,10 @@ export async function getTwoFactorKey() {
 
 export async function createTwoFactorSetup(key: Buffer, userId: number, username: string) {
 	const secret = new Secret({ size: 20 });
-	const totp = new TOTP({ issuer: 'Files', label: username, secret });
+	// The issuer is encoded twice in the QR payload, and a colon separates it from the account label.
+	const siteName = (await getSiteName()).toWellFormed().replaceAll(':', '：');
+	const issuer = Array.from(siteName).slice(0, 64).join('');
+	const totp = new TOTP({ issuer, label: username, secret });
 	const iv = randomBytes(12);
 	const cipher = createCipheriv('aes-256-gcm', key, iv);
 	cipher.setAAD(Buffer.from(String(userId)));

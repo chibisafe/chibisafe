@@ -4,35 +4,23 @@ import { UploadQueue } from '@/components/library/UploadQueue';
 import { Link } from '@/components/ui/Link';
 import { UploadQueueProvider } from '@/hooks/useUploadQueue';
 import { useViewer } from '@/hooks/useViewer';
-import { openAPIServer } from '@/lib/openAPIServer';
 import { PUBLIC_INDEX } from '@/utils/crawling';
-import { sharingMetadata, staticSharingImage } from '@/utils/sharingMetadata';
+import { sharingMetadata, siteSharingImage } from '@/utils/sharingMetadata';
 import { createFileRoute } from '@tanstack/react-router';
-import { createServerFn } from '@tanstack/react-start';
 import { ArrowRight, Blocks, CodeXml, Container, Link2, Tags, Upload, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-const homeSettings = createServerFn().handler(async () => {
-	try {
-		const { data } = await openAPIServer.GET('/api/v1/settings');
-		return {
-			minimalist: data?.useMinimalHomepage?.value === true,
-			maxSize: data?.uploadMaxSize?.value,
-			guestEnabled: data?.anonymousUploadsEnabled?.value
-		};
-	} catch {
-		// The public homepage is available even if instance settings cannot be loaded.
-	}
-	return null;
-});
-
 export const Route = createFileRoute('/_default/')({
-	loader: () => homeSettings(),
 	head: ({ match }) => {
+		const {
+			siteOrigin,
+			siteSettings: { siteName, sharingImageVersion }
+		} = match.context;
 		const metadata = sharingMetadata({
-			title: 'chibisafe | A home for your files',
-			url: `${match.context.siteOrigin}/`,
-			image: staticSharingImage(match.context.siteOrigin)
+			siteName,
+			title: `${siteName} | A home for your files`,
+			url: `${siteOrigin}/`,
+			image: siteSharingImage(siteOrigin, siteName, sharingImageVersion)
 		});
 		return {
 			...metadata,
@@ -88,23 +76,24 @@ const features = [
 
 function Home() {
 	const viewer = useViewer();
-	const settings = Route.useLoaderData();
-	const minimalist = settings?.minimalist ?? false;
+	const { siteName, minimalist, maxSize, guestEnabled } = Route.useRouteContext({
+		select: context => context.siteSettings
+	});
 	const uploader = viewer?.permissions.canUploadFiles ? (
-		<HomeUploader maxSize={settings?.maxSize} minimalist={minimalist} />
-	) : !viewer && settings?.guestEnabled === true ? (
+		<HomeUploader maxSize={maxSize} minimalist={minimalist} />
+	) : !viewer && guestEnabled === true ? (
 		<UploadQueueProvider guest>
-			<HomeUploader guest maxSize={settings.maxSize} minimalist={minimalist} />
+			<HomeUploader guest maxSize={maxSize} minimalist={minimalist} />
 			<UploadQueue guest />
 		</UploadQueueProvider>
 	) : null;
 	const minimalistContent = uploader ? (
 		<div className="w-full max-w-160">{uploader}</div>
-	) : !viewer && settings?.guestEnabled === false ? (
+	) : !viewer && guestEnabled === false ? (
 		<div className="max-w-sm text-center">
 			<h1 className="text-balance text-xl font-semibold text-highlight">Got files to drop?</h1>
-			<p className="mt-2 text-pretty text-sm leading-relaxed text-default">
-				This chibisafe instance doesn’t allow anonymous uploads. Sign in to add files to your library.
+			<p className="mt-2 text-pretty wrap-anywhere text-sm leading-relaxed text-default">
+				{`${siteName} doesn’t allow anonymous uploads. Sign in to add files to your library.`}
 			</p>
 		</div>
 	) : null;
@@ -113,9 +102,14 @@ function Home() {
 			className={`relative isolate mx-auto w-full max-w-7xl px-2 antialiased sm:px-6 lg:px-10${minimalist ? ' flex flex-1 flex-col' : ''}`}
 		>
 			<header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4 sm:py-6">
-				<Link href="/" variant="unset" aria-label="chibisafe home" className="flex min-h-11 items-center gap-3">
-					<SiteLogo className="size-10" />
-					<span className="text-xl font-semibold tracking-tight">chibisafe</span>
+				<Link
+					href="/"
+					variant="unset"
+					aria-label={`${siteName} home`}
+					className="flex min-h-11 min-w-0 max-w-full items-center gap-3"
+				>
+					<SiteLogo className="size-10 shrink-0" />
+					<span className="wrap-anywhere text-xl font-semibold tracking-tight">{siteName}</span>
 				</Link>
 				<nav aria-label="Main navigation" className="contents">
 					<div className="order-last flex basis-full items-center gap-6 sm:order-none sm:ml-auto sm:basis-auto">
@@ -143,7 +137,7 @@ function Home() {
 				</nav>
 			</header>
 			<main className={minimalist ? 'grid flex-1 place-items-center px-2 py-8 sm:py-12' : undefined}>
-				{minimalist ? minimalistContent : <HomeLanding uploader={uploader} />}
+				{minimalist ? minimalistContent : <HomeLanding siteName={siteName} uploader={uploader} />}
 			</main>
 			<footer className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-white/10 py-7 text-xs">
 				<p className="flex flex-wrap items-center gap-x-1 text-default">
@@ -191,7 +185,7 @@ function Home() {
 	);
 }
 
-function HomeLanding({ uploader }: { readonly uploader: ReactNode }) {
+function HomeLanding({ siteName, uploader }: { readonly siteName: string; readonly uploader: ReactNode }) {
 	return (
 		<>
 			<section
@@ -202,8 +196,8 @@ function HomeLanding({ uploader }: { readonly uploader: ReactNode }) {
 						Open source. Self hosted. Yours.
 					</p>
 					<h1 className="text-balance text-4xl font-semibold leading-[1.12] tracking-[-0.045em] sm:text-5xl xl:text-6xl">
-						<span className="font-semibold text-accent">chibisafe</span> is a beautiful home for all your
-						files.
+						<span className="wrap-anywhere font-semibold text-accent">{siteName}</span> is a beautiful home
+						for all your files.
 					</h1>
 					<p className="mt-7 max-w-lg text-pretty text-base leading-relaxed text-default sm:text-lg">
 						A fast, open-source vault to upload, organize, and share anything you want to keep. Self hosted,

@@ -9,6 +9,6 @@ export const Route = createFileRoute('/_default/_dashboard/dashboard')({
 		prepareRouteQuery(context.queryClient, overviewQueryOptions(context.viewer!.uuid), location.href),
 	pendingComponent: () => <LibrarySkeleton kind="files" />,
 	errorComponent: LibraryRouteError,
-	head: () => ({ meta: [{ title: 'Overview | chibisafe' }] }),
+	head: ({ match }) => ({ meta: [{ title: `Overview | ${match.context.siteSettings.siteName}` }] }),
 	component: Overview
 });

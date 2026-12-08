@@ -36,3 +36,7 @@ export async function getSetting<Key extends SettingKey>(
 	if (cachedSettings?.token !== token) cachedSettings = { token, snapshot: loadSettings() };
 	return structuredClone(cachedSettings.snapshot[key].value);
 }
+
+export async function getSiteName(): Promise<string> {
+	return (await getSetting('siteName')).trim() || 'chibisafe';
+}

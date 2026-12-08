@@ -1,6 +1,7 @@
 import { DialogContainer } from '@/components/DialogContainer';
 import { Link } from '@/components/Link';
 import { TextField } from '@/components/ui/TextField';
+import { useSiteName } from '@/hooks/useSiteName';
 import { accountError } from '@/utils/account';
 import { downloadShareXConfig } from '@/utils/sharex';
 import { Link as RouterLink } from '@tanstack/react-router';
@@ -49,6 +50,7 @@ export function SidebarTools() {
 }
 
 function ShareXConfigDialog({ onClose }: { readonly onClose: () => void }) {
+	const siteName = useSiteName();
 	const [apiKey, setApiKey] = useState('');
 	const [error, setError] = useState<string | undefined>();
 	return (
@@ -62,7 +64,7 @@ function ShareXConfigDialog({ onClose }: { readonly onClose: () => void }) {
 			confirmText="Download config"
 			onConfirm={() => {
 				try {
-					downloadShareXConfig(apiKey);
+					downloadShareXConfig(apiKey, siteName);
 					onClose();
 				} catch (error) {
 					setError(accountError(error));

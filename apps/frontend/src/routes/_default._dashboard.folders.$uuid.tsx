@@ -35,7 +35,9 @@ export const Route = createFileRoute('/_default/_dashboard/folders/$uuid')({
 		]);
 		return context.queryClient.getQueryData(folderQueryOptions(context.viewer!.uuid, params.uuid).queryKey);
 	},
-	head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? 'Folder'} | chibisafe` }] }),
+	head: ({ loaderData, match }) => ({
+		meta: [{ title: `${loaderData?.name ?? 'Folder'} | ${match.context.siteSettings.siteName}` }]
+	}),
 	component: Page
 });
 
@@ -44,7 +46,7 @@ function Page() {
 	const viewer = useViewer();
 	const query = useQuery(folderQueryOptions(viewer!.uuid, uuid));
 	const folderData = query.data;
-	useDocumentTitle(`${folderData?.name ?? 'Folder'} | chibisafe`);
+	useDocumentTitle(folderData?.name ?? 'Folder');
 
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	return (

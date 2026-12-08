@@ -1,4 +1,4 @@
-import { getSetting } from '@/util/settings.ts';
+import { getSetting, getSiteName } from '@/util/settings.ts';
 
 export const getWebAuthnConfig = async () => {
 	const siteUrl = process.env.PUBLIC_ORIGIN ?? (await getSetting('siteUrl'));
@@ -9,7 +9,7 @@ export const getWebAuthnConfig = async () => {
 
 	return {
 		rpID: url.hostname,
-		rpName: await getSetting('siteName'),
+		rpName: await getSiteName(),
 		expectedOrigin: url.origin,
 	};
 };

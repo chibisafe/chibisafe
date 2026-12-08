@@ -7,6 +7,37 @@ const fixtureURL = process.env.NAVIGATION_FIXTURE_URL;
 const playwrightModule = process.env.NAVIGATION_PLAYWRIGHT_MODULE;
 
 test(
+	'saving Site name updates the current tab and homepage through client navigation',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		const siteName = 'change-me';
+		try {
+			await fetch(`${fixtureURL}/__fixture?siteName=change+me`, { method: 'POST' });
+			const context = await browser.newContext();
+			await context.addCookies([{ name: 'files.session_token', value: 'fixture', url: baseURL }]);
+			const page = await context.newPage();
+			await page.goto(`${baseURL}/dashboard?admin=settings`);
+			assert.equal(await page.title(), 'Overview | change me');
+			await page.getByRole('textbox', { name: 'Site name' }).fill(siteName);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			await page.getByText('Settings saved.').waitFor();
+			await page.waitForFunction(name => document.title === `Overview | ${name}`, siteName);
+			await page.keyboard.press('Escape');
+			const nav = page.getByRole('navigation', { name: 'Dashboard navigation' });
+			await nav.getByRole('link', { name: `${siteName} home` }).click();
+			await page.getByRole('heading', { name: `${siteName} is a beautiful home for all your files.` }).waitFor();
+			assert.equal(await page.title(), `${siteName} | A home for your files`);
+			await page.setViewportSize({ width: 375, height: 812 });
+			assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+		} finally {
+			await browser.close();
+		}
+	}
+);
+
+test(
 	'impersonation banner avoids ordinary-session requests and preserves backup-session recovery',
 	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
 	async () => {

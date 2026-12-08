@@ -7,6 +7,7 @@ import { MCP_TOOLS } from '@/mcp/catalogue.ts';
 import { oauthUrls } from '@/mcp/config.ts';
 import { z } from '@/schemas/zod.ts';
 import { AUDIT_ACTIONS, recordAuditLog } from '@/util/auditLogs.ts';
+import { getSiteName } from '@/util/settings.ts';
 
 const envelope = z
 	.object({
@@ -28,7 +29,10 @@ const route: FastifyPluginAsync = async (app) => {
 			reply.header('cache-control', 'no-store');
 			if (request.method !== 'POST')
 				return reply.header('allow', 'POST').status(405).send({ message: 'Use MCP Streamable HTTP POST requests.' });
-			const server = new Server({ name: 'files', version: '0.1.0' }, { capabilities: { tools: {} } });
+			const server = new Server(
+				{ name: 'files', title: await getSiteName(), version: '0.1.0' },
+				{ capabilities: { tools: {} } },
+			);
 			const transport = new WebStandardStreamableHTTPServerTransport({
 				sessionIdGenerator: undefined,
 				enableJsonResponse: true,

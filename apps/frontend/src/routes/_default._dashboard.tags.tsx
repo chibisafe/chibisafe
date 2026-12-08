@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_default/_dashboard/tags')({
 			location.href
 		);
 	},
-	head: () => ({ meta: [{ title: 'Tags | chibisafe' }] }),
+	head: ({ match }) => ({ meta: [{ title: `Tags | ${match.context.siteSettings.siteName}` }] }),
 	component: Page
 });
 function Page() {

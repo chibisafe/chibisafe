@@ -4,7 +4,10 @@ import { quotaBytes } from '@/utils/storageQuota';
 type SettingKey = keyof components['schemas']['Settings'];
 type SettingDetails = { label: string; description: string; min?: number; max?: number };
 export const instanceSettingDetails: Record<SettingKey | 'storeThumbnails', SettingDetails> = {
-	siteName: { label: 'Site name', description: 'The name used to identify your chibisafe instance.' },
+	siteName: {
+		label: 'Site name',
+		description: 'The name shown on your homepage, in link previews, and in connected apps.'
+	},
 	siteUrl: {
 		label: 'Site URL',
 		description: 'Public address used for passkey sign-in. The server PUBLIC_ORIGIN setting takes precedence.'

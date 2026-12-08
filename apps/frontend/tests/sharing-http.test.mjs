@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { closeSync, copyFileSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -22,7 +23,14 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 	let mutable = {};
 	let coverBytes;
 	let videoThumbnail;
+	const defaultSiteName = 'change-me';
+	let siteName = defaultSiteName;
+	let minimalist = false;
+	const settingsRequest = { path: '/api/v1/settings', cookie: null };
+	const folderRequest = { path: '/api/v1/folders/public/public', cookie: null };
 	const requests = [];
+	const imageURL = path =>
+		`https://vault.test${path}?v=3-${createHash('sha256').update(siteName).digest('hex').slice(0, 16)}`;
 
 	const folder = {
 		uuid: 'folder',
@@ -100,6 +108,12 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 				const path = new URL(request.url).pathname;
 				const identifier = path.split('/').at(-1);
 				requests.push({ path, cookie: request.headers.get('cookie') });
+				if (path === '/api/v1/settings')
+					return Response.json({
+						siteName: { value: siteName },
+						useMinimalHomepage: { value: minimalist },
+						anonymousUploadsEnabled: { value: false }
+					});
 				if (path.startsWith('/api/v1/folders/public/')) {
 					if (path.endsWith('/missing') || (path.endsWith('/revoke') && revoked))
 						return Response.json({ message: 'Folder not found' }, { status: 404 });
@@ -251,7 +265,7 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 		if (directory) rmSync(directory, { recursive: true, force: true });
 	});
 
-	test('homepage cards are in initial HTML, use the configured origin, and do not request backend settings', async () => {
+	test('homepage cards and wordmark use the configured name and origin in initial HTML', async () => {
 		const start = requests.length;
 		const response = await fetch(`${baseURL}/?campaign=example`, {
 			headers: { 'User-Agent': 'Googlebot', 'X-Forwarded-Host': 'attacker.test' }
@@ -260,10 +274,13 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 		assert.equal(response.status, 200);
 		assert.equal(response.headers.get('x-robots-tag'), 'index, follow, noarchive');
 		assert.deepEqual(meta(html, 'og:url'), ['https://vault.test/']);
-		assert.deepEqual(meta(html, 'og:image'), ['https://vault.test/og/site.png?v=2']);
+		assert.deepEqual(meta(html, 'og:site_name'), [siteName]);
+		assert.deepEqual(meta(html, 'og:title'), [`${siteName} | A home for your files`]);
+		assert.deepEqual(meta(html, 'og:image'), [imageURL('/og/site.png')]);
+		assert.ok(html.includes(`aria-label="${siteName} home"`));
 		assert.deepEqual(meta(html, 'twitter:card'), ['summary_large_image']);
 		assert.deepEqual(meta(html, 'robots'), ['index, follow, noarchive']);
-		assert.equal(requests.length, start);
+		assert.deepEqual(requests.slice(start), [settingsRequest]);
 	});
 
 	test('public folder cards and content are server rendered from one anonymous lookup', async () => {
@@ -273,15 +290,49 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 		});
 		const html = await response.text();
 		assert.equal(response.status, 200);
-		assert.deepEqual(meta(html, 'og:title'), ['Photos <summer> & friends | chibisafe']);
+		assert.deepEqual(meta(html, 'og:title'), [`Photos <summer> & friends | ${siteName}`]);
 		assert.deepEqual(meta(html, 'og:description'), ['A public collection']);
 		assert.deepEqual(meta(html, 'og:url'), ['https://vault.test/share/public']);
-		assert.deepEqual(meta(html, 'og:image'), ['https://vault.test/og/share/public.png?v=2']);
+		assert.deepEqual(meta(html, 'og:image'), [imageURL('/og/share/public.png')]);
 		assert.deepEqual(meta(html, 'og:image:width'), ['1200']);
 		assert.deepEqual(meta(html, 'og:image:height'), ['630']);
-		assert.deepEqual(meta(html, 'twitter:title'), ['Photos <summer> & friends | chibisafe']);
+		assert.deepEqual(meta(html, 'twitter:title'), [`Photos <summer> & friends | ${siteName}`]);
 		assert.match(html, /<h1[^>]*>Photos &lt;summer&gt; &amp; friends<\/h1>/);
-		assert.deepEqual(requests.slice(start), [{ path: '/api/v1/folders/public/public', cookie: null }]);
+		assert.deepEqual(requests.slice(start), [settingsRequest, folderRequest]);
+	});
+
+	test('renaming the instance refreshes both card images and keeps onboarding names visible', async () => {
+		const paths = ['/og/site.png', '/og/share/public.png'];
+		const etags = [];
+		try {
+			for (const path of paths) {
+				const response = await fetch(`${baseURL}${path}`);
+				assert.equal(response.status, 200);
+				const { width, height } = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+				assert.deepEqual([width, height], [1200, 630]);
+				etags.push(response.headers.get('etag'));
+			}
+			siteName = 'change me';
+			minimalist = true;
+			const html = await (await fetch(baseURL)).text();
+			assert.match(html, /change me doesn’t allow anonymous uploads/);
+			assert.deepEqual(meta(html, 'og:image'), [imageURL('/og/site.png')]);
+			for (const [index, path] of paths.entries()) {
+				const response = await fetch(`${baseURL}${path}`, { headers: { 'If-None-Match': etags[index] } });
+				assert.equal(response.status, 200);
+				assert.notEqual(response.headers.get('etag'), etags[index]);
+				await response.arrayBuffer();
+			}
+			siteName = 'change-me';
+			const manifest = await fetch(`${baseURL}/site.webmanifest`);
+			assert.equal(manifest.headers.get('content-type'), 'application/manifest+json');
+			const { name, short_name } = await manifest.json();
+			assert.equal(name, siteName);
+			assert.equal(short_name, siteName);
+		} finally {
+			siteName = defaultSiteName;
+			minimalist = false;
+		}
 	});
 
 	test('v6 album links redirect on the same origin, including social previews and HEAD requests', async () => {
@@ -306,13 +357,13 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 		const response = await fetch(`${baseURL}/a/public`, { headers: { 'User-Agent': 'Discordbot/2.0' } });
 		assert.equal(response.status, 200);
 		assert.match(await response.text(), /<h1[^>]*>Photos &lt;summer&gt; &amp; friends<\/h1>/);
-		assert.deepEqual(requests.slice(start), [{ path: '/api/v1/folders/public/public', cookie: null }]);
+		assert.deepEqual(requests.slice(start), [settingsRequest, folderRequest]);
 	});
 
 	test('sensitive and empty folders get generated album cards', async () => {
 		for (const identifier of ['nsfw', 'empty']) {
 			const html = await (await fetch(`${baseURL}/share/${identifier}`)).text();
-			assert.deepEqual(meta(html, 'og:image'), [`https://vault.test/og/share/${identifier}.png?v=2`]);
+			assert.deepEqual(meta(html, 'og:image'), [imageURL(`/og/share/${identifier}.png`)]);
 			assert.deepEqual(meta(html, 'og:image:width'), ['1200']);
 			if (identifier === 'nsfw') assert.match(meta(html, 'og:title')[0], /^\[nsfw\]/);
 		}
@@ -361,6 +412,8 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 			assert.deepEqual(meta(html, 'og:url'), [`https://vault.test${path}`]);
 			assert.deepEqual(meta(html, 'og:image'), [`https://vault.test${previewPath}`]);
 			assert.deepEqual(meta(html, 'og:image:type'), ['image/jpeg']);
+			assert.deepEqual(meta(html, 'og:site_name'), [siteName]);
+			assert.deepEqual(meta(html, 'og:description'), [`Watch this video on ${siteName}.`]);
 			const head = await fetch(`${baseURL}${path}`, { method: 'HEAD', headers });
 			assert.equal(head.status, 200);
 			assert.equal(head.headers.get('content-type'), page.headers.get('content-type'));
@@ -375,8 +428,12 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 		const { channels } = await thumbnail.stats();
 		assert.ok(channels[0].mean > 190 && channels[1].mean < 75 && channels[2].mean < 65);
 		assert.deepEqual(
-			requests.slice(start),
+			requests.slice(start).filter(request => request.path !== settingsRequest.path),
 			Array.from({ length: 5 }, () => ({ path: '/api/media/video-previews/video.mp4', cookie: null }))
+		);
+		assert.deepEqual(
+			requests.slice(start).filter(request => request.path === settingsRequest.path),
+			[settingsRequest, settingsRequest]
 		);
 	});
 
@@ -406,14 +463,14 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 		});
 		assert.equal(response.status, 200);
 		assert.deepEqual(
-			requests.slice(start).filter(request => request.path === '/api/v1/folders/public/public'),
-			[{ path: '/api/v1/folders/public/public', cookie: null }]
+			requests.slice(start).filter(request => [settingsRequest.path, folderRequest.path].includes(request.path)),
+			[settingsRequest, folderRequest]
 		);
 	});
 
 	test('generated cards have fixed dimensions even when source dimensions are unknown', async () => {
 		const html = await (await fetch(`${baseURL}/share/undimensioned`)).text();
-		assert.deepEqual(meta(html, 'og:image'), ['https://vault.test/og/share/undimensioned.png?v=2']);
+		assert.deepEqual(meta(html, 'og:image'), [imageURL('/og/share/undimensioned.png')]);
 		assert.deepEqual(meta(html, 'og:image:width'), ['1200']);
 		assert.deepEqual(meta(html, 'og:image:height'), ['630']);
 	});
@@ -490,8 +547,11 @@ describe('sharing metadata and crawling over production HTTP', { skip: process.e
 			assert.equal(conditional.status, 304);
 			assert.equal((await conditional.arrayBuffer()).byteLength, 0);
 			assert.deepEqual(
-				requests.slice(beforeCached).map(request => request.path),
-				['/api/v1/folders/public/public']
+				requests
+					.slice(beforeCached)
+					.map(request => request.path)
+					.sort(),
+				[folderRequest.path, settingsRequest.path]
 			);
 			const head = await fetch(`${baseURL}/og/share/public.png`, { method: 'HEAD' });
 			assert.equal(head.status, 200);

@@ -4,7 +4,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import * as v from 'valibot';
 
-// Static instance identity uses deployment configuration, never the backend settings API.
+// Canonical URLs use the public deployment origin.
 export const getPublicOrigin = createServerFn().handler(() => new URL(publicRequest(getRequest()).url).origin);
 
 export const getPublicFolder = createServerFn()

@@ -1,4 +1,4 @@
-export function createShareXConfig(apiKey: string, frontendOrigin: string, mediaOrigin: string) {
+export function createShareXConfig(apiKey: string, frontendOrigin: string, mediaOrigin: string, siteName: string) {
 	const key = apiKey.trim();
 	if (!key) throw new Error('Enter an API key with upload permission.');
 	const origin = new URL(frontendOrigin).origin;
@@ -6,7 +6,7 @@ export function createShareXConfig(apiKey: string, frontendOrigin: string, media
 	return JSON.stringify(
 		{
 			Version: '14.0.0',
-			Name: 'chibisafe',
+			Name: siteName,
 			DestinationType: 'ImageUploader, FileUploader',
 			RequestMethod: 'POST',
 			RequestURL: `${origin}/api/v1/upload`,
@@ -20,8 +20,8 @@ export function createShareXConfig(apiKey: string, frontendOrigin: string, media
 	);
 }
 
-export function downloadShareXConfig(apiKey: string) {
-	const config = createShareXConfig(apiKey, window.location.origin, import.meta.env.VITE_BASE_API_URL);
+export function downloadShareXConfig(apiKey: string, siteName: string) {
+	const config = createShareXConfig(apiKey, window.location.origin, import.meta.env.VITE_BASE_API_URL, siteName);
 	const blob = new Blob([config], { type: 'application/octet-stream' });
 	const url = URL.createObjectURL(blob);
 	const link = document.createElement('a');

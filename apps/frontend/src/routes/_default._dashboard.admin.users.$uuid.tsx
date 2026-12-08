@@ -10,7 +10,7 @@ import { type ErrorComponentProps, createFileRoute, useRouter } from '@tanstack/
 export const Route = createFileRoute('/_default/_dashboard/admin/users/$uuid')({
 	loader: ({ context, params, location }) =>
 		prepareRouteQuery(context.queryClient, userQueryOptions(context.viewer!.uuid, params.uuid), location.href),
-	head: () => ({ meta: [{ title: 'User overview | chibisafe' }] }),
+	head: ({ match }) => ({ meta: [{ title: `User overview | ${match.context.siteSettings.siteName}` }] }),
 	component: Page,
 	errorComponent: UserOverviewError
 });

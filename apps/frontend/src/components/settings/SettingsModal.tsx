@@ -11,6 +11,7 @@ import { TwoFactorSettings } from '@/components/settings/TwoFactorSettings';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { ModalContent } from '@/components/ui/Modal';
+import { useSiteName } from '@/hooks/useSiteName';
 import { useViewer } from '@/hooks/useViewer';
 import { blurNSFWThumbnailsAtom, isUltrawideModeAtom, showFileDetailsAtom } from '@/store/userSettings';
 import type { SettingsSection } from '@/utils/account';
@@ -28,45 +29,46 @@ import { useActionState, useLayoutEffect, useState } from 'react';
 import { Tab, TabList, Tabs } from 'react-aria-components';
 import { useMediaQuery } from 'usehooks-ts';
 
-const sections = [
-	{
-		id: 'site',
-		label: 'Site settings',
-		description: 'Make chibisafe feel at home in your browser.',
-		icon: SettingsIcon
-	},
-	{ id: 'storage', label: 'Storage', description: 'The space your files use.', icon: HardDriveIcon },
-	{
-		id: 'password',
-		label: 'Password',
-		description: 'Manage your password and two-factor authentication.',
-		icon: LockKeyholeIcon
-	},
-	{
-		id: 'api-keys',
-		label: 'API Keys',
-		description: 'Connect your apps and upload tools to chibisafe.',
-		icon: KeyRoundIcon
-	},
-	{
-		id: 'connected-apps',
-		label: 'Connected apps',
-		description: 'Review and revoke access you granted to apps through OAuth.',
-		icon: PlugIcon
-	},
-	{
-		id: 'passkeys',
-		label: 'Passkeys',
-		description: 'Sign in with your fingerprint, face, or security key.',
-		icon: FingerprintIcon
-	},
-	{
-		id: 'sessions',
-		label: 'Sessions',
-		description: 'Review and revoke access on your logged-in devices.',
-		icon: LogOutIcon
-	}
-] as const;
+const settingsSections = (siteName: string) =>
+	[
+		{
+			id: 'site',
+			label: 'Site settings',
+			description: `Make ${siteName} feel at home in your browser.`,
+			icon: SettingsIcon
+		},
+		{ id: 'storage', label: 'Storage', description: 'The space your files use.', icon: HardDriveIcon },
+		{
+			id: 'password',
+			label: 'Password',
+			description: 'Manage your password and two-factor authentication.',
+			icon: LockKeyholeIcon
+		},
+		{
+			id: 'api-keys',
+			label: 'API Keys',
+			description: `Connect your apps and upload tools to ${siteName}.`,
+			icon: KeyRoundIcon
+		},
+		{
+			id: 'connected-apps',
+			label: 'Connected apps',
+			description: 'Review and revoke access you granted to apps through OAuth.',
+			icon: PlugIcon
+		},
+		{
+			id: 'passkeys',
+			label: 'Passkeys',
+			description: 'Sign in with your fingerprint, face, or security key.',
+			icon: FingerprintIcon
+		},
+		{
+			id: 'sessions',
+			label: 'Sessions',
+			description: 'Review and revoke access on your logged-in devices.',
+			icon: LogOutIcon
+		}
+	] as const;
 
 export function SettingsModal({
 	isOpen,
@@ -139,6 +141,7 @@ function SettingsContent({
 	readonly onSecretChange: (visible: boolean) => void;
 }) {
 	const viewer = useViewer();
+	const sections = settingsSections(useSiteName());
 	const [wide, setWide] = useAtom(isUltrawideModeAtom);
 	const [showFileDetails, setShowFileDetails] = useAtom(showFileDetailsAtom);
 	const [blurNSFWThumbnails, setBlurNSFWThumbnails] = useAtom(blurNSFWThumbnailsAtom);
@@ -195,7 +198,7 @@ function SettingsContent({
 				<SettingsTabPanel key={id} id={id} className="p-6 sm:px-10 sm:py-12">
 					<header className="mb-7 border-b border-white/7 pb-6">
 						<h3 className="text-balance text-2xl font-semibold tracking-tight text-highlight">{label}</h3>
-						<p className="mt-2 text-pretty text-sm text-muted-foreground">{description}</p>
+						<p className="mt-2 text-pretty wrap-anywhere text-sm text-muted-foreground">{description}</p>
 					</header>
 					{id === 'site' && (
 						<div className="space-y-6">

@@ -2,35 +2,28 @@ import { register } from '@/actions/register';
 import { Link } from '@/components/Link';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
-import { openAPIServer } from '@/lib/openAPIServer';
 import { newPasswordDescription } from '@/utils/account';
 import { sanitizeRedirectPath } from '@/utils/auth';
 import { createFileRoute } from '@tanstack/react-router';
-import { createServerFn } from '@tanstack/react-start';
 import { startTransition, useActionState, useState } from 'react';
-
-const registrationStatus = createServerFn().handler(async () => {
-	try {
-		const { data } = await openAPIServer.GET('/api/v1/settings');
-		return data?.registrationEnabled?.value ?? null;
-	} catch {
-		return null;
-	}
-});
 
 export const Route = createFileRoute('/auth/register')({
 	validateSearch: (search: Record<string, unknown>) => ({
 		invite: typeof search.invite === 'string' ? search.invite.slice(0, 200) : '',
 		redirect_url: typeof search.redirect_url === 'string' ? search.redirect_url : undefined
 	}),
-	loader: () => registrationStatus(),
-	head: () => ({ meta: [{ title: 'Create account | chibisafe' }, { name: 'referrer', content: 'no-referrer' }] }),
+	head: ({ match }) => ({
+		meta: [
+			{ title: `Create account | ${match.context.siteSettings.siteName}` },
+			{ name: 'referrer', content: 'no-referrer' }
+		]
+	}),
 	component: Registration
 });
 
 function Registration() {
 	const { invite, redirect_url } = Route.useSearch();
-	const enabled = Route.useLoaderData();
+	const enabled = Route.useRouteContext({ select: context => context.siteSettings.registrationEnabled });
 	const [username, setUsername] = useState('');
 	const [password, setPassword] = useState('');
 	const [confirmation, setConfirmation] = useState('');

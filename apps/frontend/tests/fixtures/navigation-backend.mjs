@@ -96,6 +96,7 @@ const galleryFiles = Array.from({ length: 50 }, (_, index) => {
 });
 let thumbnailMode = false;
 let thumbnailVersion = 0;
+let siteName;
 const pendingRegenerations = [];
 http.createServer(async (req, res) => {
 	const url = new URL(req.url, 'http://localhost');
@@ -130,6 +131,7 @@ http.createServer(async (req, res) => {
 			count = Number(url.searchParams.get('count') ?? 56);
 			statisticsMode = url.searchParams.get('statistics') ?? 'populated';
 			statisticsAllowed = url.searchParams.get('statisticsAllowed') !== 'false';
+			siteName = url.searchParams.get('siteName');
 			collectionCount = Number(url.searchParams.get('collectionCount') ?? 1);
 			thumbnailFiles = url.searchParams.get('thumbnailFiles') === 'true';
 			membershipMode = url.searchParams.get('memberships') === 'true';
@@ -149,6 +151,25 @@ http.createServer(async (req, res) => {
 	}
 	const entry = { path, search: url.search, method: req.method };
 	requests.push(entry);
+	if (path === '/api/v1/settings' && siteName != null) {
+		if (req.method === 'PATCH') {
+			let body = '';
+			for await (const chunk of req) body += chunk;
+			siteName = JSON.parse(body).siteName.value;
+			res.statusCode = 204;
+			return res.end();
+		}
+		return res.end(
+			JSON.stringify({
+				siteName: { type: 'string', value: siteName },
+				uploadMaxSize: { type: 'number', value: 1024 ** 3 },
+				defaultUserStorageQuota: { type: 'number', value: 1024 ** 3 },
+				fileIdentifierLength: { type: 'number', value: 26 },
+				folderIdentifierLength: { type: 'number', value: 26 },
+				postProcessingConcurrency: { type: 'number', value: 2 }
+			})
+		);
+	}
 	if (path === '/api/media/fixture.bin') {
 		res.setHeader(
 			'Content-Type',

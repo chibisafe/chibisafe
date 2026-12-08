@@ -16,7 +16,7 @@ export const Route = createFileRoute('/_default/_dashboard/uploads')({
 		),
 	pendingComponent: UploadsPending,
 	errorComponent: LibraryRouteError,
-	head: () => ({ meta: [{ title: 'Files | chibisafe' }] }),
+	head: ({ match }) => ({ meta: [{ title: `Files | ${match.context.siteSettings.siteName}` }] }),
 	component: Page
 });
 
