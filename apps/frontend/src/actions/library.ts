@@ -115,11 +115,7 @@ export const mutateLibrary = createServerFn({ method: 'POST' })
 							case 'delete':
 								return protectedAPIServer.POST('/api/v1/files/bulk-delete', { body });
 							case 'regenerate':
-								return data.uuids.length === 1
-									? protectedAPIServer.POST('/api/v1/files/{uuid}/regenerate-thumbnail', {
-											params: { path: { uuid: data.uuids[0] } }
-										})
-									: protectedAPIServer.POST('/api/v1/files/bulk-regenerate-thumbnails', { body });
+								return protectedAPIServer.POST('/api/v1/files/bulk-regenerate-thumbnails', { body });
 							case 'quarantine':
 								return data.uuids.length === 1
 									? protectedAPIServer.POST('/api/v1/files/{uuid}/quarantine', {
@@ -221,12 +217,20 @@ export const mutateLibrary = createServerFn({ method: 'POST' })
 			if (data.operation === 'files' && data.action === 'regenerate') {
 				if (result.data && 'regenerated' in result.data) {
 					const { regenerated, failed, skipped } = result.data;
-					return {
-						ok: failed.length === 0,
-						message: `Thumbnails: ${regenerated.length} regenerated, ${skipped.length} skipped, ${failed.length} failed.`
-					};
+					if (data.uuids.length > 1) {
+						return {
+							ok: failed.length === 0,
+							message: `Thumbnails: ${regenerated.length} regenerated, ${skipped.length} skipped, ${failed.length} failed.`
+						};
+					}
+					const uuid = data.uuids[0];
+					if (regenerated.includes(uuid)) return { ok: true as const, message: 'Thumbnail regenerated.' };
+					if (failed.includes(uuid))
+						return { ok: false as const, message: 'Thumbnail generation failed. Try again.' };
+					if (skipped.includes(uuid))
+						return { ok: false as const, message: 'Thumbnail regeneration was skipped for this file.' };
 				}
-				return { ok: true as const, message: 'Thumbnail regenerated.' };
+				return { ok: false as const, message: THUMBNAIL_REGENERATION_UNCONFIRMED };
 			}
 			if (data.operation === 'membership' && result.data && 'results' in result.data) {
 				const failures = result.data.results.flatMap(target =>
