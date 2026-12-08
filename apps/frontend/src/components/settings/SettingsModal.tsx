@@ -6,7 +6,7 @@ import { PasskeySettings } from '@/components/settings/PasskeySettings';
 import { PasswordSettings } from '@/components/settings/PasswordSettings';
 import { SessionSettings } from '@/components/settings/SessionSettings';
 import { SettingsTabPanel } from '@/components/settings/SettingsTabPanel';
-import { StorageSettings } from '@/components/settings/StorageSettings';
+import { StatisticsSettings } from '@/components/settings/StatisticsSettings';
 import { TwoFactorSettings } from '@/components/settings/TwoFactorSettings';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -17,8 +17,8 @@ import { blurNSFWThumbnailsAtom, isUltrawideModeAtom, showFileDetailsAtom } from
 import type { SettingsSection } from '@/utils/account';
 import { useAtom } from 'jotai';
 import {
+	ChartColumnIcon,
 	FingerprintIcon,
-	HardDriveIcon,
 	KeyRoundIcon,
 	LockKeyholeIcon,
 	LogOutIcon,
@@ -37,7 +37,12 @@ const settingsSections = (siteName: string) =>
 			description: `Make ${siteName} feel at home in your browser.`,
 			icon: SettingsIcon
 		},
-		{ id: 'storage', label: 'Storage', description: 'The space your files use.', icon: HardDriveIcon },
+		{
+			id: 'statistics',
+			label: 'Statistics',
+			description: 'Storage, upload activity, and file types in your library, including quarantined files.',
+			icon: ChartColumnIcon
+		},
 		{
 			id: 'password',
 			label: 'Password',
@@ -222,7 +227,7 @@ function SettingsContent({
 							/>
 						</div>
 					)}
-					{id === 'storage' && <StorageSettings />}
+					{id === 'statistics' && <StatisticsSettings />}
 					{id === 'sessions' && <SessionSettings />}
 					{id === 'password' && (
 						<OwnAccountRequired feature="manage password sign-in">

@@ -8,7 +8,7 @@ import { Outlet, createFileRoute, redirect } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/_default/_dashboard')({
 	validateSearch: (search: Record<string, unknown>): { settings?: SettingsSection; admin?: AdminSection } => ({
-		settings: parseSettingsSection(search.settings),
+		settings: parseSettingsSection(search.settings) ?? (search.admin === 'statistics' ? 'statistics' : undefined),
 		admin: parseAdminSection(search.admin)
 	}),
 	beforeLoad: ({ location, context }) => {

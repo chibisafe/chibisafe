@@ -56,11 +56,19 @@ export function expiryMilliseconds(days: string): number | null {
 	return value * 86_400_000;
 }
 
-export type SettingsSection = 'site' | 'storage' | 'password' | 'api-keys' | 'connected-apps' | 'passkeys' | 'sessions';
+export type SettingsSection =
+	| 'site'
+	| 'statistics'
+	| 'password'
+	| 'api-keys'
+	| 'connected-apps'
+	| 'passkeys'
+	| 'sessions';
 
 export function parseSettingsSection(value: unknown): SettingsSection | undefined {
+	if (value === 'storage') return 'statistics';
 	return value === 'site' ||
-		value === 'storage' ||
+		value === 'statistics' ||
 		value === 'password' ||
 		value === 'api-keys' ||
 		value === 'connected-apps' ||

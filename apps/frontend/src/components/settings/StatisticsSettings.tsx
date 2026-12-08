@@ -1,4 +1,5 @@
 import { AccountFeedback } from '@/components/settings/AccountFeedback';
+import { StorageQuota } from '@/components/settings/StorageQuota';
 import { Button } from '@/components/ui/Button';
 import { ButtonGroup } from '@/components/ui/ButtonGroup';
 import { Select, SelectList, SelectOption, SelectTrigger } from '@/components/ui/Select';
@@ -43,7 +44,7 @@ const panel = 'rounded-xl bg-background/50 p-5 shadow-[inset_0_1px_0_#ffffff08,0
 export function StatisticsSettings() {
 	const viewer = useViewer();
 	const query = useQuery({
-		queryKey: ['admin', 'statistics', viewer?.uuid],
+		queryKey: ['account', 'statistics', viewer?.uuid],
 		queryFn: async ({ signal }) =>
 			requireSuccess(
 				await openAPIClient.GET('/api/v1/statistics', { params: { query: { topLimit: 5 } }, signal })
@@ -56,13 +57,7 @@ export function StatisticsSettings() {
 	});
 	return (
 		<div className="space-y-5">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<div className="space-y-1">
-					<p className="flex items-center gap-2 text-sm font-medium text-highlight">
-						<span className="size-1.5 rounded-full bg-accent" aria-hidden /> Your library
-					</p>
-					<p className="text-xs text-muted-foreground">Your files only, including quarantined files.</p>
-				</div>
+			<div className="flex justify-end">
 				<Button isDisabled={query.isFetching} onPress={() => void query.refetch()} className="min-h-11">
 					<RefreshCwIcon
 						aria-hidden
@@ -94,7 +89,7 @@ export function StatisticsOverview({ data }: { readonly data: LibraryStatistics 
 		<div className="space-y-5">
 			{summary.totalFiles === 0 && (
 				<p className="rounded-lg bg-accent/8 p-4 text-sm text-accent">
-					Your library is a blank canvas. Upload a file to start filling in these statistics.
+					No files in your library yet. Upload a file to see your statistics.
 				</p>
 			)}
 			<div className="grid grid-cols-2 gap-3">
@@ -111,6 +106,7 @@ export function StatisticsOverview({ data }: { readonly data: LibraryStatistics 
 					<p className="mt-2 text-xs text-muted-foreground">
 						Across {count(summary.totalFiles)} files in your current library
 					</p>
+					<StorageQuota used={summary.totalBytes} />
 				</div>
 				<Metric label="Files" value={count(summary.totalFiles)} icon={<FileIcon />} />
 				<Metric
