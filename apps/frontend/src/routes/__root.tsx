@@ -2,8 +2,9 @@ import { Providers } from '@/components/Providers';
 import { TailwindIndicator } from '@/components/TailwindIndicator';
 import { brandingQuery } from '@/lib/branding.functions';
 import { getPublicOrigin } from '@/lib/publicSharing.functions';
+import { publicSiteSettingsQuery } from '@/lib/publicSiteSettings.functions';
 import { NO_INDEX } from '@/utils/crawling';
-import { SITE_NAME, sharingMetadata, staticSharingImage } from '@/utils/sharingMetadata';
+import { sharingMetadata, siteSharingImage } from '@/utils/sharingMetadata';
 import { type QueryClient, useQuery } from '@tanstack/react-query';
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from '@tanstack/react-router';
 import { Toaster } from 'sonner';
@@ -11,21 +12,27 @@ import '@/styles/globals.css';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
 	beforeLoad: async ({ context }) => {
-		const [siteOrigin] = await Promise.all([
+		const [siteOrigin, siteSettings] = await Promise.all([
 			context.queryClient.ensureQueryData({
 				queryKey: ['site', 'origin'],
 				queryFn: () => getPublicOrigin(),
 				staleTime: Number.POSITIVE_INFINITY
 			}),
+			context.queryClient.fetchQuery(publicSiteSettingsQuery()),
 			context.queryClient.ensureQueryData(brandingQuery())
 		]);
-		return { siteOrigin };
+		return { siteOrigin, siteSettings };
 	},
 	head: ({ match }) => {
+		const {
+			siteOrigin,
+			siteSettings: { siteName, sharingImageVersion }
+		} = match.context;
 		const metadata = sharingMetadata({
-			title: SITE_NAME,
-			url: `${match.context.siteOrigin}/`,
-			image: staticSharingImage(match.context.siteOrigin)
+			siteName,
+			title: siteName,
+			url: `${siteOrigin}/`,
+			image: siteSharingImage(siteOrigin, siteName, sharingImageVersion)
 		});
 		return {
 			meta: [

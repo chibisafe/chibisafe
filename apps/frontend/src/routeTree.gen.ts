@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as DefaultRouteImport } from './routes/_default'
+import { Route as SiteDotwebmanifestRouteImport } from './routes/site[.]webmanifest'
 import { Route as DefaultIndexRouteImport } from './routes/_default.index'
 import { Route as DefaultDashboardRouteImport } from './routes/_default._dashboard'
 import { Route as DefaultStyleRouteImport } from './routes/_default.style'
@@ -18,6 +19,7 @@ import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as AuthLoginRouteImport } from './routes/auth.login'
 import { Route as AuthRegisterRouteImport } from './routes/auth.register'
 import { Route as BrandingImageRouteImport } from './routes/branding.$image'
+import { Route as OgSiteDotpngRouteImport } from './routes/og.site[.]png'
 import { Route as DefaultDashboardAccountRouteImport } from './routes/_default._dashboard.account'
 import { Route as DefaultDashboardDashboardRouteImport } from './routes/_default._dashboard.dashboard'
 import { Route as DefaultDashboardFoldersRouteImport } from './routes/_default._dashboard.folders'
@@ -48,6 +50,11 @@ const SplatRoute = SplatRouteImport.update({
 } as any)
 const DefaultRoute = DefaultRouteImport.update({
   id: '/_default',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SiteDotwebmanifestRoute = SiteDotwebmanifestRouteImport.update({
+  id: '/site.webmanifest',
+  path: '/site.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DefaultIndexRoute = DefaultIndexRouteImport.update({
@@ -82,6 +89,11 @@ const AuthRegisterRoute = AuthRegisterRouteImport.update({
 const BrandingImageRoute = BrandingImageRouteImport.update({
   id: '/branding/$image',
   path: '/branding/$image',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgSiteDotpngRoute = OgSiteDotpngRouteImport.update({
+  id: '/og/site.png',
+  path: '/og/site.png',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DefaultDashboardAccountRoute = DefaultDashboardAccountRouteImport.update({
@@ -214,11 +226,13 @@ const DefaultDashboardAdminUsersUuidRoute =
 export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/': typeof DefaultIndexRoute
+  '/site.webmanifest': typeof SiteDotwebmanifestRoute
   '/style': typeof DefaultStyleRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/branding/$image': typeof BrandingImageRoute
+  '/og/site.png': typeof OgSiteDotpngRoute
   '/account': typeof DefaultDashboardAccountRouteWithChildren
   '/dashboard': typeof DefaultDashboardDashboardRoute
   '/folders': typeof DefaultDashboardFoldersRouteWithChildren
@@ -244,12 +258,14 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/$': typeof SplatRoute
+  '/site.webmanifest': typeof SiteDotwebmanifestRoute
   '/': typeof DefaultIndexRoute
   '/style': typeof DefaultStyleRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/branding/$image': typeof BrandingImageRoute
+  '/og/site.png': typeof OgSiteDotpngRoute
   '/account': typeof DefaultDashboardAccountRouteWithChildren
   '/dashboard': typeof DefaultDashboardDashboardRoute
   '/folders': typeof DefaultDashboardFoldersRouteWithChildren
@@ -277,12 +293,14 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/$': typeof SplatRoute
   '/_default': typeof DefaultRouteWithChildren
+  '/site.webmanifest': typeof SiteDotwebmanifestRoute
   '/_default/_dashboard': typeof DefaultDashboardRouteWithChildren
   '/_default/style': typeof DefaultStyleRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/branding/$image': typeof BrandingImageRoute
+  '/og/site.png': typeof OgSiteDotpngRoute
   '/_default/': typeof DefaultIndexRoute
   '/_default/_dashboard/account': typeof DefaultDashboardAccountRouteWithChildren
   '/_default/_dashboard/dashboard': typeof DefaultDashboardDashboardRoute
@@ -312,11 +330,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/$'
     | '/'
+    | '/site.webmanifest'
     | '/style'
     | '/api/$'
     | '/auth/login'
     | '/auth/register'
     | '/branding/$image'
+    | '/og/site.png'
     | '/account'
     | '/dashboard'
     | '/folders'
@@ -342,12 +362,14 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$'
+    | '/site.webmanifest'
     | '/'
     | '/style'
     | '/api/$'
     | '/auth/login'
     | '/auth/register'
     | '/branding/$image'
+    | '/og/site.png'
     | '/account'
     | '/dashboard'
     | '/folders'
@@ -374,12 +396,14 @@ export interface FileRouteTypes {
     | '__root__'
     | '/$'
     | '/_default'
+    | '/site.webmanifest'
     | '/_default/_dashboard'
     | '/_default/style'
     | '/api/$'
     | '/auth/login'
     | '/auth/register'
     | '/branding/$image'
+    | '/og/site.png'
     | '/_default/'
     | '/_default/_dashboard/account'
     | '/_default/_dashboard/dashboard'
@@ -408,10 +432,12 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   DefaultRoute: typeof DefaultRouteWithChildren
+  SiteDotwebmanifestRoute: typeof SiteDotwebmanifestRoute
   ApiSplatRoute: typeof ApiSplatRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
   BrandingImageRoute: typeof BrandingImageRoute
+  OgSiteDotpngRoute: typeof OgSiteDotpngRoute
   OgShareSplatRoute: typeof OgShareSplatRoute
   OgVideoSplatRoute: typeof OgVideoSplatRoute
 }
@@ -430,6 +456,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof DefaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/site.webmanifest': {
+      id: '/site.webmanifest'
+      path: '/site.webmanifest'
+      fullPath: '/site.webmanifest'
+      preLoaderRoute: typeof SiteDotwebmanifestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_default/': {
@@ -479,6 +512,13 @@ declare module '@tanstack/react-router' {
       path: '/branding/$image'
       fullPath: '/branding/$image'
       preLoaderRoute: typeof BrandingImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/site.png': {
+      id: '/og/site.png'
+      path: '/og/site.png'
+      fullPath: '/og/site.png'
+      preLoaderRoute: typeof OgSiteDotpngRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_default/_dashboard/account': {
@@ -762,10 +802,12 @@ const DefaultRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   DefaultRoute: DefaultRouteWithChildren,
+  SiteDotwebmanifestRoute: SiteDotwebmanifestRoute,
   ApiSplatRoute: ApiSplatRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthRegisterRoute: AuthRegisterRoute,
   BrandingImageRoute: BrandingImageRoute,
+  OgSiteDotpngRoute: OgSiteDotpngRoute,
   OgShareSplatRoute: OgShareSplatRoute,
   OgVideoSplatRoute: OgVideoSplatRoute,
 }

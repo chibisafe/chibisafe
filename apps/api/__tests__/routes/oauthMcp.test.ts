@@ -16,6 +16,7 @@ const directory = mkdtempSync(join(tmpdir(), 'files-oauth-mcp-'));
 const origin = 'http://localhost:3001';
 const resource = `${origin}/api/mcp`;
 const callback = 'https://client.example/callback';
+const siteName = 'change-me';
 const previousDatabase = process.env.DATABASE_FILE;
 const previousOrigin = process.env.PUBLIC_ORIGIN;
 let app: Awaited<ReturnType<(typeof import('@/app.ts'))['buildApp']>>;
@@ -149,6 +150,10 @@ beforeAll(async () => {
 	({ db } = await import('@/db/db.ts'));
 	migrate(db, { migrationsFolder: fileURLToPath(new URL('../../drizzle', import.meta.url)) });
 	const { users } = await import('@/db/schema/users.ts');
+	const { settings } = await import('@/db/schema/settings.ts');
+	db.insert(settings)
+		.values({ key: 'siteName', value: { type: 'string', value: siteName, public: true } })
+		.run();
 	const { files, fileMetadata } = await import('@/db/schema/files.ts');
 	const { assignAppRoleToUser, ensureAdminAppRole } = await import('@/services/role.ts');
 	owner = db
@@ -224,6 +229,7 @@ test('unauthenticated MCP challenges point to usable OAuth and resource metadata
 			resource,
 			authorization_servers: [origin],
 			bearer_methods_supported: ['header'],
+			resource_name: siteName,
 		});
 	}
 	const metadata = (await app.inject({ method: 'GET', url: '/.well-known/oauth-authorization-server' })).json();
@@ -266,6 +272,7 @@ test('form PKCE exchange issues usable tokens and durable storage contains hashe
 		headers: { cookie: ownerCookie },
 	});
 	expect(page.body).toContain('&lt;script&gt;');
+	expect(page.body).toContain(`<title>Connect to ${siteName}</title>`);
 	expect(page.body).not.toContain('<script>alert');
 	const connection = await connect(['files:read']);
 	expect(connection.token_type).toBe('Bearer');

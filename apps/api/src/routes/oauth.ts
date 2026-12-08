@@ -26,6 +26,7 @@ import {
 import { getSessionByToken } from '@/services/session.ts';
 import { AUDIT_ACTIONS, recordAuditLog } from '@/util/auditLogs.ts';
 import { SESSION_COOKIE_NAME } from '@/util/cookie.ts';
+import { getSiteName } from '@/util/settings.ts';
 
 const boundedString = z.string().min(1).max(2_048);
 const scopeSchema = z.string().max(2_048).default('files:read folders:read tags:read');
@@ -75,7 +76,7 @@ const connectionErrorSchema = z.union([oauthErrorSchema, z.object({ message: z.s
 
 function browserSession(request: FastifyRequest) {
 	if (request.headers.authorization || request.headers['x-api-key'])
-		throw new OAuthError('invalid_request', 'Use a Files browser session.', 401);
+		throw new OAuthError('invalid_request', 'Use a browser session.', 401);
 	const session = getSessionByToken(request.cookies[SESSION_COOKIE_NAME] ?? '');
 	if (session?.impersonated_by)
 		throw new OAuthError('access_denied', 'Return to your own account before connecting apps.', 403);
@@ -137,7 +138,7 @@ const resourceMetadata = async () => ({
 	authorization_servers: [oauthUrls().issuer],
 	scopes_supported: Object.keys(MCP_SCOPES),
 	bearer_methods_supported: ['header'],
-	resource_name: 'Files',
+	resource_name: await getSiteName(),
 });
 
 const route: FastifyPluginAsync = async (app) => {
@@ -259,7 +260,14 @@ const route: FastifyPluginAsync = async (app) => {
 		});
 		return html(
 			reply,
-			consentPage({ nonce, clientName: client.name, callback: input.redirect_uri, username: user.username, scopes }),
+			consentPage({
+				siteName: await getSiteName(),
+				nonce,
+				clientName: client.name,
+				callback: input.redirect_uri,
+				username: user.username,
+				scopes,
+			}),
 			input.redirect_uri,
 		);
 	});
@@ -321,7 +329,10 @@ const route: FastifyPluginAsync = async (app) => {
 		const session = browserSession(request);
 		if (!session)
 			return reply.status(401).send({ message: 'Sign in via POST /api/v1/auth/login and retry this request.' });
-		return html(reply, connectionsPage(listOAuthConnections(session.user_id), connectionNonce(request)));
+		return html(
+			reply,
+			connectionsPage(listOAuthConnections(session.user_id), connectionNonce(request), await getSiteName()),
+		);
 	});
 	app.post('/api/oauth/connections/revoke', { bodyLimit: 4_096, schema: { hide: true } }, async (request, reply) => {
 		revokeBrowserConnection(request);

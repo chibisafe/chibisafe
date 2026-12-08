@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { loadPublicFolder } from '@/lib/publicSharing.server';
+import { loadPublicSiteSettings } from '@/lib/publicSiteSettings.server';
 import { renderSharingCard } from '@/utils/sharingCard.server';
 import { loadSharingFonts } from '@/utils/sharingCardFonts.server';
 import { fetchSharingCover, sharingCoverURLs } from '@/utils/sharingCover.server';
@@ -33,7 +34,7 @@ function deleteCard(key: string) {
 	cards.delete(key);
 }
 
-async function albumCard(folder: PublicFolder): Promise<CachedCard | undefined> {
+function albumCard(folder: PublicFolder, siteName: string) {
 	const mediaBase = new URL(
 		`${(import.meta.env.VITE_BASE_API_URL || '/api/media').replace(/\/$/, '')}/`,
 		process.env.BASE_API_URL
@@ -42,20 +43,43 @@ async function albumCard(folder: PublicFolder): Promise<CachedCard | undefined> 
 		throw new Error('Invalid sharing media origin');
 	const urls = sharingCoverURLs(folder, mediaBase);
 	const isNSFW = Boolean(folder.isNSFW || folder.coverImage?.isNSFW);
-	const key = createHash('sha256')
-		.update(
-			JSON.stringify([
-				2,
-				folder.name,
-				folder.filesCount,
-				isNSFW,
-				folder.updatedAt,
-				folder.coverImage?.uuid,
-				folder.coverImage?.fileMetadata?.hash,
-				urls.map(url => url.href)
-			])
-		)
-		.digest('hex');
+	const key = cardKey([
+		'album',
+		siteName,
+		folder.name,
+		folder.filesCount,
+		isNSFW,
+		folder.updatedAt,
+		folder.coverImage?.uuid,
+		folder.coverImage?.fileMetadata?.hash,
+		urls.map(url => url.href)
+	]);
+	return getCard(key, async () => {
+		const [cover, loadedFonts] = await Promise.all([
+			fetchSharingCover(urls, AbortSignal.timeout(5_000)),
+			getFonts()
+		]);
+		const card = {
+			kind: 'album' as const,
+			name: Array.from(folder.name).slice(0, 512).join(''),
+			filesCount: folder.filesCount,
+			isNSFW
+		};
+		try {
+			return await renderSharingCard({ ...card, cover }, loadedFonts, siteName);
+		} catch (error) {
+			if (!cover) throw error;
+			// A corrupt, oversized, or unsupported source still produces the named no-cover card.
+			return renderSharingCard(card, loadedFonts, siteName);
+		}
+	});
+}
+
+function cardKey(values: readonly unknown[]) {
+	return createHash('sha256').update(JSON.stringify(values)).digest('hex');
+}
+
+async function getCard(key: string, render: () => Promise<Buffer>): Promise<CachedCard | undefined> {
 	const cached = cards.get(key);
 	if (cached && cached.expires > Date.now()) {
 		cards.delete(key);
@@ -68,24 +92,7 @@ async function albumCard(folder: PublicFolder): Promise<CachedCard | undefined> 
 	// Bound image decoding/rendering memory; do not grow an unbounded request queue.
 	if (pending.size >= 2) return undefined;
 	const job = (async () => {
-		const [cover, loadedFonts] = await Promise.all([
-			fetchSharingCover(urls, AbortSignal.timeout(5_000)),
-			getFonts()
-		]);
-		const card = {
-			kind: 'album' as const,
-			name: Array.from(folder.name).slice(0, 512).join(''),
-			filesCount: folder.filesCount,
-			isNSFW
-		};
-		let body: Buffer;
-		try {
-			body = await renderSharingCard({ ...card, cover }, loadedFonts);
-		} catch (error) {
-			if (!cover) throw error;
-			// A corrupt, oversized, or unsupported source still produces the named no-cover card.
-			body = await renderSharingCard(card, loadedFonts);
-		}
+		const body = await render();
 		const result = {
 			body,
 			etag: `"${createHash('sha256').update(body).digest('hex')}"`,
@@ -107,27 +114,45 @@ async function albumCard(folder: PublicFolder): Promise<CachedCard | undefined> 
 	}
 }
 
-export async function sharingCardResponse(request: Request): Promise<Response> {
-	const identifier = /^\/og\/share\/([A-Za-z0-9_-]{1,128})\.png$/.exec(new URL(request.url).pathname)?.[1];
-	const errorResponse = (status: number, message: string) =>
-		new Response(request.method === 'HEAD' ? null : message, {
-			status,
-			headers: {
-				'Cache-Control': 'private, no-store',
-				'Content-Type': 'text/plain; charset=utf-8',
-				...(status === 503 ? { 'Retry-After': '2' } : {})
-			}
-		});
-	if (!identifier) return errorResponse(404, 'Shared album unavailable.');
-	try {
-		// Always check expiry/revocation and current warning flags before consulting the image cache or ETag.
-		const folder = await loadPublicFolder(
-			identifier,
-			AbortSignal.any([request.signal, AbortSignal.timeout(5_000)])
+function errorResponse(request: Request, status: number, message: string) {
+	return new Response(request.method === 'HEAD' ? null : message, {
+		status,
+		headers: {
+			'Cache-Control': 'private, no-store',
+			'Content-Type': 'text/plain; charset=utf-8',
+			...(status === 503 ? { 'Retry-After': '2' } : {})
+		}
+	});
+}
+
+export function siteSharingCardResponse(request: Request) {
+	return imageResponse(request, async () => {
+		const { siteName } = await loadPublicSiteSettings(request.signal);
+		return getCard(cardKey(['site', siteName]), async () =>
+			renderSharingCard({ kind: 'site' }, await getFonts(), siteName)
 		);
-		if (!folder) return errorResponse(404, 'Shared album unavailable.');
-		const card = await albumCard(folder);
-		if (!card) return errorResponse(503, 'Sharing image temporarily unavailable.');
+	});
+}
+
+export function sharingCardResponse(request: Request) {
+	const identifier = /^\/og\/share\/([A-Za-z0-9_-]{1,128})\.png$/.exec(new URL(request.url).pathname)?.[1];
+	if (!identifier) return errorResponse(request, 404, 'Shared album unavailable.');
+	return imageResponse(request, async () => {
+		// Always check expiry/revocation and current warning flags before consulting the image cache or ETag.
+		const signal = AbortSignal.any([request.signal, AbortSignal.timeout(5_000)]);
+		const [folder, { siteName }] = await Promise.all([
+			loadPublicFolder(identifier, signal),
+			loadPublicSiteSettings(signal)
+		]);
+		return folder ? albumCard(folder, siteName) : null;
+	});
+}
+
+async function imageResponse(request: Request, load: () => Promise<CachedCard | null | undefined>): Promise<Response> {
+	try {
+		const card = await load();
+		if (card === null) return errorResponse(request, 404, 'Shared album unavailable.');
+		if (!card) return errorResponse(request, 503, 'Sharing image temporarily unavailable.');
 		const headers = {
 			'Content-Type': 'image/png',
 			'Cache-Control': 'public, no-cache, must-revalidate',
@@ -144,6 +169,6 @@ export async function sharingCardResponse(request: Request): Promise<Response> {
 		});
 	} catch (error) {
 		console.error('Unable to generate sharing image', error);
-		return errorResponse(503, 'Sharing image temporarily unavailable.');
+		return errorResponse(request, 503, 'Sharing image temporarily unavailable.');
 	}
 }

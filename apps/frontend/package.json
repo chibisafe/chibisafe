@@ -10,8 +10,7 @@
 	},
 	"scripts": {
 		"dev": "vite dev --host 0.0.0.0 --port 24424",
-		"build": "pnpm run build:sharing-assets && vite build",
-		"build:sharing-assets": "node --import=tsx scripts/generate-sharing-assets.ts",
+		"build": "vite build",
 		"preview:sharing-cards": "node --import=tsx scripts/preview-sharing-cards.ts",
 		"start": "node --env-file-if-exists=.env .output/server/index.mjs",
 		"test": "node --import=tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\" \"tests/*.test.mjs\"",

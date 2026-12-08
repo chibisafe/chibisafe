@@ -16,7 +16,7 @@ export const Route = createFileRoute('/_default/_dashboard/admin/bans')({
 		if (location.pathname.replace(/\/$/, '') !== '/admin/bans') return;
 		return prepareRouteQuery(context.queryClient, bansQueryOptions(context.viewer!.uuid), location.href);
 	},
-	head: () => ({ meta: [{ title: 'IP Bans | chibisafe' }] }),
+	head: ({ match }) => ({ meta: [{ title: `IP Bans | ${match.context.siteSettings.siteName}` }] }),
 	component: Page
 });
 

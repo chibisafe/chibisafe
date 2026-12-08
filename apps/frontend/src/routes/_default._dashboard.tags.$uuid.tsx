@@ -30,7 +30,9 @@ export const Route = createFileRoute('/_default/_dashboard/tags/$uuid')({
 		]);
 		return context.queryClient.getQueryData(tagQueryOptions(context.viewer!.uuid, params.uuid).queryKey);
 	},
-	head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? 'Tag'} | chibisafe` }] }),
+	head: ({ loaderData, match }) => ({
+		meta: [{ title: `${loaderData?.name ?? 'Tag'} | ${match.context.siteSettings.siteName}` }]
+	}),
 	component: Page
 });
 
@@ -39,7 +41,7 @@ function Page() {
 	const viewer = useViewer();
 	const query = useQuery(tagQueryOptions(viewer!.uuid, uuid));
 	const tagData = query.data;
-	useDocumentTitle(`${tagData?.name ?? 'Tag'} | chibisafe`);
+	useDocumentTitle(tagData?.name ?? 'Tag');
 
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	return (

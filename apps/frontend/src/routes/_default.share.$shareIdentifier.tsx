@@ -24,11 +24,16 @@ export const Route = createFileRoute('/_default/share/$shareIdentifier')({
 	},
 	head: ({ loaderData: folder, match, params }) => {
 		if (!folder) return { meta: [{ name: 'robots', content: 'noindex, nofollow' }] };
+		const {
+			siteOrigin,
+			siteSettings: { siteName, sharingImageVersion }
+		} = match.context;
 		const metadata = sharingMetadata({
-			title: `${folder.isNSFW ? '[nsfw] ' : ''}${folder.name} | chibisafe`,
-			description: folder.description?.trim() || 'Browse files in this shared chibisafe folder.',
-			url: new URL(`/share/${encodeURIComponent(params.shareIdentifier)}`, match.context.siteOrigin).href,
-			image: folderSharingImage(folder, params.shareIdentifier, match.context.siteOrigin)
+			siteName,
+			title: `${folder.isNSFW ? '[nsfw] ' : ''}${folder.name} | ${siteName}`,
+			description: folder.description?.trim() || `Browse files in this shared ${siteName} folder.`,
+			url: new URL(`/share/${encodeURIComponent(params.shareIdentifier)}`, siteOrigin).href,
+			image: folderSharingImage(folder, params.shareIdentifier, siteOrigin, sharingImageVersion)
 		});
 		return { ...metadata, meta: [...metadata.meta, { name: 'robots', content: PUBLIC_INDEX }] };
 	},

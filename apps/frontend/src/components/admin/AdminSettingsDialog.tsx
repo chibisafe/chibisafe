@@ -9,6 +9,7 @@ import { RolesTable } from '@/components/tables/RolesTable';
 import { SettingsForm } from '@/components/tables/SettingsForm';
 import { Button } from '@/components/ui/Button';
 import { ModalContent } from '@/components/ui/Modal';
+import { useSiteName } from '@/hooks/useSiteName';
 import { useViewer } from '@/hooks/useViewer';
 import { openAPIClient } from '@/lib/openAPIClient';
 import { adminSettingsSectionAtom } from '@/store/adminSettings';
@@ -26,28 +27,29 @@ import { useEffect, useRef } from 'react';
 import { Tab, TabList, Tabs } from 'react-aria-components';
 import { useMediaQuery } from 'usehooks-ts';
 
-const sections = [
-	{ id: 'settings', label: 'Settings', description: 'Configure your chibisafe instance.', icon: SettingsIcon },
-	{ id: 'roles', label: 'Roles', description: 'Manage permissions and storage quotas.', icon: ShieldIcon },
-	{
-		id: 'audits',
-		label: 'Audit log',
-		description: 'Account, access, and instance activity. All times are UTC.',
-		icon: HistoryIcon
-	},
-	{
-		id: 'statistics',
-		label: 'Statistics',
-		description: 'A closer look at your personal file library.',
-		icon: ChartColumnIcon
-	},
-	{
-		id: 'impersonation',
-		label: 'Impersonation',
-		description: 'Use a user’s account to investigate their experience.',
-		icon: UserRoundCogIcon
-	}
-] as const;
+const adminSettingsSections = (siteName: string) =>
+	[
+		{ id: 'settings', label: 'Settings', description: `Configure ${siteName}.`, icon: SettingsIcon },
+		{ id: 'roles', label: 'Roles', description: 'Manage permissions and storage quotas.', icon: ShieldIcon },
+		{
+			id: 'audits',
+			label: 'Audit log',
+			description: 'Account, access, and instance activity. All times are UTC.',
+			icon: HistoryIcon
+		},
+		{
+			id: 'statistics',
+			label: 'Statistics',
+			description: 'A closer look at your personal file library.',
+			icon: ChartColumnIcon
+		},
+		{
+			id: 'impersonation',
+			label: 'Impersonation',
+			description: 'Use a user’s account to investigate their experience.',
+			icon: UserRoundCogIcon
+		}
+	] as const;
 
 export function AdminSettingsDialog() {
 	const location = useLocation();
@@ -55,6 +57,7 @@ export function AdminSettingsDialog() {
 	const admin = parseAdminSection(location.search.admin);
 	const [selectedSection, setSelectedSection] = useAtom(adminSettingsSectionAtom);
 	const viewer = useViewer();
+	const sections = adminSettingsSections(useSiteName());
 	const visibleSections = sections.filter(section => canOpenAdminSection(viewer, section.id));
 	const navigate = useNavigate();
 	const desktop = useMediaQuery('(min-width: 640px)', { initializeWithValue: false });
@@ -123,7 +126,9 @@ export function AdminSettingsDialog() {
 									<h3 className="text-balance text-2xl font-semibold tracking-tight text-highlight">
 										{label}
 									</h3>
-									<p className="mt-2 text-pretty text-sm text-muted-foreground">{description}</p>
+									<p className="mt-2 text-pretty wrap-anywhere text-sm text-muted-foreground">
+										{description}
+									</p>
 								</div>
 								{id === 'roles' && <CreateRoleDialog />}
 							</header>

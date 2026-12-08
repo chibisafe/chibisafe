@@ -1,7 +1,8 @@
+import { loadPublicSiteSettings } from '@/lib/publicSiteSettings.server';
 import { FACEBOOK_PREVIEW_CRAWLERS } from '@/utils/crawling';
 import { publicVideoFilename } from '@/utils/publicMedia';
 import { fetchSharingCover } from '@/utils/sharingCover.server';
-import { SITE_NAME, sharingMetadata } from '@/utils/sharingMetadata';
+import { sharingMetadata } from '@/utils/sharingMetadata';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const facebookCrawler = new RegExp(FACEBOOK_PREVIEW_CRAWLERS.join('|'), 'i');
@@ -58,8 +59,10 @@ export async function videoSharingResponse(request: Request): Promise<Response |
 	if (request.method === 'HEAD') return new Response(null, { headers });
 
 	const canonical = new URL(url.pathname, url.origin).href;
-	const description = `Watch this video on ${SITE_NAME}.`;
+	const { siteName } = await loadPublicSiteSettings(request.signal);
+	const description = `Watch this video on ${siteName}.`;
 	const { meta, links } = sharingMetadata({
+		siteName,
 		title: filename,
 		description,
 		url: canonical,

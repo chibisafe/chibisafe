@@ -108,7 +108,7 @@ function SensitiveBadge({ overCover = false }: { overCover?: boolean }) {
 	);
 }
 
-function SiteLayout({ logo }: { logo: string }) {
+function SiteLayout({ logo, siteName }: { logo: string; siteName: string }) {
 	return (
 		<Box
 			style={{
@@ -121,7 +121,23 @@ function SiteLayout({ logo }: { logo: string }) {
 			}}
 		>
 			<img src={logo} width={220} height={230} alt="" />
-			<Box style={{ fontSize: 82, fontWeight: 600, letterSpacing: -4, marginTop: 28 }}>chibisafe</Box>
+			<Box
+				style={{
+					display: 'block',
+					width: 1080,
+					fontSize: 82,
+					fontWeight: 600,
+					letterSpacing: -4,
+					lineHeight: 1.08,
+					marginTop: 28,
+					textAlign: 'center',
+					lineClamp: 2,
+					textOverflow: 'ellipsis',
+					wordBreak: 'break-word'
+				}}
+			>
+				{siteName}
+			</Box>
 			<Box style={{ fontSize: 22, letterSpacing: 8, color: '#a5afc0', marginTop: 18 }}>
 				YOUR FILES, YOUR SPACE
 			</Box>
@@ -129,7 +145,15 @@ function SiteLayout({ logo }: { logo: string }) {
 	);
 }
 
-function AlbumLayout({ card, cover }: { card: Extract<SharingCard, { kind: 'album' }>; cover?: string }) {
+function AlbumLayout({
+	card,
+	cover,
+	siteName
+}: {
+	card: Extract<SharingCard, { kind: 'album' }>;
+	cover?: string;
+	siteName: string;
+}) {
 	const split = Boolean(cover);
 	const count = `${new Intl.NumberFormat('en-US').format(card.filesCount)} ${card.filesCount === 1 ? 'file' : 'files'}`;
 	return (
@@ -199,27 +223,33 @@ function AlbumLayout({ card, cover }: { card: Extract<SharingCard, { kind: 'albu
 			</Box>
 			<Box
 				style={{
+					display: 'block',
 					position: 'absolute',
 					left: split ? 600 : 55,
 					bottom: 42,
+					width: split ? 540 : 1090,
 					fontSize: 25,
 					fontWeight: 600,
 					letterSpacing: -1,
-					color: '#8d99aa'
+					color: '#8d99aa',
+					lineClamp: 1,
+					textOverflow: 'ellipsis',
+					wordBreak: 'break-word'
 				}}
 			>
-				chibisafe
+				{siteName}
 			</Box>
 		</Box>
 	);
 }
 
 /** Returns only a flattened PNG. Sensitive source bytes never leave the rendering pipeline. */
-export async function renderSharingCard(card: SharingCard, fonts: Font[]): Promise<Buffer> {
+export async function renderSharingCard(card: SharingCard, fonts: Font[], siteName: string): Promise<Buffer> {
 	const backgroundKind = card.kind === 'album' && card.cover ? 'album-cover' : card.kind;
 	if (!backgrounds.has(backgroundKind))
 		backgrounds.set(backgroundKind, sharp(atmosphericBackground(backgroundKind)).png().toBuffer().then(imageData));
 	const background = await backgrounds.get(backgroundKind)!;
+	const displayName = Array.from(siteName).slice(0, 512).join('');
 	let cover: string | undefined;
 	if (card.kind === 'album' && card.cover) {
 		let image = sharp(card.cover, { limitInputPixels: 16_000_000, animated: false })
@@ -248,7 +278,11 @@ export async function renderSharingCard(card: SharingCard, fonts: Font[]): Promi
 			}}
 		>
 			<img src={background} width={1200} height={630} alt="" style={{ position: 'absolute', left: 0, top: 0 }} />
-			{card.kind === 'site' ? <SiteLayout logo={await logo} /> : <AlbumLayout card={card} cover={cover} />}
+			{card.kind === 'site' ? (
+				<SiteLayout logo={await logo} siteName={displayName} />
+			) : (
+				<AlbumLayout card={card} cover={cover} siteName={displayName} />
+			)}
 			<Box
 				style={{
 					position: 'absolute',

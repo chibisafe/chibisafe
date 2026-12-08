@@ -14,7 +14,7 @@ import { createFileRoute } from '@tanstack/react-router';
 export const Route = createFileRoute('/_default/_dashboard/admin/bans/$uuid')({
 	loader: ({ params, context, location }) =>
 		prepareRouteQuery(context.queryClient, banFilesQueryOptions(context.viewer!.uuid, params.uuid), location.href),
-	head: () => ({ meta: [{ title: 'IP files | chibisafe' }] }),
+	head: ({ match }) => ({ meta: [{ title: `IP files | ${match.context.siteSettings.siteName}` }] }),
 	component: Page
 });
 
@@ -23,7 +23,7 @@ function Page() {
 	const viewer = useViewer();
 	const query = useQuery(banFilesQueryOptions(viewer!.uuid, uuid));
 	const { ipBanData, files: data } = query.data ?? {};
-	useDocumentTitle(`${ipBanData?.ip ?? 'IP'} files | chibisafe`);
+	useDocumentTitle(`${ipBanData?.ip ?? 'IP'} files`);
 
 	return (
 		<>

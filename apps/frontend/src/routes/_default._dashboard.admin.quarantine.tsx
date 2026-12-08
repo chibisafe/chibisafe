@@ -7,7 +7,7 @@ export const Route = createFileRoute('/_default/_dashboard/admin/quarantine')({
 		...parseGallerySearch(search),
 		ip: typeof search.ip === 'string' ? search.ip.trim().slice(0, 100) || undefined : undefined
 	}),
-	head: () => ({ meta: [{ title: 'Quarantined files | chibisafe' }] }),
+	head: ({ match }) => ({ meta: [{ title: `Quarantined files | ${match.context.siteSettings.siteName}` }] }),
 	component: Page
 });
 function Page() {

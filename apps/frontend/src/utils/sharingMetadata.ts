@@ -1,26 +1,27 @@
 import type { paths } from '@/utils/openapiSchema';
 
-export const SITE_NAME = 'chibisafe';
-export const SITE_DESCRIPTION =
-	'Your files, in a place of your own. Upload, organize, and share with chibisafe, an open-source, self-hosted file vault.';
-
 export type PublicFolder =
 	paths['/api/v1/folders/public/{shareIdentifier}']['get']['responses'][200]['content']['application/json'];
 type SharingImage = { url: string; type: string; alt: string; width?: number; height?: number };
 
-export function staticSharingImage(origin: string): SharingImage {
+export function siteSharingImage(origin: string, siteName: string, version: string): SharingImage {
 	return {
-		url: new URL('/og/site.png?v=2', origin).href,
+		url: new URL(`/og/site.png?v=${version}`, origin).href,
 		width: 1200,
 		height: 630,
 		type: 'image/png',
-		alt: 'chibisafe: your files, your space'
+		alt: `${siteName}: your files, your space`
 	};
 }
 
-export function folderSharingImage(folder: PublicFolder, shareIdentifier: string, origin: string): SharingImage {
+export function folderSharingImage(
+	folder: PublicFolder,
+	shareIdentifier: string,
+	origin: string,
+	version: string
+): SharingImage {
 	return {
-		url: new URL(`/og/share/${encodeURIComponent(shareIdentifier)}.png?v=2`, origin).href,
+		url: new URL(`/og/share/${encodeURIComponent(shareIdentifier)}.png?v=${version}`, origin).href,
 		width: 1200,
 		height: 630,
 		type: 'image/png',
@@ -29,18 +30,19 @@ export function folderSharingImage(folder: PublicFolder, shareIdentifier: string
 }
 
 export function sharingMetadata({
+	siteName,
 	title,
-	description = SITE_DESCRIPTION,
+	description = `Your files, in a place of your own. Upload, organize, and share with ${siteName}, an open-source, self-hosted file vault.`,
 	url,
 	image
-}: { title: string; description?: string; url: string; image: SharingImage }) {
+}: { siteName: string; title: string; description?: string; url: string; image: SharingImage }) {
 	return {
 		meta: [
 			{ title },
 			{ name: 'description', content: description },
 			{ property: 'og:type', content: 'website' },
 			{ property: 'og:locale', content: 'en_US' },
-			{ property: 'og:site_name', content: SITE_NAME },
+			{ property: 'og:site_name', content: siteName },
 			{ property: 'og:title', content: title },
 			{ property: 'og:description', content: description },
 			{ property: 'og:url', content: url },

@@ -31,7 +31,7 @@ export const Route = createFileRoute('/_default/_dashboard/admin/users')({
 		if (location.pathname.replace(/\/$/, '') !== '/admin/users' || deps.section === 'invites') return;
 		return prepareRouteQuery(context.queryClient, usersQueryOptions(context.viewer!.uuid), location.href);
 	},
-	head: () => ({ meta: [{ title: 'Users | chibisafe' }] }),
+	head: ({ match }) => ({ meta: [{ title: `Users | ${match.context.siteSettings.siteName}` }] }),
 	component: Page
 });
 

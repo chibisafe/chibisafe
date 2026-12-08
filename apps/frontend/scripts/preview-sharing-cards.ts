@@ -31,7 +31,7 @@ const scenarios: { filename: string; card: SharingCard }[] = [
 
 const previews: Buffer[] = [];
 for (const { filename, card } of scenarios) {
-	const png = await renderSharingCard(card, fonts);
+	const png = await renderSharingCard(card, fonts, 'chibisafe');
 	await writeFile(new URL(`${filename}.png`, destination), png);
 	if (previews.length < 4) previews.push(await sharp(png).resize(720, 378).toBuffer());
 	console.log(`${filename}: ${png.byteLength} bytes`);

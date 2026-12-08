@@ -4,6 +4,7 @@ import { Panel } from '@/components/Panel';
 import { SidebarTools } from '@/components/SidebarTools';
 import { SiteLogo } from '@/components/SiteLogo';
 import { Button } from '@/components/ui/Button';
+import { useSiteName } from '@/hooks/useSiteName';
 import { useViewer } from '@/hooks/useViewer';
 import { adminSettingsSectionAtom } from '@/store/adminSettings';
 import { canOpenAdminPage, canOpenAdminSection } from '@/utils/adminAccess';
@@ -50,6 +51,7 @@ const sections = [
 export const Sidebar = ({ onNavigate }: { readonly onNavigate?: () => void }) => {
 	const setAdminSection = useSetAtom(adminSettingsSectionAtom);
 	const viewer = useViewer();
+	const siteName = useSiteName();
 	const visibleSections = sections
 		.map(section => ({
 			...section,
@@ -69,7 +71,7 @@ export const Sidebar = ({ onNavigate }: { readonly onNavigate?: () => void }) =>
 				className="flex h-[82px] w-full items-center justify-center rounded-lg outline-accent focus-visible:outline-2 focus-visible:outline-offset-2 md:mt-7"
 			>
 				<SiteLogo className="h-full w-auto" />
-				<span className="sr-only">chibisafe home</span>
+				<span className="sr-only">{siteName} home</span>
 			</Link>
 			{visibleSections.map(section => (
 				<Panel key={section.title} title={section.title} className="overflow-hidden rounded-[inherit] p-0">

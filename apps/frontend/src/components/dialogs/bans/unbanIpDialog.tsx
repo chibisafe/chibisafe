@@ -2,12 +2,14 @@
 
 import { unbanIp } from '@/actions/unbanIp';
 import { DialogContainer } from '@/components/DialogContainer';
+import { useSiteName } from '@/hooks/useSiteName';
 import { openDialogAtom } from '@/store/openDialog';
 import { initialState, isSuccess } from '@/utils/actions';
 import { useAtom } from 'jotai';
 import { useActionState, useEffect } from 'react';
 
 export const UnbanIpDialog = ({ uuid }: { uuid: string }) => {
+	const siteName = useSiteName();
 	const [openDialog, setOpenDialog] = useAtom(openDialogAtom);
 	const [state, formAction, isPending] = useActionState(unbanIp, initialState);
 
@@ -24,7 +26,7 @@ export const UnbanIpDialog = ({ uuid }: { uuid: string }) => {
 	return (
 		<DialogContainer
 			title="Unban IP"
-			description="This will let the affected IP interact with chibisafe services again. Are you sure?"
+			description={`This will let the affected IP access ${siteName} again. Are you sure?`}
 			isOpen={openDialog === 'unban-ip'}
 			onOpenChange={() => setOpenDialog(null)}
 			onConfirm={handleDialogConfirm}

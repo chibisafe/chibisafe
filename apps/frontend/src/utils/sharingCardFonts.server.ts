@@ -1,6 +1,6 @@
 import type { Font } from 'satori';
 
-// The same font definitions serve build-time exports, previews, and Nitro's private server assets.
+// Previews and Nitro use the same local font definitions.
 export async function loadSharingFonts(readFont: (filename: string) => Promise<Uint8Array>): Promise<Font[]> {
 	const [regular, semibold, fallback, cjk] = await Promise.all(
 		['inter-regular.woff', 'inter-semibold.woff', 'noto-sans-regular.ttf', 'noto-sans-cjk-jp.otf'].map(

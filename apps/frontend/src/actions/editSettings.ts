@@ -1,5 +1,6 @@
 import { protectedAPIServer } from '@/lib/openAPIServer';
-import { invalidateRoutes } from '@/router';
+import { publicSiteSettingsQuery } from '@/lib/publicSiteSettings.functions';
+import { getRouter, invalidateRoutes } from '@/router';
 import { type ActionResult, error, isFetchError, ok } from '@/utils/actions';
 import { settingsPayload } from '@/utils/instanceSettings';
 import { handleSessionResult } from '@/utils/sessionExpiry';
@@ -32,6 +33,12 @@ const runEditSettings = createServerFn({ method: 'POST' })
 
 export async function editSettings(_: ActionResult<null>, formData: FormData): Promise<ActionResult<null>> {
 	const result = handleSessionResult(await runEditSettings({ data: formData }));
-	if (result.ok) await invalidateRoutes();
+	if (result.ok && typeof window !== 'undefined') {
+		const { queryClient } = getRouter().options.context;
+		const { queryKey } = publicSiteSettingsQuery();
+		await queryClient.cancelQueries({ queryKey });
+		await queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+		await invalidateRoutes();
+	}
 	return result;
 }
