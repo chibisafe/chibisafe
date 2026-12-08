@@ -364,11 +364,14 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		},
 		async (request, reply) => {
 			const { uuid } = request.params;
-			const { userId } = request;
+			const { authMethod, userId, permissions } = request;
+			// Bulk regeneration accepts sessions and API keys. Keep OAuth grants limited to owned files.
+			const canManageOtherFiles = permissions?.canManageFiles && (authMethod === 'session' || authMethod === 'api_key');
 
 			const dbFile = db
 				.select({
 					id: files.id,
+					ownerId: files.user_id,
 					identifier: files.identifier,
 					filename: files.filename,
 					fileMetadata: {
@@ -383,7 +386,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.from(files)
 				.leftJoin(fileMetadata, eq(files.id, fileMetadata.file_id))
 				.leftJoin(quarantineFiles, eq(files.id, quarantineFiles.file_id))
-				.where(and(eq(files.user_id, userId!), eq(files.uuid, uuid)))
+				.where(and(eq(files.uuid, uuid), canManageOtherFiles ? undefined : eq(files.user_id, userId!)))
 				.get();
 
 			if (!dbFile) {
@@ -422,19 +425,24 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.where(eq(filesToTags.file_id, dbFile.id))
 				.all();
 
+			const recipients = [...new Set([userId!, dbFile.ownerId])].filter((recipient) => recipient !== null);
 			await bumpRevision(
-				getFilesRevisionKey(userId),
-				getFoldersRevisionKey(userId),
-				getTagsRevisionKey(userId),
-				...relatedFolders.map((folder) => getFolderRevisionKey(userId, folder.uuid)),
-				...relatedTags.map((tag) => getTagRevisionKey(userId, tag.uuid)),
+				...recipients.flatMap((recipient) => [
+					getFilesRevisionKey(recipient),
+					getFoldersRevisionKey(recipient),
+					getTagsRevisionKey(recipient),
+					...relatedFolders.map((folder) => getFolderRevisionKey(recipient, folder.uuid)),
+					...relatedTags.map((tag) => getTagRevisionKey(recipient, tag.uuid)),
+				]),
 			);
 
-			emitServerEvent(userId!, generated ? 'file.postProcessing.completed' : 'file.postProcessing.failed', {
-				uuid,
-				identifier: dbFile.identifier,
-				filename: dbFile.filename,
-			});
+			for (const recipient of recipients) {
+				emitServerEvent(recipient, generated ? 'file.postProcessing.completed' : 'file.postProcessing.failed', {
+					uuid,
+					identifier: dbFile.identifier,
+					filename: dbFile.filename,
+				});
+			}
 			if (!generated) return reply.status(500).send({ message: 'Thumbnail generation failed. Try again.' });
 
 			return reply.status(204).send();

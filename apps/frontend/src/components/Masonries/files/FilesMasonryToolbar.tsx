@@ -51,7 +51,6 @@ export function FilesMasonryToolbar({
 					Boolean(user?.permissions.canManageFiles) ||
 					selection.every(uuid => items?.find(file => file.uuid === uuid)?.isOwner === true)
 				}
-				canRegenerate={selection.every(uuid => items?.find(file => file.uuid === uuid)?.isOwner === true)}
 			/>
 		</>
 	);

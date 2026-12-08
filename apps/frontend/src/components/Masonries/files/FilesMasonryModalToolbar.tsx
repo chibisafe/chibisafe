@@ -58,6 +58,7 @@ export function FilesMasonryModalToolbar({
 	const moderationLabel = canShare ? 'Quarantine file' : 'Restore file';
 	const mimeType = data.fileMetadata?.mimeType;
 	const supportsThumbnails = mimeType?.startsWith('image/') || mimeType?.startsWith('video/');
+	const canRegenerate = canEdit && supportsThumbnails;
 	const showInformation = () => setOpenDialog('file-information');
 	const deleteFile = () => setOpenDialog('delete-file');
 	const moderateFile = () => {
@@ -173,20 +174,20 @@ export function FilesMasonryModalToolbar({
 							</div>
 						</PopoverContent>
 					</DialogTrigger>
-					<Tooltip delay={250}>
-						<Button
-							aria-label="Regenerate thumbnail"
-							size="icon"
-							variant="unset"
-							isDisabled={!isOwner || mutation.pending}
-							onPress={regenerateThumbnail}
-						>
-							<RefreshCw aria-hidden size={22} />
-						</Button>
-						<TooltipContent>
-							{isOwner ? 'Regenerate thumbnail' : 'Only the owner can regenerate thumbnails'}
-						</TooltipContent>
-					</Tooltip>
+					{canRegenerate && (
+						<Tooltip delay={250}>
+							<Button
+								aria-label="Regenerate thumbnail"
+								size="icon"
+								variant="unset"
+								isDisabled={mutation.pending}
+								onPress={regenerateThumbnail}
+							>
+								<RefreshCw aria-hidden size={22} />
+							</Button>
+							<TooltipContent>Regenerate thumbnail</TooltipContent>
+						</Tooltip>
+					)}
 				</>
 			)}
 			{isDesktop && (
@@ -229,7 +230,7 @@ export function FilesMasonryModalToolbar({
 									Open in new tab
 								</MenuItem>
 								<MenuItem onAction={() => onQrOpenChange(true)}>Show QR code</MenuItem>
-								{isOwner && supportsThumbnails && (
+								{canRegenerate && (
 									<MenuItem isDisabled={mutation.pending} onAction={regenerateThumbnail}>
 										Regenerate thumbnail
 									</MenuItem>

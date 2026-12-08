@@ -97,9 +97,6 @@ export function UploadsBrowser({
 				<SourceFilterChips value={filters} onChange={value => setFilters({ ...filters, ...value })} />
 				<FileActions
 					files={data?.results ?? []}
-					canRegenerate={selection.every(
-						uuid => data?.results.find(file => file.uuid === uuid)?.isOwner === true
-					)}
 					uuids={selection}
 					onComplete={() => setSelection([])}
 					onSelectAll={() =>

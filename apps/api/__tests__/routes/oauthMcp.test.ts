@@ -476,6 +476,38 @@ test('write scopes retain file ownership and folder/tag membership isolation', a
 		).toBe(404);
 });
 
+test('OAuth thumbnail regeneration stays owner-only for file managers', async () => {
+	const { files } = await import('@/db/schema/files.ts');
+	const otherFile = { uuid: 'other-thumbnail', identifier: 'other-thumbnail', filename: 'other-thumbnail.txt' };
+	const anonymousFile = {
+		uuid: 'anonymous-thumbnail',
+		identifier: 'anonymous-thumbnail',
+		filename: 'anonymous-thumbnail.txt',
+	};
+	db.insert(files)
+		.values([
+			{ ...otherFile, user_id: other.id, path: join(directory, otherFile.filename) },
+			{ ...anonymousFile, user_id: null, path: join(directory, anonymousFile.filename) },
+		])
+		.run();
+	const connection = await connect(['files:write']);
+	const headers = bearer(connection.access_token);
+	for (const uuid of [otherFile.uuid, anonymousFile.uuid, 'missing-thumbnail']) {
+		const response = await app.inject({ method: 'POST', url: `/api/v1/files/${uuid}/regenerate-thumbnail`, headers });
+		expect(response.statusCode, response.body).toBe(404);
+	}
+	const owned = await app.inject({ method: 'POST', url: `/api/v1/files/${fileUuid}/regenerate-thumbnail`, headers });
+	expect(owned.statusCode).toBe(400);
+	expect(owned.json().message).toBe('This file does not support thumbnails.');
+	const bulk = await app.inject({
+		method: 'POST',
+		url: '/api/v1/files/bulk-regenerate-thumbnails',
+		headers,
+		payload: { uuids: [fileUuid] },
+	});
+	expect(bulk.statusCode).toBe(401);
+});
+
 test('consented scopes never grant account permissions the user does not hold', async () => {
 	const connection = await connect(['folders:write', 'users:read'], otherCookie);
 	for (const [method, url, payload] of [
