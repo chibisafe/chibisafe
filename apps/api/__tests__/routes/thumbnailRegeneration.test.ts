@@ -184,6 +184,26 @@ test('managers can regenerate thumbnails for another user and anonymous uploads'
 		stopOwner();
 	}
 });
+test('single and bulk regeneration enforce the effective API key scope', async () => {
+	const { createApiKey } = await import('@/services/apiKey.ts');
+	const allowed = createApiKey(adminId, { permissions: JSON.stringify({ app: ['canManageFiles'] }) }).plainText;
+	const restricted = createApiKey(adminId, { permissions: JSON.stringify({ app: ['canManageUsers'] }) }).plainText;
+	const { uuid } = await seed('scoped-key-anonymous', 'image/png', false, null);
+	const singleEndpoint = `/api/v1/files/${uuid}/regenerate-thumbnail`;
+	const bulkPayload = { uuids: [uuid] };
+	const postWithKey = (url: string, key: string, payload?: object) =>
+		app.inject({ method: 'POST', url, payload, headers: { 'x-api-key': key } });
+
+	encoder.execa.mockClear();
+	expect((await post(singleEndpoint, {}, '')).statusCode).toBe(401);
+	expect((await post(endpoint, bulkPayload, '')).statusCode).toBe(401);
+	expect((await postWithKey(singleEndpoint, restricted)).statusCode).toBe(404);
+	expect((await postWithKey(endpoint, restricted, bulkPayload)).statusCode).toBe(404);
+	expect(encoder.execa).not.toHaveBeenCalled();
+
+	expect((await postWithKey(singleEndpoint, allowed)).statusCode).toBe(204);
+	expect((await postWithKey(endpoint, allowed, bulkPayload)).json().regenerated).toEqual([uuid]);
+});
 test('reports mixed selections and regenerates both video previews without touching unsupported files', async () => {
 	await seed('photo');
 	await seed('movie', 'video/mp4');
@@ -191,6 +211,10 @@ test('reports mixed selections and regenerates both video previews without touch
 	await seed('no-metadata', null);
 	await seed('quarantined', 'image/png', true);
 	encoder.execa.mockClear();
+	for (const uuid of ['audio', 'no-metadata', 'quarantined']) {
+		expect((await post(`/api/v1/files/${uuid}/regenerate-thumbnail`, {})).statusCode).toBe(400);
+	}
+	expect(encoder.execa).not.toHaveBeenCalled();
 	const result = await post(
 		endpoint,
 		{ uuids: ['photo', 'movie', 'audio', 'no-metadata', 'quarantined'] },
@@ -231,6 +255,9 @@ test('returns a useful error when thumbnail generation is disabled', async () =>
 	const result = await post(endpoint, { uuids: ['photo'] }, ownerCookie);
 	expect(result.statusCode).toBe(400);
 	expect(result.json().message).toContain('disabled');
+	const single = await post('/api/v1/files/photo/regenerate-thumbnail', {});
+	expect(single.statusCode).toBe(400);
+	expect(single.json().message).toContain('disabled');
 	expect(encoder.execa).not.toHaveBeenCalled();
 });
 

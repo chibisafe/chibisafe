@@ -364,7 +364,9 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		},
 		async (request, reply) => {
 			const { uuid } = request.params;
-			const { userId, permissions } = request;
+			const { authMethod, userId, permissions } = request;
+			// Bulk regeneration accepts sessions and API keys. Keep OAuth grants limited to owned files.
+			const canManageOtherFiles = permissions?.canManageFiles && (authMethod === 'session' || authMethod === 'api_key');
 
 			const dbFile = db
 				.select({
@@ -384,7 +386,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.from(files)
 				.leftJoin(fileMetadata, eq(files.id, fileMetadata.file_id))
 				.leftJoin(quarantineFiles, eq(files.id, quarantineFiles.file_id))
-				.where(and(eq(files.uuid, uuid), permissions?.canManageFiles ? undefined : eq(files.user_id, userId!)))
+				.where(and(eq(files.uuid, uuid), canManageOtherFiles ? undefined : eq(files.user_id, userId!)))
 				.get();
 
 			if (!dbFile) {
