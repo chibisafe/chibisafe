@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/frontend/public/og/site.png" width="900" alt="chibisafe. Your files, your space.">
+  <img src=".github/assets/readme-banner.png" width="900" alt="chibisafe. Your files, your space.">
 </p>
 
 <p align="center">
@@ -84,7 +84,6 @@ Select **Files without folders** in the file filters to find unassigned uploads.
 Open **Settings → Password** to set up an authenticator app. Confirm with your current password and the six-digit code, then save the one-time recovery codes. Enabling two-factor authentication signs out your other sessions. Passkey sign-in is still available.
 
 When password sign-in returns `TWO_FACTOR_REQUIRED`, send the authenticator or recovery code in the `code` field of `POST /api/v1/auth/login`. Keep the instance's `JWT_SECRET` or configured signing secret stable so the API can decrypt authenticator keys. Run `pnpm db:migrate` before deploying these changes.
-
 
 ## Author
 
