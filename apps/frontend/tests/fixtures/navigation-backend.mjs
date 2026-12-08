@@ -179,6 +179,11 @@ http.createServer(async (req, res) => {
 		pendingRegenerations.push({ response: res, uuids: entry.body.uuids });
 		return;
 	}
+	if (thumbnailMode && req.method === 'POST' && /^\/api\/v1\/files\/gallery-\d+\/regenerate-thumbnail$/.test(path)) {
+		thumbnailVersion += 1;
+		res.statusCode = 204;
+		return res.end();
+	}
 	const offset = Number(url.searchParams.get('offset') ?? 0);
 	if (membershipMode && path === '/api/v1/file-memberships') {
 		let body = '';
@@ -236,6 +241,19 @@ http.createServer(async (req, res) => {
 		for await (const chunk of req) body += chunk;
 		entry.body = JSON.parse(body || '{}');
 		await new Promise(resolve => setTimeout(resolve, 1400));
+		if (thumbnailMode && entry.body.scope?.kind === 'all') {
+			return res.end(
+				JSON.stringify({
+					count: 2,
+					results: galleryFiles.slice(0, 2).map((file, index) => ({
+						...file,
+						isOwner: false,
+						user: index === 0 ? { uuid: 'other-uploader', username: 'other-uploader' } : null,
+						thumbnailVersion: `fixture-${thumbnailVersion}`
+					}))
+				})
+			);
+		}
 		return res.end(
 			JSON.stringify({
 				count,

@@ -223,7 +223,8 @@ export const MCP_TOOLS: readonly McpTool[] = [
 	},
 	{
 		name: 'files_regenerate_thumbnail',
-		description: 'Regenerate the thumbnail of an owned image or video when thumbnail generation is enabled.',
+		description:
+			'Regenerate the thumbnail of an image or video you own or can manage when thumbnail generation is enabled.',
 		method: 'POST',
 		path: '/api/v1/files/:uuid/regenerate-thumbnail',
 		scopes: ['files:write'],

@@ -76,6 +76,7 @@ export function AdminFilesBrowser({
 	const data = query.data ?? { count: 0, results: [] };
 	const files = data.results;
 	const pending = query.isPending || isSearchPending;
+	const canManageFiles = Boolean(user?.permissions.canManageFiles);
 	return (
 		<div className="flex min-w-0 flex-col gap-4">
 			<PageHeader
@@ -144,11 +145,9 @@ export function AdminFilesBrowser({
 					uuids={selection}
 					onComplete={() => setSelection([])}
 					onSelectAll={() => setSelection(data.results.map(file => file.uuid))}
-					canEdit={Boolean(user?.permissions.canManageFiles)}
+					canEdit={canManageFiles}
 					canManageMemberships={false}
-					canRegenerate={
-						!quarantine && selection.every(uuid => files.find(file => file.uuid === uuid)?.isOwner === true)
-					}
+					canRegenerate={!quarantine && canManageFiles}
 				/>
 			</Panel>
 			<Pagination
@@ -184,7 +183,7 @@ export function AdminFilesBrowser({
 					data={data}
 					view={view}
 					isAdmin
-					allowQuarantineInformation={quarantine && Boolean(user?.permissions.canManageFiles)}
+					allowQuarantineInformation={quarantine && canManageFiles}
 				/>
 			)}
 			<FilesMasonryModal isAdmin allowQuarantineInformation={quarantine} />
