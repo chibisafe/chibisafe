@@ -116,9 +116,10 @@ http.createServer(async (req, res) => {
 					result === 'error'
 						? { message: 'Thumbnail worker unavailable.' }
 						: {
-								regenerated: result === 'partial' ? uuids.slice(0, 1) : uuids,
-								skipped: [],
-								failed: result === 'partial' ? uuids.slice(1) : []
+								regenerated:
+									result === 'success' ? uuids : result === 'partial' ? uuids.slice(0, 1) : [],
+								skipped: result === 'skipped' ? uuids : [],
+								failed: result === 'failed' ? uuids : result === 'partial' ? uuids.slice(1) : []
 							}
 				)
 			);
@@ -199,11 +200,6 @@ http.createServer(async (req, res) => {
 		entry.body = JSON.parse(body);
 		pendingRegenerations.push({ response: res, uuids: entry.body.uuids });
 		return;
-	}
-	if (thumbnailMode && req.method === 'POST' && /^\/api\/v1\/files\/gallery-\d+\/regenerate-thumbnail$/.test(path)) {
-		thumbnailVersion += 1;
-		res.statusCode = 204;
-		return res.end();
 	}
 	const offset = Number(url.searchParams.get('offset') ?? 0);
 	if (membershipMode && path === '/api/v1/file-memberships') {

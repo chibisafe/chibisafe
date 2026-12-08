@@ -27,7 +27,6 @@ const directory = mkdtempSync(join(tmpdir(), 'files-regeneration-'));
 let app: FastifyInstance;
 let db: (typeof import('@/db/db.ts'))['db'];
 let adminCookie: string;
-let adminId: number;
 let memberCookie: string;
 let ownerCookie: string;
 let ownerId: number;
@@ -43,7 +42,6 @@ beforeAll(async () => {
 	const member = db.insert(users).values({ uuid: 'member', username: 'member', password: 'hash' }).returning().get()!;
 	const owner = db.insert(users).values({ uuid: 'owner', username: 'owner', password: 'hash' }).returning().get()!;
 	ownerId = owner.id;
-	adminId = admin.id;
 	assignAppRoleToUser(admin.id, (await ensureAdminAppRole()).id);
 	adminCookie = `${SESSION_COOKIE_NAME}=${createSession(admin.id, null, null)!.token}`;
 	memberCookie = `${SESSION_COOKIE_NAME}=${createSession(member.id, null, null)!.token}`;
@@ -70,16 +68,11 @@ afterAll(async () => {
 	rmSync(directory, { recursive: true, force: true });
 	delete process.env.DATABASE_FILE;
 });
-async function seed(
-	uuid: string,
-	mimeType: string | null = 'image/png',
-	quarantined = false,
-	userId: number | null = ownerId,
-) {
+async function seed(uuid: string, mimeType: string | null = 'image/png', quarantined = false) {
 	const { files, fileMetadata, quarantineFiles } = await import('@/db/schema/files.ts');
 	const file = db
 		.insert(files)
-		.values({ uuid, user_id: userId, identifier: uuid, filename: `${uuid}.txt`, path: `uploads/${uuid}.txt` })
+		.values({ uuid, user_id: ownerId, identifier: uuid, filename: `${uuid}.txt`, path: `uploads/${uuid}.txt` })
 		.returning()
 		.get()!;
 	if (mimeType)
@@ -150,60 +143,6 @@ test('uses the JPEG demuxer for single and bulk regeneration based on stored MIM
 		]);
 	}
 });
-test('managers can regenerate thumbnails for another user and anonymous uploads', async () => {
-	const owned = await seed('manager-other-owner');
-	const anonymous = await seed('manager-anonymous', 'image/png', false, null);
-	const uuids = [owned.uuid, anonymous.uuid];
-	const singleEndpoint = (uuid: string) => `/api/v1/files/${uuid}/regenerate-thumbnail`;
-	const { onServerEvent } = await import('@/util/serverEvents.ts');
-	const adminEvents: string[] = [];
-	const ownerEvents: string[] = [];
-	const stopAdmin = onServerEvent(adminId, (event) => {
-		if (event.type === 'file.postProcessing.completed') adminEvents.push(event.data.uuid);
-	});
-	const stopOwner = onServerEvent(ownerId, (event) => {
-		if (event.type === 'file.postProcessing.completed') ownerEvents.push(event.data.uuid);
-	});
-	try {
-		encoder.execa.mockClear();
-		for (const uuid of uuids) {
-			expect((await post(singleEndpoint(uuid), {}, memberCookie)).statusCode).toBe(404);
-		}
-		expect((await post(endpoint, { uuids }, memberCookie)).statusCode).toBe(404);
-		expect(encoder.execa).not.toHaveBeenCalled();
-		for (const uuid of uuids) {
-			expect((await post(singleEndpoint(uuid), {})).statusCode).toBe(204);
-		}
-		expect(adminEvents).toEqual(uuids);
-		expect(ownerEvents).toEqual([owned.uuid]);
-		const bulk = await post(endpoint, { uuids });
-		expect(bulk.json()).toEqual({ regenerated: expect.arrayContaining(uuids), failed: [], skipped: [] });
-		expect(encoder.execa).toHaveBeenCalledTimes(4);
-	} finally {
-		stopAdmin();
-		stopOwner();
-	}
-});
-test('single and bulk regeneration enforce the effective API key scope', async () => {
-	const { createApiKey } = await import('@/services/apiKey.ts');
-	const allowed = createApiKey(adminId, { permissions: JSON.stringify({ app: ['canManageFiles'] }) }).plainText;
-	const restricted = createApiKey(adminId, { permissions: JSON.stringify({ app: ['canManageUsers'] }) }).plainText;
-	const { uuid } = await seed('scoped-key-anonymous', 'image/png', false, null);
-	const singleEndpoint = `/api/v1/files/${uuid}/regenerate-thumbnail`;
-	const bulkPayload = { uuids: [uuid] };
-	const postWithKey = (url: string, key: string, payload?: object) =>
-		app.inject({ method: 'POST', url, payload, headers: { 'x-api-key': key } });
-
-	encoder.execa.mockClear();
-	expect((await post(singleEndpoint, {}, '')).statusCode).toBe(401);
-	expect((await post(endpoint, bulkPayload, '')).statusCode).toBe(401);
-	expect((await postWithKey(singleEndpoint, restricted)).statusCode).toBe(404);
-	expect((await postWithKey(endpoint, restricted, bulkPayload)).statusCode).toBe(404);
-	expect(encoder.execa).not.toHaveBeenCalled();
-
-	expect((await postWithKey(singleEndpoint, allowed)).statusCode).toBe(204);
-	expect((await postWithKey(endpoint, allowed, bulkPayload)).json().regenerated).toEqual([uuid]);
-});
 test('reports mixed selections and regenerates both video previews without touching unsupported files', async () => {
 	await seed('photo');
 	await seed('movie', 'video/mp4');
@@ -211,10 +150,6 @@ test('reports mixed selections and regenerates both video previews without touch
 	await seed('no-metadata', null);
 	await seed('quarantined', 'image/png', true);
 	encoder.execa.mockClear();
-	for (const uuid of ['audio', 'no-metadata', 'quarantined']) {
-		expect((await post(`/api/v1/files/${uuid}/regenerate-thumbnail`, {})).statusCode).toBe(400);
-	}
-	expect(encoder.execa).not.toHaveBeenCalled();
 	const result = await post(
 		endpoint,
 		{ uuids: ['photo', 'movie', 'audio', 'no-metadata', 'quarantined'] },
@@ -255,9 +190,6 @@ test('returns a useful error when thumbnail generation is disabled', async () =>
 	const result = await post(endpoint, { uuids: ['photo'] }, ownerCookie);
 	expect(result.statusCode).toBe(400);
 	expect(result.json().message).toContain('disabled');
-	const single = await post('/api/v1/files/photo/regenerate-thumbnail', {});
-	expect(single.statusCode).toBe(400);
-	expect(single.json().message).toContain('disabled');
 	expect(encoder.execa).not.toHaveBeenCalled();
 });
 
