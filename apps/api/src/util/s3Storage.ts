@@ -134,6 +134,7 @@ export async function listS3UploadParts(path: string, uploadId: string) {
 	const parts = [];
 	for await (const response of paginateListParts({ client }, { ...object, UploadId: uploadId })) {
 		parts.push(...(response.Parts ?? []));
+		if (response.IsTruncated === false) break;
 	}
 	return parts;
 }
