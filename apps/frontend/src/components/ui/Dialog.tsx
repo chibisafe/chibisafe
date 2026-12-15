@@ -3,7 +3,7 @@
 import { Button, type ButtonProps } from '@/components/ui/Button';
 import { cx } from '@/styles/cva';
 import { XIcon } from 'lucide-react';
-import { type ComponentProps, type ComponentPropsWithoutRef, type Ref, useEffect, useRef } from 'react';
+import type { ComponentProps, ComponentPropsWithoutRef, Ref } from 'react';
 import type { HeadingProps as RACHeadingProps } from 'react-aria-components';
 import { Dialog as RACDialog, Heading as RACHeading, Text as RACText } from 'react-aria-components';
 import { useMediaQuery } from 'usehooks-ts';
@@ -28,34 +28,15 @@ export type DialogHeaderProps = ComponentPropsWithoutRef<'div'> & {
 };
 
 export function DialogHeader({ hasBorder = false, ...props }: DialogHeaderProps) {
-	const headerRef = useRef<HTMLHeadingElement>(null);
-
-	useEffect(() => {
-		const header = headerRef.current;
-		if (!header) {
-			return;
-		}
-
-		const observer = new ResizeObserver(entries => {
-			for (const entry of entries) {
-				header.parentElement?.style.setProperty('--dialog-header-height', `${entry.target.clientHeight}px`);
-			}
-		});
-
-		observer.observe(header);
-		return () => observer.unobserve(header);
-	}, []);
-
 	return (
 		<div
 			className={cx(
-				'relative flex flex-col gap-1 p-6 pb-4 [&[data-slot=dialog-header]:has(+[data-slot=dialog-footer])]:pb-0',
+				'relative flex shrink-0 flex-col gap-1 p-6 pb-4 [&[data-slot=dialog-header]:has(+[data-slot=dialog-footer])]:pb-0',
 				hasBorder &&
 					'border-base-neutral-100 dark:border-base-neutral-700 border-b [&[data-slot=dialog-header]:has(+[data-slot=dialog-footer])]:border-b',
 				props.className
 			)}
 			data-slot="dialog-header"
-			ref={headerRef}
 		>
 			{props.title && <DialogTitle>{props.title}</DialogTitle>}
 			{props.description && <DialogDescription>{props.description}</DialogDescription>}
@@ -91,10 +72,7 @@ export function DialogBody(props: DialogBodyProps) {
 	return (
 		<div
 			{...props}
-			className={cx(
-				'isolate flex max-h-[calc(var(--visual-viewport-height)-var(--visual-viewport-vertical-padding)-var(--dialog-header-height,0px)-var(--dialog-footer-height,0px))] flex-1 flex-col gap-6 overflow-auto px-6 py-1',
-				props.className
-			)}
+			className={cx('isolate flex min-h-0 flex-1 flex-col gap-6 overflow-auto px-6 py-1', props.className)}
 			data-slot="dialog-body"
 		/>
 	);
@@ -105,37 +83,15 @@ export type DialogFooterProps = ComponentProps<'div'> & {
 };
 
 export function DialogFooter({ hasBorder = false, ...props }: DialogFooterProps) {
-	const footerRef = useRef<HTMLDivElement>(null);
-
-	useEffect(() => {
-		const footer = footerRef.current;
-
-		if (!footer) {
-			return;
-		}
-
-		const observer = new ResizeObserver(entries => {
-			for (const entry of entries) {
-				footer.parentElement?.style.setProperty('--dialog-footer-height', `${entry.target.clientHeight}px`);
-			}
-		});
-
-		observer.observe(footer);
-		return () => {
-			observer.unobserve(footer);
-		};
-	}, []);
-
 	return (
 		<div
 			{...props}
 			className={cx(
-				'isolate mt-auto flex flex-col-reverse place-content-between gap-3 p-6 sm:flex-row sm:place-content-end sm:place-items-center',
+				'isolate mt-auto flex shrink-0 flex-col-reverse place-content-between gap-3 p-6 sm:flex-row sm:place-content-end sm:place-items-center',
 				hasBorder && 'border-base-neutral-100 dark:border-base-neutral-700 border-t',
 				props.className
 			)}
 			data-slot="dialog-footer"
-			ref={footerRef}
 		/>
 	);
 }

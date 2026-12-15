@@ -10,6 +10,7 @@ export function ManagementDialog({
 	error,
 	onClose,
 	onConfirm,
+	confirmForm,
 	confirmText = 'Save changes',
 	disabled = false,
 	destructive = false,
@@ -22,13 +23,15 @@ export function ManagementDialog({
 	readonly pending: boolean;
 	readonly error?: string | null;
 	readonly onClose: () => void;
-	readonly onConfirm: () => void;
 	readonly confirmText?: string;
 	readonly disabled?: boolean;
 	readonly destructive?: boolean;
 	readonly dismissable?: boolean;
 	readonly hideCancel?: boolean;
-}) {
+} & (
+	| { readonly onConfirm: () => void; readonly confirmForm?: never }
+	| { readonly confirmForm: string; readonly onConfirm?: never }
+)) {
 	return (
 		<ModalContent
 			isOpen
@@ -65,6 +68,8 @@ export function ManagementDialog({
 					variant="filled"
 					isDestructive={destructive}
 					isDisabled={pending || disabled}
+					form={confirmForm}
+					type={confirmForm ? 'submit' : 'button'}
 					onPress={onConfirm}
 				>
 					{pending ? 'Saving…' : confirmText}

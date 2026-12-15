@@ -53,10 +53,7 @@ export function TagEditDialog({ uuid }: { readonly uuid: string }) {
 			className={collectionCardSettingsClassName}
 			isSubmitting={mutation.pending}
 			isConfirmDisabled={!canSave}
-			onConfirm={() => {
-				const form = document.getElementById(formId);
-				if (form instanceof HTMLFormElement) form.requestSubmit();
-			}}
+			confirmForm={formId}
 		>
 			{isOpen && (
 				<Form

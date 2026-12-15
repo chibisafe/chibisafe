@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, type ButtonProps } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { Description, FieldError, FieldGroup, Input, Label } from '@/components/ui/Field';
 import { cx } from '@/styles/cva';
 import { composeTailwindRenderProps } from '@/styles/util';
@@ -11,44 +11,27 @@ import {
 	type NumberFieldProps as RACNumberFieldProps,
 	type ValidationResult
 } from 'react-aria-components';
-import { useMediaQuery } from 'usehooks-ts';
 
-type StepperButtonProps = ButtonProps & {
-	readonly className?: string;
-	readonly emblemType?: 'chevron' | 'default';
-	readonly slot: 'decrement' | 'increment';
-};
-
-function StepperButton({ emblemType = 'default', ...props }: StepperButtonProps) {
-	const icon =
-		emblemType === 'chevron' ? (
-			props.slot === 'increment' ? (
-				<ChevronUpIcon aria-hidden size={18} strokeWidth={1.5} />
-			) : (
-				<ChevronDownIcon aria-hidden size={18} strokeWidth={1.5} />
-			)
-		) : props.slot === 'increment' ? (
-			<PlusIcon aria-hidden size={18} strokeWidth={1.5} />
-		) : (
-			<MinusIcon aria-hidden size={18} strokeWidth={1.5} />
-		);
+function StepperButton({ slot }: { readonly slot: 'decrement' | 'increment' }) {
+	const Chevron = slot === 'increment' ? ChevronUpIcon : ChevronDownIcon;
+	const SymbolIcon = slot === 'increment' ? PlusIcon : MinusIcon;
 
 	return (
 		<Button
-			{...props}
 			className={cx(
-				'size-5 shrink-0 p-0',
+				'size-5 shrink-0 p-0 [@media(max-width:600px)]:size-10',
 				'bg-base-neutral-100 dark:bg-base-neutral-700/48',
 				'hover:bg-base-neutral-200 dark:hover:bg-base-neutral-700',
 				'focus-visible:bg-base-neutral-200 dark:focus-visible:bg-base-neutral-700',
 				'pressed:bg-base-neutral-300 dark:pressed:bg-base-neutral-600',
 				'disabled:bg-base-neutral-60/32 dark:disabled:bg-base-neutral-700/32',
-				props.className
+				slot === 'decrement' && '[@media(max-width:600px)]:order-first'
 			)}
-			slot={props.slot}
+			slot={slot}
 			variant="unset"
 		>
-			{icon}
+			<Chevron aria-hidden className="[@media(max-width:600px)]:hidden" size={18} strokeWidth={1.5} />
+			<SymbolIcon aria-hidden className="hidden [@media(max-width:600px)]:block" size={18} strokeWidth={1.5} />
 		</Button>
 	);
 }
@@ -64,8 +47,6 @@ export type NumberFieldProps = RACNumberFieldProps & {
 };
 
 export function NumberField(props: NumberFieldProps) {
-	const isMobile = useMediaQuery('(max-width: 600px)', { initializeWithValue: false });
-
 	return (
 		<RACNumberField
 			{...props}
@@ -74,16 +55,11 @@ export function NumberField(props: NumberFieldProps) {
 		>
 			{props.label && <Label>{props.label}</Label>}
 			<FieldGroup isDisabled={props.isDisabled!} isInvalid={Boolean(props.errorMessage)}>
-				{isMobile ? <StepperButton className="ml-0! size-10!" slot="decrement" /> : null}
 				<Input className="tabular-nums" placeholder={props.placeholder} />
-				{isMobile ? (
-					<StepperButton className="mr-0! size-10!" slot="increment" />
-				) : (
-					<div className="flex h-full flex-col">
-						<StepperButton emblemType="chevron" slot="increment" />
-						<StepperButton emblemType="chevron" slot="decrement" />
-					</div>
-				)}
+				<div className="flex h-full flex-col [@media(max-width:600px)]:contents">
+					<StepperButton slot="increment" />
+					<StepperButton slot="decrement" />
+				</div>
 			</FieldGroup>
 			{props.description && <Description>{props.description}</Description>}
 			<FieldError>{props.errorMessage}</FieldError>

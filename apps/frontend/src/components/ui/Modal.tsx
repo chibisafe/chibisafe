@@ -20,7 +20,7 @@ export function Modal(props: RACDialogTriggerProps) {
 }
 
 export const modalOverlayStyles = cva({
-	base: 'bg-base-neutral-900/72 fixed top-0 left-0 isolate z-50 flex h-(--visual-viewport-height) w-dvw place-content-end place-items-end p-4 text-center [--visual-viewport-vertical-padding:16px] sm:place-content-center sm:place-items-center sm:[--visual-viewport-vertical-padding:32px]',
+	base: 'bg-base-neutral-900/72 fixed top-0 left-0 isolate z-50 flex h-(--visual-viewport-height) w-dvw place-content-end place-items-end p-4 text-center sm:place-content-center sm:place-items-center',
 	variants: {
 		isBlurred: {
 			true: 'supports-backdrop-filter:backdrop-blur-xs'
@@ -35,7 +35,7 @@ export const modalOverlayStyles = cva({
 });
 
 export const modalContentStyles = cva({
-	base: 'bg-card shadow-floating max-h-full w-full overflow-auto rounded-lg text-left align-middle',
+	base: 'bg-card shadow-floating max-h-[calc(var(--visual-viewport-height)-2rem)] w-full overflow-auto rounded-lg text-left align-middle',
 	variants: {
 		isEntering: {
 			true: 'fade-in slide-in-from-bottom animate-in sm:zoom-in-95 sm:slide-in-from-bottom-0 duration-200 ease-out'

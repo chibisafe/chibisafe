@@ -62,7 +62,7 @@ const contentStyles = cva({
 });
 
 const drawerStyles = cva({
-	base: 'fixed top-auto bottom-0 z-50 max-h-full w-full max-w-2xl border border-b-transparent bg-neutral-100 outline-hidden dark:bg-neutral-900',
+	base: 'fixed top-auto bottom-0 z-50 flex max-h-[calc(var(--visual-viewport-height)-1rem)] w-full flex-col max-w-2xl border border-b-transparent bg-neutral-100 outline-hidden dark:bg-neutral-900',
 	variants: {
 		isMenu: {
 			true: 'p-0 [&_[role=dialog]]:*:not-has-[[data-slot=dialog-body]]:px-1',
@@ -105,7 +105,7 @@ export function PopoverContent({ respectScreen = true, showArrow = true, ...prop
 	return isMobile && respectScreen ? (
 		<RACModalOverlay
 			{...props}
-			className="fixed top-0 left-0 isolate z-50 h-(--visual-viewport-height) w-full [--visual-viewport-vertical-padding:16px]"
+			className="fixed top-0 left-0 isolate z-50 h-(--visual-viewport-height) w-full"
 			isDismissable
 		>
 			<RACModal
