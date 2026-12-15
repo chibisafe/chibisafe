@@ -1,6 +1,6 @@
 import { type LibraryCommand, mutateLibrary } from '@/actions/library';
 import { fileSourceRefreshPredicate } from '@/utils/fileSource';
-import { membershipRefreshPredicate } from '@/utils/membershipRefresh';
+import { membershipRefreshPredicate, refreshMembershipBatch } from '@/utils/membershipRefresh';
 import { handleSessionResult } from '@/utils/sessionExpiry';
 import { THUMBNAIL_REGENERATION_TIMEOUT_MS, THUMBNAIL_REGENERATION_UNCONFIRMED } from '@/utils/thumbnailRegeneration';
 import { useQueryClient } from '@tanstack/react-query';
@@ -47,6 +47,12 @@ export function useLibraryMutation() {
 				data.operation === 'file-source'
 					? fileSourceRefreshPredicate(data.uuid)
 					: membershipRefreshPredicate(data);
+			if (data.operation === 'membership-batch' && refreshPredicate) {
+				void refreshMembershipBatch(client, refreshPredicate);
+				if (!result.ok) reportError(result.message);
+				else toast.success(result.message);
+				return result.ok;
+			}
 			const refresh = await Promise.allSettled(
 				refreshPredicate
 					? [client.invalidateQueries({ predicate: query => refreshPredicate(query.queryKey) })]

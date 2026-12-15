@@ -194,3 +194,68 @@ test(
 			assert.equal(await top(page).getByRole('button', { name: 'Next', exact: true }).isDisabled(), true);
 		})
 );
+
+test(
+	'large tag filters load one page, search by substring, page on demand and preserve selected labels',
+	{ skip: !enabled },
+	async () =>
+		withGallery(async page => {
+			const tags = Array.from({ length: 2000 }, (_, i) => ({ uuid: `id${i}`, name: `Sample ${i}` }));
+			const requests = [];
+			await page.route(/\/api\/v1\/tags\?/, route => {
+				const params = new URL(route.request().url()).searchParams;
+				const term = params.get('query')?.toLowerCase() ?? '';
+				const results = tags.filter(tag => tag.name.toLowerCase().includes(term));
+				const offset = Number(params.get('offset'));
+				requests.push([term, offset]);
+				return route.fulfill({
+					json: {
+						count: results.length,
+						results: results.slice(offset, offset + Number(params.get('limit')))
+					}
+				});
+			});
+			await page.goto(`${baseURL}/uploads`);
+			await page.waitForFunction(
+				() => document.querySelector('button[aria-label="Upload files"]')?.disabled === false
+			);
+			await page.getByRole('button', { name: 'Filter by tags' }).click();
+			const input = page.getByRole('combobox', { name: 'Tags' });
+			await page.getByRole('button', { name: 'Show tags' }).waitFor();
+			await input.fill('Sample 1');
+			await page.getByRole('option', { name: 'Load more tags' }).click();
+			await page.getByRole('option', { name: 'Sample 1050', exact: true }).waitFor();
+			assert.deepEqual(requests, [
+				['', 0],
+				['sample 1', 0],
+				['sample 1', 100]
+			]);
+			await input.fill('pLe 1999');
+			await page.getByRole('option', { name: 'Sample 1999', exact: true }).click();
+			await page.waitForURL(url => url.searchParams.get('tags') === 'id1999');
+			await page.getByRole('button', { name: 'Remove Sample 1999 from tags' }).waitFor();
+			await input.fill('1999');
+			await page.getByText('No matching tags.', { exact: true }).waitFor();
+			assert.equal(await page.getByRole('option', { name: 'Sample 1999', exact: true }).count(), 0);
+		})
+);
+
+test('quarantine keeps the correct file row when revisiting cached list pages', { skip: !enabled }, async () =>
+	withGallery(async page => {
+		const checkPage = async number => {
+			await ready(page, number);
+			assert.equal(params(page).get('page'), String(number));
+			await page.getByRole('button', { name: `Preview page-${number}.txt`, exact: true }).waitFor();
+		};
+		await page.goto(`${baseURL}/admin/quarantine?page=3`);
+		await checkPage(3);
+		await top(page).getByRole('button', { name: 'Previous', exact: true }).click();
+		await checkPage(2);
+		await top(page).getByRole('button', { name: 'Next', exact: true }).click();
+		await checkPage(3);
+		await page.goBack();
+		await checkPage(2);
+		await page.goForward();
+		await checkPage(3);
+	})
+);

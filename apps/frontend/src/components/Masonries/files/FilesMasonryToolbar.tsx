@@ -3,39 +3,19 @@
 import { useViewer } from '@/hooks/useViewer';
 import { canSelectFile } from '@/utils/fileSelection';
 
-import { UploadFilesButton } from '@/components/UploadFilesButton';
 import { FileActions } from '@/components/library/FileActions';
 import { Button } from '@/components/ui/Button';
-import { TextField } from '@/components/ui/TextField';
 import { fileMasonryModalItemsAtom } from '@/store/filesMasonry';
 import { fileMasonryMobileSelectionActiveAtom, fileMasonrySelectionAtom } from '@/store/filesMasonry';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { SearchIcon } from 'lucide-react';
 
-export function FilesMasonryToolbar({
-	isAdmin,
-	tagUuid,
-	folderUuid
-}: {
-	readonly isAdmin?: boolean;
-	readonly tagUuid?: string;
-	readonly folderUuid?: string;
-}) {
+export function FilesMasonryToolbar() {
 	const [selection, setSelection] = useAtom(fileMasonrySelectionAtom);
 	const items = useAtomValue(fileMasonryModalItemsAtom);
 	const user = useViewer();
 	return (
 		<>
-			<div className="flex items-center gap-2">
-				<MobileSelectionButton />
-				<div className="flex min-w-0 flex-1 gap-2">
-					<TextField className="min-w-0 flex-1" placeholder="Search..." />
-					<Button size="icon" variant="outline">
-						<SearchIcon aria-hidden data-slot="icon" />
-					</Button>
-				</div>
-				{!isAdmin && <UploadFilesButton tagUuid={tagUuid} folderUuid={folderUuid} />}
-			</div>
+			<MobileSelectionButton />
 			<FileActions
 				files={items ?? []}
 				uuids={selection}

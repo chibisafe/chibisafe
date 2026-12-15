@@ -279,3 +279,37 @@ test('masonry drag starts in gaps and either outer margin and adds files while s
 		await checkBlankClick(page, leftMargin, 400, total);
 	})
 );
+
+test('a reverted draft keeps the selected card mounted and hides stale actions until restored', { skip }, async () =>
+	withGallery('masonry', async page => {
+		const card = page.locator('[data-library-card]').first();
+		await card.locator('input[type=checkbox]').evaluate(input => input.click());
+		await selectedCount(page, 1);
+		const original = await card.elementHandle();
+		const field = page.getByRole('searchbox', { name: 'Search files' });
+		await field.fill('draft');
+		await page.locator('[inert] [data-library-card]').first().waitFor({ state: 'attached' });
+		assert.equal(await selectionBar(page).count(), 0);
+		await field.fill('');
+		await selectedCount(page, 1);
+		assert.ok(await original.evaluate(el => el.isConnected));
+		await field.fill('Gallery');
+		await page.waitForURL(url => url.searchParams.get('search') === 'Gallery');
+		await selectionBar(page).waitFor({ state: 'hidden' });
+	})
+);
+
+for (const manager of [false, true]) {
+	test(`IP ban preview keeps file management separate (canManageFiles=${manager})`, { skip }, async () =>
+		withGallery('masonry', async page => {
+			await fetch(`${fixtureURL}/__fixture?statisticsAllowed=${manager}`, { method: 'POST' });
+			await page.goto(`${baseURL}/admin/bans/ban`);
+			const card = page.getByRole('link', { name: /Preview Gallery file 1/ }).first();
+			await card.waitFor();
+			assert.equal(await page.getByPlaceholder('Search...', { exact: true }).count(), 0);
+			assert.equal(await page.getByRole('checkbox', { name: /Select Gallery file 1/ }).count(), Number(manager));
+			await card.click();
+			await page.getByRole('dialog', { name: 'gallery-1.webp' }).waitFor();
+		})
+	);
+}

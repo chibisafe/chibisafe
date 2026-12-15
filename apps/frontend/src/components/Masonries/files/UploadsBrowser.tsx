@@ -97,7 +97,7 @@ export function UploadsBrowser({
 				<SourceFilterChips value={filters} onChange={value => setFilters({ ...filters, ...value })} />
 				<FileActions
 					files={data?.results ?? []}
-					uuids={selection}
+					uuids={isSearchPending ? [] : selection}
 					onComplete={() => setSelection([])}
 					onSelectAll={() =>
 						setSelection(
@@ -121,7 +121,7 @@ export function UploadsBrowser({
 					disabled={isSearching || isError}
 					onChange={setPage}
 				/>
-				{isSearching ? (
+				{isPending ? (
 					<LibrarySkeleton kind="files" />
 				) : isError ? (
 					<div className="flex min-h-48 flex-col items-center justify-center gap-3">
@@ -151,7 +151,9 @@ export function UploadsBrowser({
 						)}
 					</div>
 				) : (
-					<FilesMasonry showOwnership={Boolean(folderUuid)} data={data} view={view} />
+					<div aria-busy={isSearchPending} inert={isSearchPending}>
+						<FilesMasonry showOwnership={Boolean(folderUuid)} data={data} view={view} />
+					</div>
 				)}
 				{/* File preview remains mounted across pagination updates. */}
 				<FilesMasonryModal />

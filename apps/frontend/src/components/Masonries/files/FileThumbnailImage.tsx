@@ -20,7 +20,7 @@ export function FileThumbnailImage({
 	useEffect(() => {
 		setObserverUnavailable(!('IntersectionObserver' in window));
 	}, []);
-	const shouldLoad = isIntersecting || observerUnavailable;
+	const shouldLoad = !measuring && (isIntersecting || observerUnavailable);
 
 	return (
 		<img

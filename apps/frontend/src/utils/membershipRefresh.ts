@@ -1,5 +1,5 @@
 import type { LibraryCommand } from '@/actions/library';
-import type { QueryKey } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 /** Membership edits change metadata and search results, not route identity or file contents. */
 export function membershipRefreshPredicate(command: LibraryCommand): ((key: QueryKey) => boolean) | undefined {
@@ -51,4 +51,15 @@ export function membershipRefreshPredicate(command: LibraryCommand): ((key: Quer
 				return false;
 		}
 	};
+}
+
+// The dialog reconciles its own snapshot once on failure and closes on success.
+export function refreshMembershipBatch(client: QueryClient, matches: (key: QueryKey) => boolean) {
+	return Promise.all([
+		client.invalidateQueries({
+			predicate: query => query.queryKey[1] === 'memberships' && matches(query.queryKey),
+			refetchType: 'none'
+		}),
+		client.invalidateQueries({ predicate: query => query.queryKey[1] !== 'memberships' && matches(query.queryKey) })
+	]);
 }
