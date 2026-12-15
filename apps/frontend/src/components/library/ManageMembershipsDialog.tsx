@@ -1,6 +1,5 @@
 import { DialogContainer } from '@/components/DialogContainer';
 import { Button } from '@/components/ui/Button';
-import { useCollectionChoices } from '@/hooks/useCollectionChoices';
 import { useLibraryMutation } from '@/hooks/useLibrary';
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
 import { loadFileMemberships } from '@/utils/libraryQueries';
@@ -28,8 +27,6 @@ export function ManageMembershipsDialog({
 	});
 	const mutation = useLibraryMutation();
 	const [saving, setSaving] = useState(false);
-	const folders = useCollectionChoices('folders');
-	const tags = useCollectionChoices('tags');
 	const memberships = useQuery({
 		queryKey: ['library', 'memberships', uuids],
 		queryFn: ({ signal }) => loadFileMemberships(uuids, signal),
@@ -41,8 +38,7 @@ export function ManageMembershipsDialog({
 	const groups = (['folders', 'tags'] as const).map(kind => ({
 		kind,
 		chips: getMembershipChips(files, kind, intents[kind]),
-		changes: getMembershipChanges(files, kind, intents[kind]),
-		choices: kind === 'folders' ? folders : tags
+		changes: getMembershipChanges(files, kind, intents[kind])
 	}));
 	const changes = groups.flatMap(group =>
 		group.changes.map(change => ({
@@ -86,7 +82,7 @@ export function ManageMembershipsDialog({
 			<div className="flex flex-col gap-4">
 				<LibraryError error={memberships.error} retry={() => void memberships.refetch()} />
 				<LibraryError error={mutation.error} />
-				{groups.map(({ kind, chips, changes, choices }) => (
+				{groups.map(({ kind, chips, changes }) => (
 					<section key={kind} aria-label={kind === 'folders' ? 'Folders' : 'Tags'} className="space-y-2">
 						<h3 className="text-sm font-medium text-highlight">
 							{kind === 'folders' ? 'Folders' : 'Tags'}
@@ -134,11 +130,9 @@ export function ManageMembershipsDialog({
 							disabled={disabled}
 							loading={memberships.isFetching}
 							hideLabel
-							onChange={async (uuid, action) => {
-								const collection =
-									chips.find(item => item.uuid === uuid) ??
-									choices.data?.find(item => item.uuid === uuid);
-								if (!collection || disabled) return false;
+							onChange={async (collection, action) => {
+								if (disabled) return false;
+								const { uuid } = collection;
 								setIntents(previous => ({
 									...previous,
 									[kind]: new Map(previous[kind]).set(uuid, { collection, action })

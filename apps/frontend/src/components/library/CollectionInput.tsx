@@ -30,7 +30,7 @@ export function CollectionInput({
 	kind: 'folders' | 'tags';
 	selected: CollectionChoice[];
 	disabled: boolean;
-	onChange: (uuid: string, action: 'add' | 'remove') => Promise<boolean>;
+	onChange: (choice: CollectionChoice, action: 'add' | 'remove') => Promise<boolean>;
 	onCreate?: (name: string) => Promise<boolean>;
 	autoFocus?: boolean;
 	label?: string;
@@ -40,27 +40,33 @@ export function CollectionInput({
 	excludedUuids?: readonly string[];
 }) {
 	const [input, setInput] = useState('');
-	const choices = useCollectionChoices(kind);
-	const isLoading = loading || choices.isFetching;
-	const isDisabled = disabled || isLoading || !choices.data;
-	const available = (choices.data ?? []).filter(
-		item =>
-			!excludedUuids.includes(item.uuid) &&
-			!selected.some(value => value.uuid === item.uuid) &&
-			item.name.toLocaleLowerCase().includes(input.trim().toLocaleLowerCase())
-	);
+	const { query: choices, items, waiting } = useCollectionChoices(kind, input);
+	const isLoading = loading || choices.isFetching || waiting;
+	const isDisabled = disabled || loading;
+	const term = input.trim().toLocaleLowerCase();
+	const excluded = new Set([...excludedUuids, ...selected.map(item => item.uuid)]);
+	const available = items.filter(item => !excluded.has(item.uuid) && item.name.toLocaleLowerCase().includes(term));
 	const createKey = '__create-tag__';
+	const moreKey = '__more__';
+	const complete = choices.isSuccess && !waiting && !choices.hasNextPage;
 	if (
 		onCreate &&
-		choices.data &&
-		input.trim() &&
-		!choices.data.some(item => item.name.toLocaleLowerCase() === input.trim().toLocaleLowerCase())
+		complete &&
+		!choices.isFetching &&
+		term &&
+		![...items, ...selected].some(item => item.name.toLocaleLowerCase() === term)
 	) {
 		available.push({ uuid: createKey, name: `Create “${input.trim()}”` });
 	}
+	if (choices.hasNextPage && !waiting) available.push({ uuid: moreKey, name: `Load more ${kind}` });
 	async function attach(key: string) {
-		if (isDisabled) return;
-		const ok = key === createKey ? await onCreate?.(input.trim()) : await onChange(key, 'add');
+		const item = available.find(item => item.uuid === key);
+		if (isDisabled || !item) return;
+		if (key === moreKey) {
+			if (!choices.isFetching) await choices.fetchNextPage();
+			return;
+		}
+		const ok = key === createKey ? await onCreate?.(input.trim()) : await onChange(item, 'add');
 		if (ok) setInput('');
 	}
 	const label = customLabel ?? (kind === 'folders' ? 'Folders' : 'Tags');
@@ -105,7 +111,7 @@ export function CollectionInput({
 										className="size-8 shrink-0 rounded-md text-default hover:bg-input hover:text-highlight"
 										aria-label={`Remove ${item.name} from ${kind}`}
 										isDisabled={isDisabled}
-										onPress={() => void onChange(item.uuid, 'remove')}
+										onPress={() => void onChange(item, 'remove')}
 									>
 										<X aria-hidden size={14} />
 									</Button>
@@ -122,13 +128,13 @@ export function CollectionInput({
 								// Enter also accepts an unambiguous typed match before an option is highlighted.
 								if (
 									event.key === 'Enter' &&
+									complete &&
 									!event.nativeEvent.isComposing &&
 									!event.currentTarget.getAttribute('aria-activedescendant')
 								) {
 									const match =
-										available.find(
-											item => item.name.toLocaleLowerCase() === input.trim().toLocaleLowerCase()
-										) ?? (available.length === 1 ? available[0] : undefined);
+										available.find(item => item.name.toLocaleLowerCase() === term) ??
+										(available.length === 1 ? available[0] : undefined);
 									if (match) {
 										event.preventDefault();
 										void attach(match.uuid);
@@ -163,7 +169,7 @@ export function CollectionInput({
 						className="max-h-60 overflow-auto outline-none"
 						renderEmptyState={() => (
 							<p className="p-3 text-sm text-default">
-								{choices.isPending ? 'Loading…' : `No matching ${kind}.`}
+								{isLoading ? 'Loading…' : `No matching ${kind}.`}
 							</p>
 						)}
 					>
