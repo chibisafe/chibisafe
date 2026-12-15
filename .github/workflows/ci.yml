@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: v7-checks-${{ github.event.pull_request.number || github.run_id }}
+  group: checks-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -21,7 +21,7 @@ env:
 
 jobs:
   check:
-    name: v7 ${{ matrix.check }}
+    name: ${{ matrix.check }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
