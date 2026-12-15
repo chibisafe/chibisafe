@@ -705,7 +705,7 @@
 		box-shadow: 0 8px 18px #00000070, inset 0 0 0 1px #ffffff26;
 		animation: audio-preview-spin 18s linear infinite paused;
 	}
-	.audio-preview[data-playing] .audio-preview-disc {
+	.audio-preview[mediahasplayed]:not([mediapaused]) .audio-preview-disc {
 		animation-play-state: running;
 	}
 	.audio-preview-disc-center {
