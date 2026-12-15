@@ -11,7 +11,6 @@ import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
 import { initialState, isSuccess } from '@/utils/actions';
 import type { components } from '@/utils/openapiSchema';
-import { useQueryClient } from '@tanstack/react-query';
 import { type ElementRef, startTransition, useActionState, useEffect, useRef, useState } from 'react';
 
 type FolderPayload = Omit<components['schemas']['Folder'], 'createdAt' | 'editedAt'>;
@@ -21,16 +20,12 @@ export const FolderEditDialog = ({
 	inline = false
 }: { readonly data: FolderPayload; readonly inline?: boolean }) => {
 	const [isOpen, setIsOpen] = useState(false);
-	const queryClient = useQueryClient();
 	const [state, formAction, isPending] = useActionState(editFolder.bind(null, data.uuid), initialState);
 	const formRef = useRef<ElementRef<'form'>>(null);
 
 	useEffect(() => {
-		if (state && isSuccess(state)) {
-			setIsOpen(false);
-			void queryClient.invalidateQueries({ queryKey: ['library'] });
-		}
-	}, [state, queryClient]);
+		if (state && isSuccess(state)) setIsOpen(false);
+	}, [state]);
 
 	const handleDialogConfirm = () => {
 		formRef.current?.requestSubmit();

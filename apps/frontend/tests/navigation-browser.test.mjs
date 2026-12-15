@@ -370,3 +370,38 @@ test(
 		}
 	}
 );
+
+test(
+	'creating a role refreshes the visible list once and rechecks identity',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
+			const context = await browser.newContext();
+			await context.addCookies([{ name: 'files.session_token', value: 'fixture', url: baseURL }]);
+			const page = await context.newPage();
+			let reads = 0;
+			await page.route('**/api/v1/roles', route => {
+				const results =
+					++reads === 1 ? [] : [{ name: 'Editors', uuid: 'role', permissions: {}, storageQuota: 0 }];
+				return route.fulfill({ json: { count: results.length, results } });
+			});
+			await page.goto(`${baseURL}/uploads?admin=roles`);
+			await page.locator('ul[aria-label="Roles"]').waitFor({ state: 'attached' });
+			await page.getByRole('button', { name: 'New role', exact: true }).press('Enter');
+			const dialog = page.getByRole('dialog').filter({ has: page.locator('input[name=name]') });
+			await dialog.locator('input[name=name]').fill('Editors');
+			await dialog.getByRole('button', { name: 'Create role' }).click();
+			await dialog.waitFor({ state: 'hidden' });
+			await page.getByText('Editors', { exact: true }).waitFor();
+			const { requests } = await (await fetch(`${fixtureURL}/__fixture`)).json();
+			assert.ok(requests.some(r => r.path === '/api/v1/roles' && r.method === 'POST'));
+			assert.ok(requests.filter(r => r.path === '/api/v1/users/me').length >= 2);
+			assert.equal(reads, 2);
+		} finally {
+			await browser.close();
+		}
+	}
+);

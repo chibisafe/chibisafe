@@ -1,7 +1,5 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
-
 import { createRole } from '@/actions/createRole';
 import { DialogContainer } from '@/components/DialogContainer';
 import { Form } from '@/components/ui/Form';
@@ -10,17 +8,13 @@ import { initialState, isSuccess } from '@/utils/actions';
 import { type ElementRef, useActionState, useEffect, useRef, useState } from 'react';
 
 export const CreateRoleDialog = () => {
-	const client = useQueryClient();
 	const [isOpen, setIsOpen] = useState(false);
 	const [state, formAction, isPending] = useActionState(createRole, initialState);
 	const formRef = useRef<ElementRef<'form'>>(null);
 
 	useEffect(() => {
-		if (state && isSuccess(state)) {
-			setIsOpen(false);
-			void client.invalidateQueries({ queryKey: ['admin', 'roles'] });
-		}
-	}, [state, client]);
+		if (state && isSuccess(state)) setIsOpen(false);
+	}, [state]);
 
 	const handleDialogConfirm = () => {
 		formRef.current?.requestSubmit();
