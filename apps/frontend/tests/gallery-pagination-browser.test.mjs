@@ -239,3 +239,23 @@ test(
 			assert.equal(await page.getByRole('option', { name: 'Sample 1999', exact: true }).count(), 0);
 		})
 );
+
+test('quarantine keeps the correct file row when revisiting cached list pages', { skip: !enabled }, async () =>
+	withGallery(async page => {
+		const checkPage = async number => {
+			await ready(page, number);
+			assert.equal(params(page).get('page'), String(number));
+			await page.getByRole('button', { name: `Preview page-${number}.txt`, exact: true }).waitFor();
+		};
+		await page.goto(`${baseURL}/admin/quarantine?page=3`);
+		await checkPage(3);
+		await top(page).getByRole('button', { name: 'Previous', exact: true }).click();
+		await checkPage(2);
+		await top(page).getByRole('button', { name: 'Next', exact: true }).click();
+		await checkPage(3);
+		await page.goBack();
+		await checkPage(2);
+		await page.goForward();
+		await checkPage(3);
+	})
+);
