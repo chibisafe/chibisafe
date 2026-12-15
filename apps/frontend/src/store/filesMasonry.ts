@@ -10,12 +10,34 @@ export type FileWithFileMetadata = Pick<
 
 export const fileMasonryModalItemsAtom = atom<FileWithFileMetadata[] | null>(null);
 
-export const fileMasonryModalItemAtom = atom<{
-	readonly data: FileWithFileMetadata;
-	readonly index: number;
-} | null>(null);
+const previewUuidAtom = atom<string | null>(null);
+export const fileMasonryScrollRequestAtom = atom<string | null>(null);
 
-export const fileMasonryModalItemIndexAtom = atom(0);
+export const fileMasonryModalItemAtom = atom(
+	get => {
+		const uuid = get(previewUuidAtom);
+		if (uuid === null) return null;
+		const items = get(fileMasonryModalItemsAtom);
+		const index = items?.findIndex(file => file.uuid === uuid) ?? -1;
+		return items && index >= 0 ? { data: items[index], index } : null;
+	},
+	(_get, set, uuid: string | null) => set(previewUuidAtom, uuid)
+);
+
+export const updateFilePreviewItemsAtom = atom(
+	null,
+	(get, set, items: FileWithFileMetadata[] | null, allowQuarantine = false) => {
+		set(fileMasonryModalItemsAtom, items);
+		const current = get(fileMasonryModalItemAtom);
+		if (!current || (current.data.quarantineFile && !allowQuarantine)) set(previewUuidAtom, null);
+		if (!items) set(fileMasonryScrollRequestAtom, null);
+	}
+);
+
+export const closeFilePreviewAtom = atom(null, (get, set) => {
+	set(fileMasonryScrollRequestAtom, get(previewUuidAtom));
+	set(previewUuidAtom, null);
+});
 
 export const fileMasonrySelectionAtom = atomWithImmer<FileWithFileMetadata['uuid'][]>([]);
 

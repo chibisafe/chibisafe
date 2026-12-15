@@ -313,3 +313,49 @@ for (const manager of [false, true]) {
 		})
 	);
 }
+
+test('a metadata refresh keeps the closed preview card mounted and centered', { skip }, async () =>
+	withGallery(
+		'masonry',
+		async page => {
+			await page.addInitScript(() => {
+				window.EventSource = class extends EventSource {
+					constructor(...args) {
+						super(...args);
+						window.libraryEvents = this;
+					}
+				};
+			});
+			await page.reload();
+			await page.waitForFunction(() => window.libraryEvents?.readyState === EventSource.OPEN);
+			await page.evaluate(() => window.scrollTo(0, 1900));
+			const preview = page.getByRole('link', { name: /^Preview Gallery file 29\b/ }).first();
+			await preview.click();
+			const dialog = page.getByRole('dialog', { name: 'gallery-29.webp' });
+			await dialog.waitFor();
+			await page.keyboard.press('Escape');
+			await dialog.waitFor({ state: 'hidden' });
+			// Masonic follows dynamic cell positions for 400 ms after centering.
+			await page.waitForTimeout(500);
+			const top = await page.evaluate(() => window.scrollY);
+			assert.ok(top > 500);
+			const card = await preview.elementHandle();
+			await page.route('**/api/v1/search?*', async route => {
+				const response = await route.fetch();
+				const data = await response.json();
+				for (const file of data.results) file.thumbnailVersion = 'changed';
+				await route.fulfill({ json: data });
+			});
+			await page.evaluate(() =>
+				window.libraryEvents.dispatchEvent(new MessageEvent('file.postProcessing.completed'))
+			);
+			await page.locator('img[src*="gallery-29.webp?v=changed"]').first().waitFor({ state: 'attached' });
+			await page.evaluate(
+				() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+			);
+			assert.ok(await card.evaluate(node => node.isConnected));
+			assert.equal(await page.evaluate(() => window.scrollY), top);
+		},
+		{ viewport: { width: 1050, height: 620 } }
+	)
+);

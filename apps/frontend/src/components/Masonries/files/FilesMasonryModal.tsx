@@ -13,11 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { modalContentStyles, modalOverlayStyles } from '@/components/ui/Modal';
 import { useViewer } from '@/hooks/useViewer';
-import {
-	fileMasonryModalItemAtom,
-	fileMasonryModalItemIndexAtom,
-	fileMasonryModalItemsAtom
-} from '@/store/filesMasonry';
+import { closeFilePreviewAtom, fileMasonryModalItemAtom, fileMasonryModalItemsAtom } from '@/store/filesMasonry';
 import { openDialogAtom } from '@/store/openDialog';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
@@ -37,7 +33,7 @@ export function FilesMasonryModal({
 	const openDialog = useAtomValue(openDialogAtom);
 	const modalItems = useAtomValue(fileMasonryModalItemsAtom);
 	const [modalItem, setModalItem] = useAtom(fileMasonryModalItemAtom);
-	const setModalItemIndex = useSetAtom(fileMasonryModalItemIndexAtom);
+	const closePreview = useSetAtom(closeFilePreviewAtom);
 	const isImage = modalItem?.data.fileMetadata?.mimeType?.startsWith('image/');
 	const isVideo = modalItem?.data.fileMetadata?.mimeType?.startsWith('video/');
 	const isAudio = modalItem?.data.fileMetadata?.mimeType?.startsWith('audio/');
@@ -86,7 +82,7 @@ export function FilesMasonryModal({
 			setIsSwipingLeft(false);
 			setIsSwipingRight(false);
 
-			setModalItem({ data: newItem, index: previousIndex });
+			setModalItem(newItem.uuid);
 		}
 	};
 
@@ -96,7 +92,7 @@ export function FilesMasonryModal({
 			setIsSwipingLeft(false);
 			setIsSwipingRight(false);
 
-			setModalItem({ data: newItem, index: nextIndex });
+			setModalItem(newItem.uuid);
 		}
 	};
 
@@ -154,8 +150,7 @@ export function FilesMasonryModal({
 		if (!isOpen) {
 			setLoadedUuid(null);
 			setFailedUuid(null);
-			setModalItem(null);
-			setModalItemIndex(modalItem?.index ?? 0);
+			closePreview();
 		}
 	};
 

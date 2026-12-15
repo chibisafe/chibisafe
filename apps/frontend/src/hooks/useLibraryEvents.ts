@@ -1,20 +1,21 @@
 import { publicAPIClient } from '@/lib/openAPIClient';
+import { UploadQueueContext } from '@/store/uploadQueueContext';
 import { uploadsQueueAtom } from '@/store/uploads';
 import { beforeSessionRedirect, expireBrowserSession } from '@/utils/sessionExpiry';
 import { createSessionProbe } from '@/utils/sessionProbe';
 import { parseCompletedUpload } from '@/utils/uploadResult';
-import { useQueryClient } from '@tanstack/react-query';
 import { useStore } from 'jotai';
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 export function useLibraryEvents({ probeOnError }: { probeOnError: boolean }) {
-	const client = useQueryClient();
+	const { owner, runtime } = useContext(UploadQueueContext) ?? {};
 	const store = useStore();
 	const shouldProbe = useRef(probeOnError);
 	useEffect(() => {
 		shouldProbe.current = probeOnError;
 	}, [probeOnError]);
 	useEffect(() => {
+		if (!owner || !runtime) return;
 		const stream = new EventSource('/api/v1/sse', { withCredentials: true });
 		const controller = new AbortController();
 		const probe = createSessionProbe(async () => {
@@ -28,18 +29,19 @@ export function useLibraryEvents({ probeOnError }: { probeOnError: boolean }) {
 			probe.stop();
 			controller.abort();
 		});
-		stream.addEventListener('error', () => {
-			if (shouldProbe.current) void probe.check();
-		});
-		let timer: ReturnType<typeof setTimeout> | undefined;
+		const options = { signal: controller.signal };
+		stream.addEventListener(
+			'error',
+			() => {
+				if (shouldProbe.current) void probe.check();
+			},
+			options
+		);
 		const refresh = () => {
-			if (timer) return;
-			timer = setTimeout(() => {
-				timer = undefined;
-				void client.invalidateQueries({ queryKey: ['library'] });
-			}, 250);
+			if (runtime.owner === owner) runtime.refresh.schedule();
 		};
 		const completed = (event: MessageEvent<string>) => {
+			if (runtime.owner !== owner) return;
 			try {
 				const result = parseCompletedUpload(JSON.parse(event.data));
 				if (result)
@@ -59,15 +61,14 @@ export function useLibraryEvents({ probeOnError }: { probeOnError: boolean }) {
 			toast.error('File processing failed. Check the upload queue or retry thumbnail generation.');
 			refresh();
 		};
-		stream.addEventListener('file.postProcessing.completed', refresh);
-		stream.addEventListener('upload.session.completed', completed);
-		stream.addEventListener('file.postProcessing.failed', failed);
+		stream.addEventListener('file.postProcessing.completed', refresh, options);
+		stream.addEventListener('upload.session.completed', completed, options);
+		stream.addEventListener('file.postProcessing.failed', failed, options);
 		return () => {
 			unsubscribeExpiry();
 			probe.stop();
 			controller.abort();
 			stream.close();
-			if (timer) clearTimeout(timer);
 		};
-	}, [client, store]);
+	}, [owner, runtime, store]);
 }

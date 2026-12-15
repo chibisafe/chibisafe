@@ -13,7 +13,7 @@ import { PopoverClose, PopoverContent, PopoverDescription } from '@/components/u
 import { TextField } from '@/components/ui/TextField';
 import { Tooltip, TooltipContent } from '@/components/ui/Tooltip';
 import { useLibraryMutation } from '@/hooks/useLibrary';
-import { type FileWithFileMetadata, fileMasonryModalItemAtom } from '@/store/filesMasonry';
+import { type FileWithFileMetadata, closeFilePreviewAtom, fileMasonryModalItemAtom } from '@/store/filesMasonry';
 import { openDialogAtom } from '@/store/openDialog';
 import { buttonStyles } from '@/styles/ui/button';
 import { copyText } from '@/utils/clipboard';
@@ -48,6 +48,7 @@ export function FilesMasonryModalToolbar({
 	const canEdit = isOwner || Boolean(user?.permissions.canManageFiles);
 	const canModerate = isAdmin && user?.permissions.canManageFiles;
 	const canShare = !data.quarantineFile;
+	const closePreview = useSetAtom(closeFilePreviewAtom);
 	const setModalItem = useSetAtom(fileMasonryModalItemAtom);
 	const [openDialog, setOpenDialog] = useAtom(openDialogAtom);
 	const [reason, setReason] = useState('');
@@ -302,7 +303,7 @@ export function FilesMasonryModalToolbar({
 				size="icon"
 				variant="unset"
 				className="max-sm:size-11"
-				onPress={() => setModalItem(null)}
+				onPress={() => closePreview()}
 			>
 				<X aria-hidden size={22} />
 			</Button>

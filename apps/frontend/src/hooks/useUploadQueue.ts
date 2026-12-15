@@ -5,6 +5,7 @@ import { beforeSessionRedirect } from '@/utils/sessionExpiry';
 import { type UploadDestination, transferGuestUpload } from '@/utils/upload';
 import { createUploadQueue } from '@/utils/uploadQueue';
 import { restoreUploads, serializeUploads } from '@/utils/uploadRecovery';
+import { createUploadRefresh } from '@/utils/uploadRefresh';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useStore } from 'jotai';
 import { type PropsWithChildren, createElement, useCallback, useContext, useEffect, useState } from 'react';
@@ -13,7 +14,7 @@ import { toast } from 'sonner';
 type Store = ReturnType<typeof useStore>;
 
 function createRuntime(store: Store, client: QueryClient, guest: boolean): QueueRuntime {
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	const refresh = createUploadRefresh(client);
 	let storageWarning = false;
 
 	const queue = createUploadQueue({
@@ -36,14 +37,10 @@ function createRuntime(store: Store, client: QueryClient, guest: boolean): Queue
 			}
 		},
 		refresh: () => {
-			if (guest || timer) return;
-			timer = setTimeout(() => {
-				timer = undefined;
-				void client.invalidateQueries({ queryKey: ['library'] });
-			}, 300);
+			if (!guest && entry.owner) refresh.schedule();
 		}
 	});
-	const entry: QueueRuntime = { queue };
+	const entry: QueueRuntime = { queue, refresh };
 	return entry;
 }
 export function useUploadQueue() {
@@ -103,14 +100,18 @@ export function UploadQueueProvider({ children, guest = false }: PropsWithChildr
 				event.returnValue = '';
 			}
 		};
-		const unsubscribeExpiry = beforeSessionRedirect(() => entry.queue.stop());
+		const stop = () => {
+			entry.queue.stop();
+			entry.owner = undefined;
+			entry.refresh.cancel();
+		};
+		const unsubscribeExpiry = beforeSessionRedirect(stop);
 		window.addEventListener('online', online);
 		window.addEventListener('beforeunload', unloading);
 		return () => {
 			unsubscribeExpiry();
 			setReadyOwner(undefined);
-			entry.queue.stop();
-			entry.owner = undefined;
+			stop();
 			store.set(uploadsQueueAtom, []);
 			window.removeEventListener('online', online);
 			window.removeEventListener('beforeunload', unloading);
