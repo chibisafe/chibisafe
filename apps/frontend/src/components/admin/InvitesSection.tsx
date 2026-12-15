@@ -10,7 +10,7 @@ import { inviteExpiry, inviteStatus, localDateTime, requireOk } from '@/utils/ma
 import type { paths } from '@/utils/openapiSchema';
 import { useQuery } from '@tanstack/react-query';
 import { MailIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Form } from 'react-aria-components';
 
 type Invite = paths['/api/v1/invites']['get']['responses']['200']['content']['application/json']['results'][number];
@@ -104,7 +104,7 @@ export function InvitesSection() {
 }
 function InviteDialog({ action, onClose }: { readonly action: InviteAction; readonly onClose: () => void }) {
 	const mutation = useAdminMutation();
-	const form = useRef<HTMLFormElement>(null);
+	const formId = useId();
 	const [expiry, setExpiry] = useState(action.kind === 'edit' ? localDateTime(action.invite.expiresAt) : '');
 	async function save() {
 		const ok = await mutation.run(
@@ -140,11 +140,11 @@ function InviteDialog({ action, onClose }: { readonly action: InviteAction; read
 			onClose={onClose}
 			confirmText={action.kind === 'edit' ? 'Save expiry' : 'Revoke invite'}
 			destructive={action.kind === 'revoke'}
-			onConfirm={() => (action.kind === 'edit' ? form.current?.requestSubmit() : void save())}
+			{...(action.kind === 'edit' ? { confirmForm: formId } : { onConfirm: save })}
 		>
 			{action.kind === 'edit' && (
 				<Form
-					ref={form}
+					id={formId}
 					onSubmit={event => {
 						event.preventDefault();
 						void save();
@@ -158,7 +158,6 @@ function InviteDialog({ action, onClose }: { readonly action: InviteAction; read
 						isDisabled={mutation.pending}
 						description="Your local time. Leave blank for no expiry."
 					/>
-					<button hidden type="submit" />
 				</Form>
 			)}
 		</ManagementDialog>

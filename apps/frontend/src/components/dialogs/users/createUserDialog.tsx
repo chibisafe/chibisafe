@@ -6,7 +6,7 @@ import { openAPIClient } from '@/lib/openAPIClient';
 import { newPasswordDescription, validateRegistration } from '@/utils/account';
 import { requireOk } from '@/utils/management';
 import { Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Form } from 'react-aria-components';
 
 export function CreateUserDialog() {
@@ -23,19 +23,19 @@ export function CreateUserDialog() {
 }
 function CreateUserForm({ onClose }: { readonly onClose: () => void }) {
 	const mutation = useAdminMutation();
-	const form = useRef<HTMLFormElement>(null);
+	const formId = useId();
 	return (
 		<ManagementDialog
 			title="Create user"
 			description="Create an account, then assign its roles from the user list."
 			onClose={onClose}
-			onConfirm={() => form.current?.requestSubmit()}
+			confirmForm={formId}
 			confirmText="Create user"
 			pending={mutation.pending}
 			error={mutation.error}
 		>
 			<Form
-				ref={form}
+				id={formId}
 				className="space-y-4"
 				onSubmit={event => {
 					event.preventDefault();
@@ -81,7 +81,6 @@ function CreateUserForm({ onClose }: { readonly onClose: () => void }) {
 					isRequired
 					isDisabled={mutation.pending}
 				/>
-				<button type="submit" hidden />
 			</Form>
 		</ManagementDialog>
 	);

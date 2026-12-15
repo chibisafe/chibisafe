@@ -5,7 +5,7 @@ import { useAdminMutation } from '@/hooks/useAdminMutation';
 import { openAPIClient } from '@/lib/openAPIClient';
 import { requireOk } from '@/utils/management';
 import { quotaBytes, quotaInput } from '@/utils/storageQuota';
-import { useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Form } from 'react-aria-components';
 
 type Role = { uuid: string; name: string; storageQuota: number };
@@ -23,7 +23,7 @@ export function SetRoleQuotaDialog({ role }: { readonly role: Role }) {
 function QuotaForm({ role, onClose }: { readonly role: Role; readonly onClose: () => void }) {
 	const [value, setValue] = useState(() => quotaInput(role.storageQuota));
 	const mutation = useAdminMutation();
-	const form = useRef<HTMLFormElement>(null);
+	const formId = useId();
 	return (
 		<ManagementDialog
 			title={`Storage quota: ${role.name}`}
@@ -31,10 +31,10 @@ function QuotaForm({ role, onClose }: { readonly role: Role; readonly onClose: (
 			pending={mutation.pending}
 			error={mutation.error}
 			onClose={onClose}
-			onConfirm={() => form.current?.requestSubmit()}
+			confirmForm={formId}
 		>
 			<Form
-				ref={form}
+				id={formId}
 				className="space-y-5"
 				onSubmit={event => {
 					event.preventDefault();
@@ -62,7 +62,6 @@ function QuotaForm({ role, onClose }: { readonly role: Role; readonly onClose: (
 				<p className="text-xs text-muted-foreground">
 					1 GB = 1,000 MB. Set 0 to allow no storage through this role.
 				</p>
-				<button type="submit" hidden />
 			</Form>
 		</ManagementDialog>
 	);

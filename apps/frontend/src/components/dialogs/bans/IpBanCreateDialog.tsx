@@ -5,12 +5,12 @@ import { DialogContainer } from '@/components/DialogContainer';
 import { Form } from '@/components/ui/Form';
 import { TextField } from '@/components/ui/TextField';
 import { initialState, isSuccess } from '@/utils/actions';
-import { type ElementRef, useActionState, useEffect, useRef, useState } from 'react';
+import { useActionState, useEffect, useId, useState } from 'react';
 
 export const IpBanCreateDialog = () => {
 	const [isOpen, setIsOpen] = useState(false);
 	const [state, formAction, isPending] = useActionState(createIpBan, initialState);
-	const formRef = useRef<ElementRef<'form'>>(null);
+	const formId = useId();
 
 	useEffect(() => {
 		if (state && isSuccess(state)) {
@@ -18,23 +18,18 @@ export const IpBanCreateDialog = () => {
 		}
 	}, [state]);
 
-	const handleDialogConfirm = () => {
-		formRef.current?.requestSubmit();
-	};
-
 	return (
 		<DialogContainer
 			button="Ban new IP"
 			description="The submitted IP will be banned and won't be able to use the service until unbanned."
 			isOpen={isOpen}
 			onOpenChange={setIsOpen}
-			onConfirm={handleDialogConfirm}
+			confirmForm={formId}
 			isSubmitting={isPending}
 			confirmText="Confirm"
 		>
 			<Form
-				// @ts-expect-error - ref is not a valid prop for Form
-				ref={formRef}
+				id={formId}
 				action={formAction}
 				className="flex flex-col gap-4"
 				key={state?.ok?.toString()}

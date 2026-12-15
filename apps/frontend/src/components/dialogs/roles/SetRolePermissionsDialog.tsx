@@ -9,8 +9,7 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { Form } from '@/components/ui/Form';
 import { initialState, isSuccess } from '@/utils/actions';
 import type { components, paths } from '@/utils/openapiSchema';
-import type { ElementRef } from 'react';
-import { useActionState, useEffect, useRef, useState } from 'react';
+import { useActionState, useEffect, useId, useState } from 'react';
 
 const permissions = [
 	{
@@ -82,7 +81,7 @@ export const SetRolePermissionsDialog = ({
 }) => {
 	const client = useQueryClient();
 	const [isOpen, setIsOpen] = useState(false);
-	const formRef = useRef<ElementRef<'form'>>(null);
+	const formId = useId();
 	const [data, setData] = useState(role.permissions);
 	const [state, formAction, isPending] = useActionState(setRolePermissions.bind(null, role.uuid, data), initialState);
 
@@ -97,10 +96,6 @@ export const SetRolePermissionsDialog = ({
 		}
 	}, [state, client]);
 
-	const handleDialogConfirm = () => {
-		formRef.current?.requestSubmit();
-	};
-
 	return (
 		<DialogContainer
 			button="Edit permissions"
@@ -108,7 +103,7 @@ export const SetRolePermissionsDialog = ({
 			description="Use this form to edit the permissions for this role. Permissions control what actions users with this role can perform."
 			isOpen={isOpen}
 			onOpenChange={setIsOpen}
-			onConfirm={handleDialogConfirm}
+			confirmForm={formId}
 			isSubmitting={isPending}
 			hasIcon={false}
 		>
@@ -121,8 +116,7 @@ export const SetRolePermissionsDialog = ({
 			</Callout>
 
 			<Form
-				// @ts-expect-error - ref is not a valid prop for Form
-				ref={formRef}
+				id={formId}
 				action={formAction}
 				className="flex flex-col gap-4"
 				key={state?.ok?.toString()}
