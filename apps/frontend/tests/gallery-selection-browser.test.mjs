@@ -279,3 +279,22 @@ test('masonry drag starts in gaps and either outer margin and adds files while s
 		await checkBlankClick(page, leftMargin, 400, total);
 	})
 );
+
+test('a reverted draft keeps the selected card mounted and hides stale actions until restored', { skip }, async () =>
+	withGallery('masonry', async page => {
+		const card = page.locator('[data-library-card]').first();
+		await card.locator('input[type=checkbox]').evaluate(input => input.click());
+		await selectedCount(page, 1);
+		const original = await card.elementHandle();
+		const field = page.getByRole('searchbox', { name: 'Search files' });
+		await field.fill('draft');
+		await page.locator('[inert] [data-library-card]').first().waitFor({ state: 'attached' });
+		assert.equal(await selectionBar(page).count(), 0);
+		await field.fill('');
+		await selectedCount(page, 1);
+		assert.ok(await original.evaluate(el => el.isConnected));
+		await field.fill('Gallery');
+		await page.waitForURL(url => url.searchParams.get('search') === 'Gallery');
+		await selectionBar(page).waitFor({ state: 'hidden' });
+	})
+);
