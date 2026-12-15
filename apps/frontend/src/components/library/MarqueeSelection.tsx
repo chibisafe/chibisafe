@@ -197,12 +197,18 @@ export function MarqueeSelection({
 			);
 		}
 
+		function scheduleDraw() {
+			if (drag?.active && !drag.frame) drag.frame = requestAnimationFrame(draw);
+		}
+
 		function draw(time: number) {
 			if (!drag) return;
+			drag.frame = 0;
 			const viewportBounds = surface.getBoundingClientRect();
 			const elapsed = drag.frameTime === 0 ? 0 : Math.min(time - drag.frameTime, 32);
-			drag.frameTime = time;
-			const scrollStep = (getScrollSpeed(drag.point.y, viewportBounds, window.innerHeight) * elapsed) / 1000;
+			const speed = getScrollSpeed(drag.point.y, viewportBounds, window.innerHeight);
+			const scrollStep = (speed * elapsed) / 1000;
+			drag.frameTime = speed ? time : 0;
 			if (scrollStep) window.scrollBy({ top: scrollStep, behavior: 'instant' });
 			const bounds = scrollStep ? surface.getBoundingClientRect() : viewportBounds;
 			const next = getMarqueeBounds(drag, bounds);
@@ -215,16 +221,33 @@ export function MarqueeSelection({
 					: { bounds: next, surface }
 			);
 			preview(hitKeys(next, bounds, itemsRoot));
-			drag.frame = requestAnimationFrame(draw);
+			if (speed && (!elapsed || bounds.top !== viewportBounds.top)) scheduleDraw();
 		}
 
 		function onPointerMove(event: PointerEvent) {
 			if (drag?.pointerId !== event.pointerId) return;
+			if (drag.point.x === event.clientX && drag.point.y === event.clientY) return;
 			drag.point = { x: event.clientX, y: event.clientY };
 			if (!drag.active && Math.hypot(drag.point.x - drag.start.x, drag.point.y - drag.start.y) >= dragThreshold) {
 				drag.active = true;
-				drag.frame = requestAnimationFrame(draw);
+				const { signal } = drag.listeners;
+				window.addEventListener('scroll', scheduleDraw, { capture: true, signal });
+				const resize = new ResizeObserver(scheduleDraw);
+				resize.observe(surface);
+				resize.observe(itemsRoot);
+				// Virtual cells can move or be replaced without changing the grid's outer size.
+				const changes = new MutationObserver(scheduleDraw);
+				changes.observe(itemsRoot, {
+					subtree: true,
+					childList: true,
+					attributeFilter: ['style', 'data-marquee-item']
+				});
+				signal.addEventListener('abort', () => {
+					resize.disconnect();
+					changes.disconnect();
+				});
 			}
+			scheduleDraw();
 		}
 
 		function onPointerUp(event: PointerEvent) {
