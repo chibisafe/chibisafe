@@ -94,7 +94,6 @@ export function AdminFilesBrowser({
 			/>
 			<Panel>
 				<UploadsToolbar
-					showUpload={false}
 					showSearch={!quarantine}
 					search={search}
 					onSearchChange={onInputChange}

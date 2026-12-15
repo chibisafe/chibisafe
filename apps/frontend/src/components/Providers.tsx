@@ -5,7 +5,6 @@ import { isUltrawideModeAtom } from '@/store/userSettings';
 import { beforeSessionRedirect } from '@/utils/sessionExpiry';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-// import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { Provider as JotaiProvider, useAtomValue } from 'jotai';
 import { type PropsWithChildren, useEffect } from 'react';
 import { RouterProvider } from 'react-aria-components';
@@ -53,7 +52,6 @@ export function Providers({ children }: PropsWithChildren) {
 					<Container>{children}</Container>
 				</RouterProvider>
 			</JotaiProvider>
-			{/* <ReactQueryDevtools initialIsOpen={false} /> */}
 		</QueryClientProvider>
 	);
 }

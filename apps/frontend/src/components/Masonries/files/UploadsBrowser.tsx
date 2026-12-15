@@ -79,10 +79,6 @@ export function UploadsBrowser({
 				<UploadsToolbar
 					search={search}
 					onSearchChange={onInputChange}
-					folderUuid={folderUuid}
-					tagUuid={tagUuid}
-					canUpload={user?.permissions.canUploadFiles ?? false}
-					showUpload={false}
 					sort={sort}
 					onSortChange={sort => updateSearch({ sort })}
 					view={view}
