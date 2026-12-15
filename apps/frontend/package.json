@@ -21,8 +21,6 @@
 		"update:deps": "pnpm dlx npm-check-updates -i"
 	},
 	"dependencies": {
-		"@fontsource-variable/inter": "^5.2.5",
-		"@fontsource-variable/noto-sans": "^5.2.7",
 		"@react-aria/utils": "^3.28.1",
 		"@simplewebauthn/browser": "^14.0.0",
 		"@tailwindcss/forms": "^0.5.10",
@@ -59,16 +57,13 @@
 	"devDependencies": {
 		"@biomejs/biome": "^1.9.4",
 		"@tailwindcss/vite": "^4.3.3",
-		"@tanstack/react-query-devtools": "^5.71.2",
 		"@types/node": "catalog:",
 		"@types/react": "^19.2.2",
 		"@types/react-dom": "^19.2.2",
 		"@types/set-cookie-parser": "^2.4.10",
 		"@vitejs/plugin-react": "^6.1.1",
-		"babel-plugin-react-compiler": "^19.0.0-beta-e993439-20250328",
 		"nitro": "^3.0.260903-beta",
 		"openapi-typescript": "^7.6.1",
-		"postcss": "^8.5.28",
 		"tailwindcss": "^4.1.0",
 		"tailwindcss-react-aria-components": "3.0.0-nightly-988096cf3-250218",
 		"tsx": "^4.23.15",
