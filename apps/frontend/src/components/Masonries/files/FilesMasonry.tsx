@@ -12,6 +12,7 @@ import { LibrarySkeleton } from '@/components/library/LibrarySkeleton';
 import { MarqueeSelection } from '@/components/library/MarqueeSelection';
 import { CardSelectionCheckbox, SelectableCard } from '@/components/library/SelectableCard';
 import { useFileMarqueeSelection, useFileSelectionPreview } from '@/hooks/useFileMarqueeSelection';
+import { useFilePreviewItems } from '@/hooks/useFilePreviewItems';
 import { useMaxColumns } from '@/hooks/useMaxColumns';
 import { useViewer } from '@/hooks/useViewer';
 import { type FileRangeSelection, createFileRangeSelection } from '@/store/fileRangeSelection';
@@ -20,8 +21,7 @@ import {
 	createFileMasonryItemSelectionAtom,
 	fileMasonryMobileSelectionActiveAtom,
 	fileMasonryModalItemAtom,
-	fileMasonryModalItemIndexAtom,
-	fileMasonryModalItemsAtom,
+	fileMasonryScrollRequestAtom,
 	fileMasonrySelectionActiveAtom,
 	fileMasonrySelectionAtom
 } from '@/store/filesMasonry';
@@ -59,7 +59,6 @@ function FilesMasonryItem({
 	readonly isAdmin: boolean;
 	readonly item: {
 		readonly data: FileWithFileMetadata;
-		readonly index: number;
 	};
 }) {
 	const setModalItem = useSetAtom(fileMasonryModalItemAtom);
@@ -134,13 +133,13 @@ function FilesMasonryItem({
 							if (quarantined && (event.key === 'Enter' || event.key === ' ')) {
 								event.preventDefault();
 								if (selectable && event.shiftKey) select(uuid, true);
-								else setModalItem(item);
+								else setModalItem(uuid);
 							}
 						}}
 						onClick={event => {
 							event.preventDefault();
 							if (selectable && event.shiftKey) select(uuid, true);
-							else setModalItem(item);
+							else setModalItem(uuid);
 						}}
 						rel="noopener noreferrer"
 						target="_blank"
@@ -236,7 +235,7 @@ function FilesGrid({
 	files,
 	selectableIds,
 	maxColumns,
-	modalItemIndex,
+	scrollIndex,
 	showDetails,
 	isAdmin,
 	showOwnership,
@@ -245,7 +244,7 @@ function FilesGrid({
 	readonly files: FileWithFileMetadata[];
 	readonly selectableIds: readonly string[];
 	readonly maxColumns: number;
-	readonly modalItemIndex: number;
+	readonly scrollIndex: number;
 	readonly showDetails: boolean;
 	readonly isAdmin: boolean;
 	readonly showOwnership: boolean;
@@ -312,7 +311,7 @@ function FilesGrid({
 				maxColumnCount={maxColumns}
 				render={renderItem}
 				role="list"
-				scrollToIndex={{ index: modalItemIndex, align: 'center' }}
+				centerIndex={scrollIndex < 0 ? undefined : scrollIndex}
 			/>
 		</MarqueeSelection>
 	);
@@ -335,45 +334,30 @@ export const FilesMasonry = memo(function FilesMasonry({
 	const user = useViewer();
 	const canManageFiles = Boolean(user?.permissions.canManageFiles);
 	const showDetails = useAtomValue(showFileDetailsAtom);
-	const setModalItem = useSetAtom(fileMasonryModalItemAtom);
-	const setModalItems = useSetAtom(fileMasonryModalItemsAtom);
-	const [modalItemIndex, setModalItemIndex] = useAtom(fileMasonryModalItemIndexAtom);
+	useFilePreviewItems(data?.results, allowQuarantineInformation && canManageFiles);
+	const [scrollRequest, setScrollRequest] = useAtom(fileMasonryScrollRequestAtom);
+	const scrollIndex =
+		scrollRequest === null ? -1 : (data?.results.findIndex(file => file.uuid === scrollRequest) ?? -1);
+	useEffect(() => {
+		if (scrollRequest !== null) setScrollRequest(null);
+	}, [scrollRequest, setScrollRequest]);
 	const setSelection = useSetAtom(fileMasonrySelectionAtom);
 	const setIsMobileSelectionActive = useSetAtom(fileMasonryMobileSelectionActiveAtom);
 
 	useEffect(() => {
-		setModalItems(data?.results ?? null);
-		setModalItem(current => {
-			if (!current) return null;
-			const index = data?.results.findIndex(file => file.uuid === current.data.uuid) ?? -1;
-			const file = data?.results[index];
-			return file && (!file.quarantineFile || allowQuarantineInformation) ? { data: file, index } : null;
-		});
-		setModalItemIndex(0);
 		const selectable = new Set(getSelectableFileIds(data?.results ?? [], canManageFiles));
 		setSelection(selection => {
 			const next = selection.filter(uuid => selectable.has(uuid));
 			return next.length === selection.length ? selection : next;
 		});
-	}, [
-		data,
-		allowQuarantineInformation,
-		canManageFiles,
-		setModalItem,
-		setModalItemIndex,
-		setModalItems,
-		setSelection
-	]);
+	}, [data, canManageFiles, setSelection]);
 
 	useEffect(
 		() => () => {
-			setModalItemIndex(0);
-			setModalItems(null);
-			setModalItem(null);
 			setSelection([]);
 			setIsMobileSelectionActive(false);
 		},
-		[setIsMobileSelectionActive, setModalItem, setModalItemIndex, setModalItems, setSelection]
+		[setIsMobileSelectionActive, setSelection]
 	);
 
 	if (!data?.results.length) {
@@ -396,7 +380,7 @@ export const FilesMasonry = memo(function FilesMasonry({
 			files={data.results}
 			selectableIds={selectableIds}
 			maxColumns={maxColumns}
-			modalItemIndex={modalItemIndex}
+			scrollIndex={scrollIndex}
 			showDetails={showDetails}
 			showOwnership={showOwnership}
 			allowQuarantineInformation={allowQuarantineInformation}

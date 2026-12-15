@@ -5,8 +5,9 @@ import { LibraryError } from '@/components/library/LibraryError';
 import { LibrarySkeleton } from '@/components/library/LibrarySkeleton';
 import { Button } from '@/components/ui/Button';
 import { Link } from '@/components/ui/Link';
+import { useFilePreviewItems } from '@/hooks/useFilePreviewItems';
 import { useViewer } from '@/hooks/useViewer';
-import { fileMasonryModalItemAtom, fileMasonryModalItemsAtom } from '@/store/filesMasonry';
+import { fileMasonryModalItemAtom } from '@/store/filesMasonry';
 import { formatBytes } from '@/utils/file';
 import { getFileDisplayName } from '@/utils/filesBrowser';
 import { overviewQueryOptions } from '@/utils/navigationQueries';
@@ -15,7 +16,7 @@ import { thumbnailURL } from '@/utils/publicMedia';
 import { useQuery } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { ArrowRight, EyeOff, File, Folder, ShieldAlert, Tags } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 function Thumbnail({
 	file,
@@ -70,25 +71,10 @@ function Section({ title, href, children }: { title: string; href: string; child
 export function Overview() {
 	const viewer = useViewer();
 	const setModal = useSetAtom(fileMasonryModalItemAtom);
-	const setModalItems = useSetAtom(fileMasonryModalItemsAtom);
+
 	const query = useQuery(overviewQueryOptions(viewer!.uuid));
 	const { files, folders, tags } = query.data ?? {};
-	useEffect(() => {
-		setModalItems(files?.results ?? null);
-		setModal(current => {
-			if (!current) return null;
-			const index =
-				files?.results.findIndex(file => file.uuid === current.data.uuid && !file.quarantineFile) ?? -1;
-			return !files || index < 0 ? null : { data: files.results[index], index };
-		});
-	}, [files, setModal, setModalItems]);
-	useEffect(
-		() => () => {
-			setModal(null);
-			setModalItems(null);
-		},
-		[setModal, setModalItems]
-	);
+	useFilePreviewItems(files?.results);
 
 	return (
 		<CollectionDropzone page name="your library" destination={{}}>
@@ -125,13 +111,13 @@ export function Overview() {
 						<Section title="Recent files" href="/uploads">
 							{files.results.length ? (
 								<ul className="card divide-y divide-white/5 overflow-hidden">
-									{files.results.map((file, index) => (
+									{files.results.map(file => (
 										<li key={file.uuid}>
 											<Button
 												static
 												variant="unset"
 												isDisabled={Boolean(file.quarantineFile)}
-												onPress={() => setModal({ data: file, index })}
+												onPress={() => setModal(file.uuid)}
 												aria-label={`Preview ${getFileDisplayName(file)}`}
 												className="flex h-auto w-full justify-start gap-3 rounded-none px-4 py-3 text-left hover:bg-white/5 sm:gap-4"
 											>
