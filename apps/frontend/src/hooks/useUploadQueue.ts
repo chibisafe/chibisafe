@@ -17,6 +17,7 @@ function createRuntime(store: Store, client: QueryClient, guest: boolean): Queue
 	let storageWarning = false;
 
 	const queue = createUploadQueue({
+		guest,
 		get: () => store.get(uploadsQueueAtom),
 		set: tasks => store.set(uploadsQueueAtom, tasks),
 		transfer: guest ? transferGuestUpload : undefined,

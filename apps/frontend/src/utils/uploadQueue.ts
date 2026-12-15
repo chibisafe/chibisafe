@@ -34,12 +34,16 @@ export function createUploadQueue({
 	set,
 	persist,
 	refresh,
+	guest = false,
+	thumbnail = createUploadThumbnail,
 	transfer = transferUpload
 }: {
 	get: () => UploadTask[];
 	set: (tasks: UploadTask[]) => void;
 	persist: (task: UploadTask) => void;
 	refresh: () => void;
+	guest?: boolean;
+	thumbnail?: typeof createUploadThumbnail;
 	transfer?: (...args: Parameters<typeof transferUpload>) => ReturnType<typeof transferUpload> | Promise<void>;
 }) {
 	const controllers = new Map<string, AbortController>();
@@ -176,12 +180,27 @@ export function createUploadQueue({
 			}
 		}
 	}
+	// Serialize decodes and queue only IDs so finished transfers can release their files.
+	let previews = Promise.resolve();
+	function schedulePreview(id: string, currentGeneration: number) {
+		previews = previews
+			.then(async () => {
+				if (currentGeneration !== generation) return;
+				const file = get().find(task => task.id === id)?.file;
+				if (!file) return;
+				const preview = await thumbnail(file);
+				if (!preview || currentGeneration !== generation) return;
+				const task = get().find(task => task.id === id);
+				if (task && !['cancelling', 'cancelled'].includes(task.status)) update(id, { thumbnail: preview });
+			})
+			.catch(() => undefined);
+	}
 	function enqueue(files: File[], destination: UploadDestination = {}, recoveryId?: string) {
 		const currentGeneration = generation;
 		const job = adding.then(async () => {
 			for (const file of files) {
-				const fingerprint = await fingerprintFile(file);
-				const thumbnail = await createUploadThumbnail(file);
+				if (generation !== currentGeneration) return;
+				const fingerprint = guest ? '' : await fingerprintFile(file);
 				if (generation !== currentGeneration) return;
 				const existing = get().find(
 					task =>
@@ -196,17 +215,16 @@ export function createUploadQueue({
 					throw new Error(
 						'This is not the original file. Select the same file with its original name and modification date.'
 					);
-				if (existing)
-					update(existing.id, { file, thumbnail, mimeType: file.type, status: 'queued', error: undefined });
+				const id = existing?.id ?? ulid();
+				if (existing) update(existing.id, { file, mimeType: file.type, status: 'queued', error: undefined });
 				else {
 					const task: UploadTask = {
-						id: ulid(),
+						id,
 						name: file.name,
 						size: file.size,
 						lastModified: file.lastModified,
 						fingerprint,
 						file,
-						thumbnail,
 						mimeType: file.type,
 						destination,
 						chunkSize: DEFAULT_UPLOAD_CHUNK_SIZE,
@@ -218,6 +236,7 @@ export function createUploadQueue({
 					persist(task);
 				}
 				pump();
+				if (file.type.startsWith('image/')) schedulePreview(id, currentGeneration);
 			}
 		});
 		adding = job.catch(() => undefined);
