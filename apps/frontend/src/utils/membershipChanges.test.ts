@@ -19,10 +19,7 @@ const files: MembershipFile[] = Array.from({ length: 7 }, (_, index) => ({
 for (const kind of ['folders', 'tags'] as const) {
 	test(`${kind}: untouched partial memberships stay unchanged`, () => {
 		assert.deepEqual(getMembershipChanges(files, kind, new Map()), []);
-		assert.deepEqual(getMembershipChips(files, kind, new Map()), [
-			{ ...hello, count: 2 },
-			{ ...goodbye, count: 3 }
-		]);
+		assert.deepEqual(getMembershipChips(files, kind, new Map()), [hello, goodbye]);
 	});
 
 	test(`${kind}: removing hello and re-adding goodbye removes 2 and adds only 4`, () => {
@@ -33,17 +30,14 @@ for (const kind of ['folders', 'tags'] as const) {
 		assert.deepEqual(getMembershipChips(files, kind, intents), []);
 		intents.set(goodbye.uuid, { collection: goodbye, action: 'add' });
 		const changes = getMembershipChanges(files, kind, intents);
-		assert.deepEqual(
-			changes.map(({ files, before, after }) => ({ files, before, after })),
-			[
-				{ files: ['0', '1'], before: 2, after: 0 },
-				{ files: ['0', '1', '5', '6'], before: 3, after: 7 }
-			]
-		);
-		assert.deepEqual(getMembershipChips(files, kind, intents), [{ ...goodbye, count: 7 }]);
+		assert.deepEqual(changes, [
+			{ collection: hello, action: 'remove', files: ['0', '1'] },
+			{ collection: goodbye, action: 'add', files: ['0', '1', '5', '6'] }
+		]);
+		assert.deepEqual(getMembershipChips(files, kind, intents), [goodbye]);
 		intents.delete(goodbye.uuid);
 		assert.equal(getMembershipChanges(files, kind, intents).length, 1);
-		assert.deepEqual(getMembershipChips(files, kind, intents), [{ ...goodbye, count: 3 }]);
+		assert.deepEqual(getMembershipChips(files, kind, intents), [goodbye]);
 	});
 
 	test(`${kind}: adding then removing a new collection is a no-op`, () => {

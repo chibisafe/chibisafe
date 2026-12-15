@@ -142,7 +142,7 @@ export function AdminFilesBrowser({
 				)}
 				<FileActions
 					files={data.results}
-					uuids={selection}
+					uuids={isSearchPending ? [] : selection}
 					onComplete={() => setSelection([])}
 					onSelectAll={() => setSelection(data.results.map(file => file.uuid))}
 					canEdit={canManageFiles}
@@ -158,7 +158,7 @@ export function AdminFilesBrowser({
 				disabled={pending || query.isError}
 				onChange={setPage}
 			/>
-			{pending ? (
+			{query.isPending ? (
 				<output className="p-12 text-center text-sm text-muted-foreground">Loading files…</output>
 			) : query.isError ? (
 				<div className="space-y-3 p-6">
@@ -179,12 +179,14 @@ export function AdminFilesBrowser({
 					)}
 				</div>
 			) : (
-				<FilesMasonry
-					data={data}
-					view={view}
-					isAdmin
-					allowQuarantineInformation={quarantine && canManageFiles}
-				/>
+				<div aria-busy={isSearchPending} inert={isSearchPending}>
+					<FilesMasonry
+						data={data}
+						view={view}
+						isAdmin
+						allowQuarantineInformation={quarantine && canManageFiles}
+					/>
+				</div>
 			)}
 			<FilesMasonryModal isAdmin allowQuarantineInformation={quarantine} />
 			<Pagination

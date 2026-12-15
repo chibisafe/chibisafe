@@ -1,6 +1,6 @@
 import { Checkbox } from '@/components/ui/Checkbox';
 import { TextField } from '@/components/ui/TextField';
-import { useCollectionChoices } from '@/hooks/useCollectionChoices';
+import { useSelectedChoices } from '@/hooks/useCollectionChoices';
 import { searchFiles } from '@/utils/libraryQueries';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -30,14 +30,16 @@ function CollectionPicker({
 	selected: string[];
 	onChange: (ids: string[]) => void;
 }) {
-	const choices = useCollectionChoices(kind);
+	const choices = useSelectedChoices(kind, selected);
 	return (
 		<CollectionInput
 			label={label}
 			kind={kind}
 			disabled={false}
-			selected={selected.map(uuid => choices.data?.find(item => item.uuid === uuid) ?? { uuid, name: uuid })}
-			onChange={async (uuid, action) => {
+			selected={choices.selected}
+			onChange={async (choice, action) => {
+				const { uuid } = choice;
+				if (action === 'add') choices.remember(choice);
 				onChange(action === 'add' ? [...new Set([...selected, uuid])] : selected.filter(id => id !== uuid));
 				return true;
 			}}

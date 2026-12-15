@@ -218,3 +218,63 @@ test('older checkpoints retain their chunk size without requiring new session me
 	assert.equal(restored.totalChunks, undefined);
 	assert.equal(restored.expiresAt, undefined);
 });
+
+test('each insertion and cancellation persists just its checkpoint, runtime status changes persist nothing', async () => {
+	let tasks: UploadTask[] = [];
+	const checkpoints: UploadTask[] = [];
+	const queue = createUploadQueue({
+		get: () => tasks,
+		set: next => {
+			tasks = next;
+		},
+		persist: task => checkpoints.push(task),
+		refresh: () => {},
+		transfer: () => new Promise<void>(() => {})
+	});
+	await queue.enqueue(Array.from({ length: 100 }, (_, i) => new File(['a'], String(i))));
+	assert.deepEqual(
+		checkpoints.map(task => task.id),
+		tasks.map(task => task.id)
+	);
+	queue.pause(tasks[4].id);
+	queue.resume(tasks[4].id);
+	await queue.cancel(tasks[5].id);
+	queue.stop();
+	assert.deepEqual(checkpoints.slice(100), [tasks[5]]);
+	assert.equal(tasks[5].status, 'cancelled');
+});
+
+test('guest transfers skip hashing and proceed during bounded preview work, ignoring late cancellation', async () => {
+	let tasks: UploadTask[] = [];
+	const pending = Promise.withResolvers<Blob>();
+	let previews = 0;
+	let transfers = 0;
+	const queue = createUploadQueue({
+		guest: true,
+		get: () => tasks,
+		set: next => {
+			tasks = next;
+		},
+		persist: () => {},
+		refresh: () => {},
+		thumbnail: () => {
+			previews++;
+			return pending.promise;
+		},
+		transfer: () => {
+			transfers++;
+			return new Promise<void>(() => {});
+		}
+	});
+	const file = new File(['x'], 'x.png', { type: 'image/png' });
+	file.arrayBuffer = () => Promise.reject(new Error('unexpected guest hash'));
+	await queue.enqueue([file, file]);
+	assert.equal(transfers, 2);
+	assert.equal(previews, 1);
+	await queue.cancel(tasks[0].id);
+	pending.resolve(new Blob());
+	await new Promise(resolve => setTimeout(resolve, 0));
+	assert.equal(tasks[0].thumbnail, undefined);
+	assert.ok(tasks[1].thumbnail);
+	queue.stop();
+});

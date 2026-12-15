@@ -34,21 +34,36 @@ export function createUploadQueue({
 	set,
 	persist,
 	refresh,
+	guest = false,
+	thumbnail = createUploadThumbnail,
 	transfer = transferUpload
 }: {
 	get: () => UploadTask[];
 	set: (tasks: UploadTask[]) => void;
-	persist: () => void;
+	persist: (task: UploadTask) => void;
 	refresh: () => void;
+	guest?: boolean;
+	thumbnail?: typeof createUploadThumbnail;
 	transfer?: (...args: Parameters<typeof transferUpload>) => ReturnType<typeof transferUpload> | Promise<void>;
 }) {
 	const controllers = new Map<string, AbortController>();
 	const transfers = new Set<string>();
 	let generation = 0;
 	let adding = Promise.resolve();
-	const update = (id: string, patch: Partial<UploadTask>, durable = false) => {
-		set(get().map(task => (task.id === id ? { ...task, ...patch } : task)));
-		if (durable) persist();
+	const update = (id: string, patch: Partial<UploadTask>) => {
+		const tasks = get();
+		const index = tasks.findIndex(task => task.id === id);
+		if (index < 0) return;
+		const previous = tasks[index];
+		const next = { ...previous, ...patch };
+		set(tasks.with(index, next));
+		if (
+			previous.sessionUuid !== next.sessionUuid ||
+			previous.totalChunks !== next.totalChunks ||
+			previous.expiresAt !== next.expiresAt ||
+			(previous.status !== next.status && (next.status === 'completed' || next.status === 'cancelled'))
+		)
+			persist(next);
 	};
 	const pump = () => {
 		for (const task of get()) {
@@ -84,8 +99,7 @@ export function createUploadQueue({
 							sessionToken: current?.sessionToken,
 							signal,
 							onSession: ({ sessionUuid, sessionToken, totalChunks, expiresAt }) => {
-								if (!signal.aborted)
-									update(id, { sessionUuid, sessionToken, totalChunks, expiresAt }, true);
+								if (!signal.aborted) update(id, { sessionUuid, sessionToken, totalChunks, expiresAt });
 							},
 							onProgress: progress => {
 								if (!signal.aborted) update(id, progress);
@@ -103,18 +117,14 @@ export function createUploadQueue({
 							}
 						});
 						signal.throwIfAborted();
-						update(
-							id,
-							{
-								...result,
-								status: 'completed',
-								percent: 100,
-								transferredPercent: 100,
-								speed: 0,
-								file: undefined
-							},
-							true
-						);
+						update(id, {
+							...result,
+							status: 'completed',
+							percent: 100,
+							transferredPercent: 100,
+							speed: 0,
+							file: undefined
+						});
 						succeeded = true;
 						break;
 					} catch (error) {
@@ -149,20 +159,16 @@ export function createUploadQueue({
 			} else await execute();
 		} catch (error) {
 			if (!signal.aborted)
-				update(
-					id,
-					{
-						status: 'failed',
-						speed: 0,
-						error:
-							!get().find(task => task.id === id)?.sessionUuid && isRetryableUploadError(error)
-								? 'The request could not be confirmed. Check your uploads before retrying; the server may have accepted it.'
-								: error instanceof Error
-									? error.message
-									: 'Upload failed.'
-					},
-					true
-				);
+				update(id, {
+					status: 'failed',
+					speed: 0,
+					error:
+						!get().find(task => task.id === id)?.sessionUuid && isRetryableUploadError(error)
+							? 'The request could not be confirmed. Check your uploads before retrying; the server may have accepted it.'
+							: error instanceof Error
+								? error.message
+								: 'Upload failed.'
+				});
 		} finally {
 			if (controllers.get(id) === controller) {
 				controllers.delete(id);
@@ -174,12 +180,27 @@ export function createUploadQueue({
 			}
 		}
 	}
+	// Serialize decodes and queue only IDs so finished transfers can release their files.
+	let previews = Promise.resolve();
+	function schedulePreview(id: string, currentGeneration: number) {
+		previews = previews
+			.then(async () => {
+				if (currentGeneration !== generation) return;
+				const file = get().find(task => task.id === id)?.file;
+				if (!file) return;
+				const preview = await thumbnail(file);
+				if (!preview || currentGeneration !== generation) return;
+				const task = get().find(task => task.id === id);
+				if (task && !['cancelling', 'cancelled'].includes(task.status)) update(id, { thumbnail: preview });
+			})
+			.catch(() => undefined);
+	}
 	function enqueue(files: File[], destination: UploadDestination = {}, recoveryId?: string) {
 		const currentGeneration = generation;
 		const job = adding.then(async () => {
 			for (const file of files) {
-				const fingerprint = await fingerprintFile(file);
-				const thumbnail = await createUploadThumbnail(file);
+				if (generation !== currentGeneration) return;
+				const fingerprint = guest ? '' : await fingerprintFile(file);
 				if (generation !== currentGeneration) return;
 				const existing = get().find(
 					task =>
@@ -194,34 +215,28 @@ export function createUploadQueue({
 					throw new Error(
 						'This is not the original file. Select the same file with its original name and modification date.'
 					);
-				if (existing)
-					update(
-						existing.id,
-						{ file, thumbnail, mimeType: file.type, status: 'queued', error: undefined },
-						true
-					);
+				const id = existing?.id ?? ulid();
+				if (existing) update(existing.id, { file, mimeType: file.type, status: 'queued', error: undefined });
 				else {
-					set([
-						...get(),
-						{
-							id: ulid(),
-							name: file.name,
-							size: file.size,
-							lastModified: file.lastModified,
-							fingerprint,
-							file,
-							thumbnail,
-							mimeType: file.type,
-							destination,
-							chunkSize: DEFAULT_UPLOAD_CHUNK_SIZE,
-							status: 'queued',
-							percent: 0,
-							speed: 0
-						}
-					]);
-					persist();
+					const task: UploadTask = {
+						id,
+						name: file.name,
+						size: file.size,
+						lastModified: file.lastModified,
+						fingerprint,
+						file,
+						mimeType: file.type,
+						destination,
+						chunkSize: DEFAULT_UPLOAD_CHUNK_SIZE,
+						status: 'queued',
+						percent: 0,
+						speed: 0
+					};
+					set([...get(), task]);
+					persist(task);
 				}
 				pump();
+				if (file.type.startsWith('image/')) schedulePreview(id, currentGeneration);
 			}
 		});
 		adding = job.catch(() => undefined);
@@ -231,19 +246,19 @@ export function createUploadQueue({
 		const task = get().find(task => task.id === id);
 		if (!task || task.status === 'assembling') return;
 		controllers.get(id)?.abort();
-		update(id, { status: 'paused', speed: 0, error: undefined }, true);
+		update(id, { status: 'paused', speed: 0, error: undefined });
 	}
 	function resume(id: string) {
 		const task = get().find(task => task.id === id);
 		if (!task || !['paused', 'failed', 'retrying'].includes(task.status)) return;
-		update(id, { status: task.file ? 'queued' : 'awaiting-file', error: undefined }, true);
+		update(id, { status: task.file ? 'queued' : 'awaiting-file', error: undefined });
 		pump();
 	}
 	async function cancel(id: string) {
 		const task = get().find(task => task.id === id);
 		if (!task || task.status === 'assembling') return;
 		controllers.get(id)?.abort();
-		update(id, { status: 'cancelling', speed: 0 }, true);
+		update(id, { status: 'cancelling', speed: 0 });
 		if (task.sessionUuid) {
 			try {
 				const client = task.sessionToken ? publicAPIClient : openAPIClient;
@@ -254,18 +269,14 @@ export function createUploadQueue({
 				});
 				if (error && response.status !== 404) throw new Error(error.message);
 			} catch {
-				update(
-					id,
-					{
-						status: 'failed',
-						error: 'Stopped locally, but server cleanup failed. Cancel again to retry cleanup.'
-					},
-					true
-				);
+				update(id, {
+					status: 'failed',
+					error: 'Stopped locally, but server cleanup failed. Cancel again to retry cleanup.'
+				});
 				return;
 			}
 		}
-		update(id, { status: 'cancelled', file: undefined }, true);
+		update(id, { status: 'cancelled', file: undefined });
 	}
 	function stop() {
 		generation++;
@@ -279,7 +290,6 @@ export function createUploadQueue({
 					: task
 			)
 		);
-		persist();
 	}
 	async function restart(id: string) {
 		const task = get().find(task => task.id === id);
