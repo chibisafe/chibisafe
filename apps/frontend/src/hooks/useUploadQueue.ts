@@ -15,27 +15,18 @@ type Store = ReturnType<typeof useStore>;
 function createRuntime(store: Store, client: QueryClient, guest: boolean): QueueRuntime {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let storageWarning = false;
-	const saved = new Map<string, string | undefined>();
+
 	const queue = createUploadQueue({
 		get: () => store.get(uploadsQueueAtom),
 		set: tasks => store.set(uploadsQueueAtom, tasks),
 		transfer: guest ? transferGuestUpload : undefined,
-		persist: () => {
+		persist: task => {
 			const owner = entry.owner;
 			if (guest || !owner) return;
 			try {
-				for (const task of store.get(uploadsQueueAtom)) {
-					const key = `chibi.uploads.v2.${owner}.${task.id}`;
-					if (['completed', 'cancelled'].includes(task.status)) {
-						localStorage.removeItem(key);
-						saved.delete(key);
-					} else {
-						const checkpoint = serializeUploads([task]);
-						if (saved.get(key) === checkpoint) continue;
-						localStorage.setItem(key, checkpoint);
-						saved.set(key, checkpoint);
-					}
-				}
+				const key = `chibi.uploads.v2.${owner}.${task.id}`;
+				if (task.status === 'completed' || task.status === 'cancelled') localStorage.removeItem(key);
+				else localStorage.setItem(key, serializeUploads([task]));
 			} catch {
 				if (!storageWarning) {
 					storageWarning = true;

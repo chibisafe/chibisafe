@@ -218,3 +218,28 @@ test('older checkpoints retain their chunk size without requiring new session me
 	assert.equal(restored.totalChunks, undefined);
 	assert.equal(restored.expiresAt, undefined);
 });
+
+test('each insertion and cancellation persists just its checkpoint, runtime status changes persist nothing', async () => {
+	let tasks: UploadTask[] = [];
+	const checkpoints: UploadTask[] = [];
+	const queue = createUploadQueue({
+		get: () => tasks,
+		set: next => {
+			tasks = next;
+		},
+		persist: task => checkpoints.push(task),
+		refresh: () => {},
+		transfer: () => new Promise<void>(() => {})
+	});
+	await queue.enqueue(Array.from({ length: 100 }, (_, i) => new File(['a'], String(i))));
+	assert.deepEqual(
+		checkpoints.map(task => task.id),
+		tasks.map(task => task.id)
+	);
+	queue.pause(tasks[4].id);
+	queue.resume(tasks[4].id);
+	await queue.cancel(tasks[5].id);
+	queue.stop();
+	assert.deepEqual(checkpoints.slice(100), [tasks[5]]);
+	assert.equal(tasks[5].status, 'cancelled');
+});
