@@ -40,20 +40,22 @@ export type MasonryLayout = {
 	readonly positioner: Positioner;
 };
 
-type LayoutProps<Item> = MasonryProps<Item> & { readonly layoutRef?: Ref<MasonryLayout> };
+type LayoutProps<Item> = Omit<MasonryProps<Item>, 'scrollToIndex'> & {
+	readonly layoutRef?: Ref<MasonryLayout>;
+	readonly centerIndex?: number;
+};
 
-function MasonryLayoutView<Item>({ layoutRef, scrollToIndex, ...props }: LayoutProps<Item>) {
+function MasonryLayoutView<Item>({ layoutRef, centerIndex, ...props }: LayoutProps<Item>) {
 	const container = useRef<HTMLElement>(null);
 	const { width: windowWidth, height } = useWindowSize();
 	const { offset, width } = useContainerPosition(container, [windowWidth, height]);
 	const positioner = usePositioner({ ...props, width: width || windowWidth });
 	const resizeObserver = useResizeObserver(positioner);
-	const align = typeof scrollToIndex === 'object' ? scrollToIndex.align : undefined;
-	const index = typeof scrollToIndex === 'object' ? scrollToIndex.index : scrollToIndex;
-	const scrollTo = useScrollToIndex(positioner, { height, offset, align });
+	// Masonic reads alignment on a later render, after the request has been consumed.
+	const scrollTo = useScrollToIndex(positioner, { height, offset, align: 'center' });
 	useEffect(() => {
-		if (index !== undefined) scrollTo(index);
-	}, [index, scrollTo]);
+		if (centerIndex !== undefined) scrollTo(centerIndex);
+	}, [centerIndex, scrollTo]);
 	useImperativeHandle(layoutRef, () => ({ container, positioner }), [positioner]);
 
 	return (

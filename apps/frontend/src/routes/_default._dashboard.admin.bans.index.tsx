@@ -10,25 +10,15 @@ import { useQuery } from '@tanstack/react-query';
 
 import { IpBanCreateDialog } from '@/components/dialogs/bans/IpBanCreateDialog';
 import { IpBanTable } from '@/components/tables/IpBanTable';
-import { Outlet, createFileRoute, useMatches } from '@tanstack/react-router';
-export const Route = createFileRoute('/_default/_dashboard/admin/bans')({
-	loader: ({ context, location }) => {
-		if (location.pathname.replace(/\/$/, '') !== '/admin/bans') return;
-		return prepareRouteQuery(context.queryClient, bansQueryOptions(context.viewer!.uuid), location.href);
-	},
+import { createFileRoute } from '@tanstack/react-router';
+export const Route = createFileRoute('/_default/_dashboard/admin/bans/')({
+	loader: ({ context, location }) =>
+		prepareRouteQuery(context.queryClient, bansQueryOptions(context.viewer!.uuid), location.href),
 	head: ({ match }) => ({ meta: [{ title: `IP Bans | ${match.context.siteSettings.siteName}` }] }),
 	component: Page
 });
 
 function Page() {
-	const hasDetail = useMatches({
-		select: matches => matches.some(match => match.routeId === '/_default/_dashboard/admin/bans/$uuid')
-	});
-	if (hasDetail) return <Outlet />;
-	return <BansPage />;
-}
-
-function BansPage() {
 	const viewer = useViewer();
 	const query = useQuery(bansQueryOptions(viewer!.uuid));
 	const data = query.data;

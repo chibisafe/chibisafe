@@ -53,22 +53,22 @@ export function useLibraryMutation() {
 				else toast.success(result.message);
 				return result.ok;
 			}
-			const refresh = await Promise.allSettled(
-				refreshPredicate
-					? [client.invalidateQueries({ predicate: query => refreshPredicate(query.queryKey) })]
-					: localKey
-						? [client.invalidateQueries({ queryKey: localKey })]
-						: [
-								client.invalidateQueries({ queryKey: ['library'] }),
-								client.invalidateQueries({ queryKey: ['uploads'] })
-							]
-			);
+			const refreshed = await client
+				.invalidateQueries(
+					refreshPredicate
+						? { predicate: query => refreshPredicate(query.queryKey) }
+						: { queryKey: localKey ?? ['library'] }
+				)
+				.then(
+					() => true,
+					() => false
+				);
 			if (!result.ok) {
 				reportError(result.message);
 				return false;
 			}
 			toast.success(result.message, { id: toastId });
-			if (refresh.some(result => result.status === 'rejected'))
+			if (!refreshed)
 				toast.warning('Changes saved, but some views could not refresh. Reload to see the latest data.');
 			return true;
 		} catch {

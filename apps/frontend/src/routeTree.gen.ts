@@ -30,7 +30,6 @@ import { Route as OgShareSplatRouteImport } from './routes/og.share.$'
 import { Route as OgVideoSplatRouteImport } from './routes/og.video.$'
 import { Route as DefaultDashboardAccountApiKeysRouteImport } from './routes/_default._dashboard.account.api-keys'
 import { Route as DefaultDashboardAdminAuditsRouteImport } from './routes/_default._dashboard.admin.audits'
-import { Route as DefaultDashboardAdminBansRouteImport } from './routes/_default._dashboard.admin.bans'
 import { Route as DefaultDashboardAdminFilesRouteImport } from './routes/_default._dashboard.admin.files'
 import { Route as DefaultDashboardAdminInvitesRouteImport } from './routes/_default._dashboard.admin.invites'
 import { Route as DefaultDashboardAdminQuarantineRouteImport } from './routes/_default._dashboard.admin.quarantine'
@@ -38,9 +37,13 @@ import { Route as DefaultDashboardAdminRolesRouteImport } from './routes/_defaul
 import { Route as DefaultDashboardAdminSettingsRouteImport } from './routes/_default._dashboard.admin.settings'
 import { Route as DefaultDashboardAdminStatisticsRouteImport } from './routes/_default._dashboard.admin.statistics'
 import { Route as DefaultDashboardAdminUsersRouteImport } from './routes/_default._dashboard.admin.users'
+import { Route as DefaultDashboardFoldersIndexRouteImport } from './routes/_default._dashboard.folders.index'
 import { Route as DefaultDashboardFoldersUuidRouteImport } from './routes/_default._dashboard.folders.$uuid'
+import { Route as DefaultDashboardTagsIndexRouteImport } from './routes/_default._dashboard.tags.index'
 import { Route as DefaultDashboardTagsUuidRouteImport } from './routes/_default._dashboard.tags.$uuid'
+import { Route as DefaultDashboardAdminBansIndexRouteImport } from './routes/_default._dashboard.admin.bans.index'
 import { Route as DefaultDashboardAdminBansUuidRouteImport } from './routes/_default._dashboard.admin.bans.$uuid'
+import { Route as DefaultDashboardAdminUsersIndexRouteImport } from './routes/_default._dashboard.admin.users.index'
 import { Route as DefaultDashboardAdminUsersUuidRouteImport } from './routes/_default._dashboard.admin.users.$uuid'
 
 const SplatRoute = SplatRouteImport.update({
@@ -150,12 +153,6 @@ const DefaultDashboardAdminAuditsRoute =
     path: '/admin/audits',
     getParentRoute: () => DefaultDashboardRoute,
   } as any)
-const DefaultDashboardAdminBansRoute =
-  DefaultDashboardAdminBansRouteImport.update({
-    id: '/admin/bans',
-    path: '/admin/bans',
-    getParentRoute: () => DefaultDashboardRoute,
-  } as any)
 const DefaultDashboardAdminFilesRoute =
   DefaultDashboardAdminFilesRouteImport.update({
     id: '/admin/files',
@@ -198,11 +195,23 @@ const DefaultDashboardAdminUsersRoute =
     path: '/admin/users',
     getParentRoute: () => DefaultDashboardRoute,
   } as any)
+const DefaultDashboardFoldersIndexRoute =
+  DefaultDashboardFoldersIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DefaultDashboardFoldersRoute,
+  } as any)
 const DefaultDashboardFoldersUuidRoute =
   DefaultDashboardFoldersUuidRouteImport.update({
     id: '/$uuid',
     path: '/$uuid',
     getParentRoute: () => DefaultDashboardFoldersRoute,
+  } as any)
+const DefaultDashboardTagsIndexRoute =
+  DefaultDashboardTagsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DefaultDashboardTagsRoute,
   } as any)
 const DefaultDashboardTagsUuidRoute =
   DefaultDashboardTagsUuidRouteImport.update({
@@ -210,11 +219,23 @@ const DefaultDashboardTagsUuidRoute =
     path: '/$uuid',
     getParentRoute: () => DefaultDashboardTagsRoute,
   } as any)
+const DefaultDashboardAdminBansIndexRoute =
+  DefaultDashboardAdminBansIndexRouteImport.update({
+    id: '/admin/bans/',
+    path: '/admin/bans/',
+    getParentRoute: () => DefaultDashboardRoute,
+  } as any)
 const DefaultDashboardAdminBansUuidRoute =
   DefaultDashboardAdminBansUuidRouteImport.update({
-    id: '/$uuid',
-    path: '/$uuid',
-    getParentRoute: () => DefaultDashboardAdminBansRoute,
+    id: '/admin/bans/$uuid',
+    path: '/admin/bans/$uuid',
+    getParentRoute: () => DefaultDashboardRoute,
+  } as any)
+const DefaultDashboardAdminUsersIndexRoute =
+  DefaultDashboardAdminUsersIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => DefaultDashboardAdminUsersRoute,
   } as any)
 const DefaultDashboardAdminUsersUuidRoute =
   DefaultDashboardAdminUsersUuidRouteImport.update({
@@ -243,7 +264,6 @@ export interface FileRoutesByFullPath {
   '/og/video/$': typeof OgVideoSplatRoute
   '/account/api-keys': typeof DefaultDashboardAccountApiKeysRoute
   '/admin/audits': typeof DefaultDashboardAdminAuditsRoute
-  '/admin/bans': typeof DefaultDashboardAdminBansRouteWithChildren
   '/admin/files': typeof DefaultDashboardAdminFilesRoute
   '/admin/invites': typeof DefaultDashboardAdminInvitesRoute
   '/admin/quarantine': typeof DefaultDashboardAdminQuarantineRoute
@@ -253,8 +273,12 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof DefaultDashboardAdminUsersRouteWithChildren
   '/folders/$uuid': typeof DefaultDashboardFoldersUuidRoute
   '/tags/$uuid': typeof DefaultDashboardTagsUuidRoute
+  '/folders/': typeof DefaultDashboardFoldersIndexRoute
+  '/tags/': typeof DefaultDashboardTagsIndexRoute
   '/admin/bans/$uuid': typeof DefaultDashboardAdminBansUuidRoute
   '/admin/users/$uuid': typeof DefaultDashboardAdminUsersUuidRoute
+  '/admin/bans/': typeof DefaultDashboardAdminBansIndexRoute
+  '/admin/users/': typeof DefaultDashboardAdminUsersIndexRoute
 }
 export interface FileRoutesByTo {
   '/$': typeof SplatRoute
@@ -268,26 +292,26 @@ export interface FileRoutesByTo {
   '/og/site.png': typeof OgSiteDotpngRoute
   '/account': typeof DefaultDashboardAccountRouteWithChildren
   '/dashboard': typeof DefaultDashboardDashboardRoute
-  '/folders': typeof DefaultDashboardFoldersRouteWithChildren
-  '/tags': typeof DefaultDashboardTagsRouteWithChildren
   '/uploads': typeof DefaultDashboardUploadsRoute
   '/share/$shareIdentifier': typeof DefaultShareShareIdentifierRoute
   '/og/share/$': typeof OgShareSplatRoute
   '/og/video/$': typeof OgVideoSplatRoute
   '/account/api-keys': typeof DefaultDashboardAccountApiKeysRoute
   '/admin/audits': typeof DefaultDashboardAdminAuditsRoute
-  '/admin/bans': typeof DefaultDashboardAdminBansRouteWithChildren
   '/admin/files': typeof DefaultDashboardAdminFilesRoute
   '/admin/invites': typeof DefaultDashboardAdminInvitesRoute
   '/admin/quarantine': typeof DefaultDashboardAdminQuarantineRoute
   '/admin/roles': typeof DefaultDashboardAdminRolesRoute
   '/admin/settings': typeof DefaultDashboardAdminSettingsRoute
   '/admin/statistics': typeof DefaultDashboardAdminStatisticsRoute
-  '/admin/users': typeof DefaultDashboardAdminUsersRouteWithChildren
   '/folders/$uuid': typeof DefaultDashboardFoldersUuidRoute
   '/tags/$uuid': typeof DefaultDashboardTagsUuidRoute
+  '/folders': typeof DefaultDashboardFoldersIndexRoute
+  '/tags': typeof DefaultDashboardTagsIndexRoute
   '/admin/bans/$uuid': typeof DefaultDashboardAdminBansUuidRoute
   '/admin/users/$uuid': typeof DefaultDashboardAdminUsersUuidRoute
+  '/admin/bans': typeof DefaultDashboardAdminBansIndexRoute
+  '/admin/users': typeof DefaultDashboardAdminUsersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -312,7 +336,6 @@ export interface FileRoutesById {
   '/og/video/$': typeof OgVideoSplatRoute
   '/_default/_dashboard/account/api-keys': typeof DefaultDashboardAccountApiKeysRoute
   '/_default/_dashboard/admin/audits': typeof DefaultDashboardAdminAuditsRoute
-  '/_default/_dashboard/admin/bans': typeof DefaultDashboardAdminBansRouteWithChildren
   '/_default/_dashboard/admin/files': typeof DefaultDashboardAdminFilesRoute
   '/_default/_dashboard/admin/invites': typeof DefaultDashboardAdminInvitesRoute
   '/_default/_dashboard/admin/quarantine': typeof DefaultDashboardAdminQuarantineRoute
@@ -322,8 +345,12 @@ export interface FileRoutesById {
   '/_default/_dashboard/admin/users': typeof DefaultDashboardAdminUsersRouteWithChildren
   '/_default/_dashboard/folders/$uuid': typeof DefaultDashboardFoldersUuidRoute
   '/_default/_dashboard/tags/$uuid': typeof DefaultDashboardTagsUuidRoute
+  '/_default/_dashboard/folders/': typeof DefaultDashboardFoldersIndexRoute
+  '/_default/_dashboard/tags/': typeof DefaultDashboardTagsIndexRoute
   '/_default/_dashboard/admin/bans/$uuid': typeof DefaultDashboardAdminBansUuidRoute
   '/_default/_dashboard/admin/users/$uuid': typeof DefaultDashboardAdminUsersUuidRoute
+  '/_default/_dashboard/admin/bans/': typeof DefaultDashboardAdminBansIndexRoute
+  '/_default/_dashboard/admin/users/': typeof DefaultDashboardAdminUsersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -347,7 +374,6 @@ export interface FileRouteTypes {
     | '/og/video/$'
     | '/account/api-keys'
     | '/admin/audits'
-    | '/admin/bans'
     | '/admin/files'
     | '/admin/invites'
     | '/admin/quarantine'
@@ -357,8 +383,12 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/folders/$uuid'
     | '/tags/$uuid'
+    | '/folders/'
+    | '/tags/'
     | '/admin/bans/$uuid'
     | '/admin/users/$uuid'
+    | '/admin/bans/'
+    | '/admin/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$'
@@ -372,26 +402,26 @@ export interface FileRouteTypes {
     | '/og/site.png'
     | '/account'
     | '/dashboard'
-    | '/folders'
-    | '/tags'
     | '/uploads'
     | '/share/$shareIdentifier'
     | '/og/share/$'
     | '/og/video/$'
     | '/account/api-keys'
     | '/admin/audits'
-    | '/admin/bans'
     | '/admin/files'
     | '/admin/invites'
     | '/admin/quarantine'
     | '/admin/roles'
     | '/admin/settings'
     | '/admin/statistics'
-    | '/admin/users'
     | '/folders/$uuid'
     | '/tags/$uuid'
+    | '/folders'
+    | '/tags'
     | '/admin/bans/$uuid'
     | '/admin/users/$uuid'
+    | '/admin/bans'
+    | '/admin/users'
   id:
     | '__root__'
     | '/$'
@@ -415,7 +445,6 @@ export interface FileRouteTypes {
     | '/og/video/$'
     | '/_default/_dashboard/account/api-keys'
     | '/_default/_dashboard/admin/audits'
-    | '/_default/_dashboard/admin/bans'
     | '/_default/_dashboard/admin/files'
     | '/_default/_dashboard/admin/invites'
     | '/_default/_dashboard/admin/quarantine'
@@ -425,8 +454,12 @@ export interface FileRouteTypes {
     | '/_default/_dashboard/admin/users'
     | '/_default/_dashboard/folders/$uuid'
     | '/_default/_dashboard/tags/$uuid'
+    | '/_default/_dashboard/folders/'
+    | '/_default/_dashboard/tags/'
     | '/_default/_dashboard/admin/bans/$uuid'
     | '/_default/_dashboard/admin/users/$uuid'
+    | '/_default/_dashboard/admin/bans/'
+    | '/_default/_dashboard/admin/users/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -591,13 +624,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DefaultDashboardAdminAuditsRouteImport
       parentRoute: typeof DefaultDashboardRoute
     }
-    '/_default/_dashboard/admin/bans': {
-      id: '/_default/_dashboard/admin/bans'
-      path: '/admin/bans'
-      fullPath: '/admin/bans'
-      preLoaderRoute: typeof DefaultDashboardAdminBansRouteImport
-      parentRoute: typeof DefaultDashboardRoute
-    }
     '/_default/_dashboard/admin/files': {
       id: '/_default/_dashboard/admin/files'
       path: '/admin/files'
@@ -647,12 +673,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DefaultDashboardAdminUsersRouteImport
       parentRoute: typeof DefaultDashboardRoute
     }
+    '/_default/_dashboard/folders/': {
+      id: '/_default/_dashboard/folders/'
+      path: '/'
+      fullPath: '/folders/'
+      preLoaderRoute: typeof DefaultDashboardFoldersIndexRouteImport
+      parentRoute: typeof DefaultDashboardFoldersRoute
+    }
     '/_default/_dashboard/folders/$uuid': {
       id: '/_default/_dashboard/folders/$uuid'
       path: '/$uuid'
       fullPath: '/folders/$uuid'
       preLoaderRoute: typeof DefaultDashboardFoldersUuidRouteImport
       parentRoute: typeof DefaultDashboardFoldersRoute
+    }
+    '/_default/_dashboard/tags/': {
+      id: '/_default/_dashboard/tags/'
+      path: '/'
+      fullPath: '/tags/'
+      preLoaderRoute: typeof DefaultDashboardTagsIndexRouteImport
+      parentRoute: typeof DefaultDashboardTagsRoute
     }
     '/_default/_dashboard/tags/$uuid': {
       id: '/_default/_dashboard/tags/$uuid'
@@ -661,12 +701,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DefaultDashboardTagsUuidRouteImport
       parentRoute: typeof DefaultDashboardTagsRoute
     }
+    '/_default/_dashboard/admin/bans/': {
+      id: '/_default/_dashboard/admin/bans/'
+      path: '/admin/bans'
+      fullPath: '/admin/bans/'
+      preLoaderRoute: typeof DefaultDashboardAdminBansIndexRouteImport
+      parentRoute: typeof DefaultDashboardRoute
+    }
     '/_default/_dashboard/admin/bans/$uuid': {
       id: '/_default/_dashboard/admin/bans/$uuid'
-      path: '/$uuid'
+      path: '/admin/bans/$uuid'
       fullPath: '/admin/bans/$uuid'
       preLoaderRoute: typeof DefaultDashboardAdminBansUuidRouteImport
-      parentRoute: typeof DefaultDashboardAdminBansRoute
+      parentRoute: typeof DefaultDashboardRoute
+    }
+    '/_default/_dashboard/admin/users/': {
+      id: '/_default/_dashboard/admin/users/'
+      path: '/'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof DefaultDashboardAdminUsersIndexRouteImport
+      parentRoute: typeof DefaultDashboardAdminUsersRoute
     }
     '/_default/_dashboard/admin/users/$uuid': {
       id: '/_default/_dashboard/admin/users/$uuid'
@@ -694,11 +748,13 @@ const DefaultDashboardAccountRouteWithChildren =
 
 interface DefaultDashboardFoldersRouteChildren {
   DefaultDashboardFoldersUuidRoute: typeof DefaultDashboardFoldersUuidRoute
+  DefaultDashboardFoldersIndexRoute: typeof DefaultDashboardFoldersIndexRoute
 }
 
 const DefaultDashboardFoldersRouteChildren: DefaultDashboardFoldersRouteChildren =
   {
     DefaultDashboardFoldersUuidRoute: DefaultDashboardFoldersUuidRoute,
+    DefaultDashboardFoldersIndexRoute: DefaultDashboardFoldersIndexRoute,
   }
 
 const DefaultDashboardFoldersRouteWithChildren =
@@ -708,36 +764,26 @@ const DefaultDashboardFoldersRouteWithChildren =
 
 interface DefaultDashboardTagsRouteChildren {
   DefaultDashboardTagsUuidRoute: typeof DefaultDashboardTagsUuidRoute
+  DefaultDashboardTagsIndexRoute: typeof DefaultDashboardTagsIndexRoute
 }
 
 const DefaultDashboardTagsRouteChildren: DefaultDashboardTagsRouteChildren = {
   DefaultDashboardTagsUuidRoute: DefaultDashboardTagsUuidRoute,
+  DefaultDashboardTagsIndexRoute: DefaultDashboardTagsIndexRoute,
 }
 
 const DefaultDashboardTagsRouteWithChildren =
   DefaultDashboardTagsRoute._addFileChildren(DefaultDashboardTagsRouteChildren)
 
-interface DefaultDashboardAdminBansRouteChildren {
-  DefaultDashboardAdminBansUuidRoute: typeof DefaultDashboardAdminBansUuidRoute
-}
-
-const DefaultDashboardAdminBansRouteChildren: DefaultDashboardAdminBansRouteChildren =
-  {
-    DefaultDashboardAdminBansUuidRoute: DefaultDashboardAdminBansUuidRoute,
-  }
-
-const DefaultDashboardAdminBansRouteWithChildren =
-  DefaultDashboardAdminBansRoute._addFileChildren(
-    DefaultDashboardAdminBansRouteChildren,
-  )
-
 interface DefaultDashboardAdminUsersRouteChildren {
   DefaultDashboardAdminUsersUuidRoute: typeof DefaultDashboardAdminUsersUuidRoute
+  DefaultDashboardAdminUsersIndexRoute: typeof DefaultDashboardAdminUsersIndexRoute
 }
 
 const DefaultDashboardAdminUsersRouteChildren: DefaultDashboardAdminUsersRouteChildren =
   {
     DefaultDashboardAdminUsersUuidRoute: DefaultDashboardAdminUsersUuidRoute,
+    DefaultDashboardAdminUsersIndexRoute: DefaultDashboardAdminUsersIndexRoute,
   }
 
 const DefaultDashboardAdminUsersRouteWithChildren =
@@ -752,7 +798,6 @@ interface DefaultDashboardRouteChildren {
   DefaultDashboardTagsRoute: typeof DefaultDashboardTagsRouteWithChildren
   DefaultDashboardUploadsRoute: typeof DefaultDashboardUploadsRoute
   DefaultDashboardAdminAuditsRoute: typeof DefaultDashboardAdminAuditsRoute
-  DefaultDashboardAdminBansRoute: typeof DefaultDashboardAdminBansRouteWithChildren
   DefaultDashboardAdminFilesRoute: typeof DefaultDashboardAdminFilesRoute
   DefaultDashboardAdminInvitesRoute: typeof DefaultDashboardAdminInvitesRoute
   DefaultDashboardAdminQuarantineRoute: typeof DefaultDashboardAdminQuarantineRoute
@@ -760,6 +805,8 @@ interface DefaultDashboardRouteChildren {
   DefaultDashboardAdminSettingsRoute: typeof DefaultDashboardAdminSettingsRoute
   DefaultDashboardAdminStatisticsRoute: typeof DefaultDashboardAdminStatisticsRoute
   DefaultDashboardAdminUsersRoute: typeof DefaultDashboardAdminUsersRouteWithChildren
+  DefaultDashboardAdminBansUuidRoute: typeof DefaultDashboardAdminBansUuidRoute
+  DefaultDashboardAdminBansIndexRoute: typeof DefaultDashboardAdminBansIndexRoute
 }
 
 const DefaultDashboardRouteChildren: DefaultDashboardRouteChildren = {
@@ -769,7 +816,6 @@ const DefaultDashboardRouteChildren: DefaultDashboardRouteChildren = {
   DefaultDashboardTagsRoute: DefaultDashboardTagsRouteWithChildren,
   DefaultDashboardUploadsRoute: DefaultDashboardUploadsRoute,
   DefaultDashboardAdminAuditsRoute: DefaultDashboardAdminAuditsRoute,
-  DefaultDashboardAdminBansRoute: DefaultDashboardAdminBansRouteWithChildren,
   DefaultDashboardAdminFilesRoute: DefaultDashboardAdminFilesRoute,
   DefaultDashboardAdminInvitesRoute: DefaultDashboardAdminInvitesRoute,
   DefaultDashboardAdminQuarantineRoute: DefaultDashboardAdminQuarantineRoute,
@@ -777,6 +823,8 @@ const DefaultDashboardRouteChildren: DefaultDashboardRouteChildren = {
   DefaultDashboardAdminSettingsRoute: DefaultDashboardAdminSettingsRoute,
   DefaultDashboardAdminStatisticsRoute: DefaultDashboardAdminStatisticsRoute,
   DefaultDashboardAdminUsersRoute: DefaultDashboardAdminUsersRouteWithChildren,
+  DefaultDashboardAdminBansUuidRoute: DefaultDashboardAdminBansUuidRoute,
+  DefaultDashboardAdminBansIndexRoute: DefaultDashboardAdminBansIndexRoute,
 }
 
 const DefaultDashboardRouteWithChildren =

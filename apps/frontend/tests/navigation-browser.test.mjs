@@ -332,3 +332,76 @@ test(
 		}
 	}
 );
+
+test(
+	'list loaders stay off detail routes and preserve inherited search and history',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext();
+			await context.addCookies([{ name: 'files.session_token', value: 'fixture', url: baseURL }]);
+			const page = await context.newPage();
+			for (const [path, detail, endpoint, title] of [
+				['/folders', 'collection', 'folders', 'Weekend projects'],
+				['/tags', 'collection', 'tags', 'Inspiration'],
+				['/admin/bans', 'ban', 'ip-bans', '192.0.2.1 files']
+			]) {
+				await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
+				await page.goto(`${baseURL}${path}/${detail}?page=2`);
+				await page.waitForFunction(title => document.title.startsWith(title), title);
+				const { requests } = await (await fetch(`${fixtureURL}/__fixture`)).json();
+				assert.equal(requests.filter(r => r.path === `/api/v1/${endpoint}`).length, 0);
+				if (detail === 'collection') {
+					await page.getByLabel('Preview page-2.txt').first().waitFor();
+					await page.locator(`nav[aria-label="Dashboard navigation"] a[href="${path}"]`).first().click();
+					await page.getByRole('searchbox', { name: `Search ${endpoint}` }).waitFor();
+					await page.goBack();
+					await page.getByLabel('Preview page-2.txt').first().waitFor();
+				}
+			}
+			await page.goto(`${baseURL}/admin/users?user=person`);
+			assert.equal(new URL(page.url()).pathname, '/admin/users/person');
+			await page.goto(`${baseURL}/admin/users?section=invites&user=person`);
+			await page.getByRole('tab', { name: 'Invites', selected: true }).waitFor();
+		} finally {
+			await browser.close();
+		}
+	}
+);
+
+test(
+	'creating a role refreshes the visible list once and rechecks identity',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
+			const context = await browser.newContext();
+			await context.addCookies([{ name: 'files.session_token', value: 'fixture', url: baseURL }]);
+			const page = await context.newPage();
+			let reads = 0;
+			await page.route('**/api/v1/roles', route => {
+				const results =
+					++reads === 1 ? [] : [{ name: 'Editors', uuid: 'role', permissions: {}, storageQuota: 0 }];
+				return route.fulfill({ json: { count: results.length, results } });
+			});
+			await page.goto(`${baseURL}/uploads?admin=roles`);
+			await page.locator('ul[aria-label="Roles"]').waitFor({ state: 'attached' });
+			await page.getByRole('button', { name: 'New role', exact: true }).press('Enter');
+			const dialog = page.getByRole('dialog').filter({ has: page.locator('input[name=name]') });
+			await dialog.locator('input[name=name]').fill('Editors');
+			await dialog.getByRole('button', { name: 'Create role' }).click();
+			await dialog.waitFor({ state: 'hidden' });
+			await page.getByText('Editors', { exact: true }).waitFor();
+			const { requests } = await (await fetch(`${fixtureURL}/__fixture`)).json();
+			assert.ok(requests.some(r => r.path === '/api/v1/roles' && r.method === 'POST'));
+			assert.ok(requests.filter(r => r.path === '/api/v1/users/me').length >= 2);
+			assert.equal(reads, 2);
+		} finally {
+			await browser.close();
+		}
+	}
+);

@@ -34,12 +34,12 @@ function FileListSelectionCheckbox({ fileId }: { readonly fileId: string }) {
 }
 
 function FileListRow({
-	fileId,
+	id: fileId,
 	selectable,
 	preview,
 	...props
 }: TableRowProps<FileWithFileMetadata> & {
-	readonly fileId: string;
+	readonly id: string;
 	readonly selectable: boolean;
 	readonly preview: Atom<ReadonlySet<string>>;
 }) {
@@ -118,7 +118,7 @@ export function FilesList({
 	}
 
 	function previewFile(file: FileWithFileMetadata) {
-		setModalItem({ data: file, index: files.findIndex(item => item.uuid === file.uuid) });
+		setModalItem(file.uuid);
 	}
 
 	return (
@@ -141,7 +141,7 @@ export function FilesList({
 				<TableBody items={files}>
 					{file => (
 						<FileListRow
-							fileId={file.uuid}
+							id={file.uuid}
 							selectable={selectable.has(file.uuid)}
 							preview={preview}
 							textValue={getFileDisplayName(file)}

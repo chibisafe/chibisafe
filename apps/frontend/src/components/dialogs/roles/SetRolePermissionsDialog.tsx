@@ -1,7 +1,5 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
-
 import { setRolePermissions } from '@/actions/setRolePermissions';
 import { Callout } from '@/components/Callout';
 import { DialogContainer } from '@/components/DialogContainer';
@@ -79,7 +77,6 @@ export const SetRolePermissionsDialog = ({
 	// TODO: fix this type
 	role: paths['/api/v1/roles']['get']['responses']['200']['content']['application/json']['results'][number];
 }) => {
-	const client = useQueryClient();
 	const [isOpen, setIsOpen] = useState(false);
 	const formId = useId();
 	const [data, setData] = useState(role.permissions);
@@ -90,11 +87,8 @@ export const SetRolePermissionsDialog = ({
 	};
 
 	useEffect(() => {
-		if (state && isSuccess(state)) {
-			setIsOpen(false);
-			void client.invalidateQueries({ queryKey: ['admin', 'roles'] });
-		}
-	}, [state, client]);
+		if (state && isSuccess(state)) setIsOpen(false);
+	}, [state]);
 
 	return (
 		<DialogContainer
