@@ -56,8 +56,8 @@ const contentStyles = cva({
 			true: 'animate-out duration-200'
 		},
 		side: {
-			top: 'entering:slide-in-from-top exiting:slide-out-to-top inset-x-0 top-0 border-b',
-			bottom: 'entering:slide-in-from-bottom exiting:slide-out-to-bottom inset-x-0 bottom-0 border-t',
+			top: 'entering:slide-in-from-top exiting:slide-out-to-top inset-x-0 top-0 max-h-[calc(var(--visual-viewport-height)-1rem)] grid-rows-[minmax(0,1fr)] border-b',
+			bottom: 'entering:slide-in-from-bottom exiting:slide-out-to-bottom inset-x-0 bottom-0 max-h-[calc(var(--visual-viewport-height)-1rem)] grid-rows-[minmax(0,1fr)] border-t',
 			left: 'entering:slide-in-from-left exiting:slide-out-to-left inset-y-0 left-0 h-auto w-full max-w-xs overflow-y-auto border-r',
 			right: 'entering:slide-in-from-right exiting:slide-out-to-right border-base-neutral-200 dark:border-base-neutral-600 inset-y-0 right-0 h-auto w-full max-w-xs overflow-y-auto border-l'
 		},
