@@ -296,6 +296,9 @@ http.createServer(async (req, res) => {
 			})
 		);
 	}
+	if (path === '/api/v1/ip-bans/ban') return res.end(JSON.stringify({ uuid: 'ban', ip: '192.0.2.1' }));
+	if (path === '/api/v1/ip-bans/ban/files')
+		return res.end(JSON.stringify({ count: 1, results: [{ ...galleryFiles[1], isOwner: false }] }));
 	if (path === '/api/v1/folders')
 		return res.end(JSON.stringify({ count: collectionCount, results: offset < collectionCount ? [folder] : [] }));
 	if (path === '/api/v1/tags')

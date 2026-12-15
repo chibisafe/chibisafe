@@ -1,4 +1,5 @@
 import { FilesMasonry } from '@/components/Masonries/files/FilesMasonry';
+import { FilesMasonryModal } from '@/components/Masonries/files/FilesMasonryModal';
 import { FilesMasonryToolbar } from '@/components/Masonries/files/FilesMasonryToolbar';
 import { Panel } from '@/components/Panel';
 import { LibraryError } from '@/components/library/LibraryError';
@@ -36,12 +37,17 @@ function Page() {
 					</Breadcrumbs>
 				}
 			>
-				<FilesMasonryToolbar isAdmin />
+				<FilesMasonryToolbar />
 			</Panel>
 			<Panel>
 				<LibraryError error={query.error} retry={() => void query.refetch()} />
-				{query.isPending ? <LibrarySkeleton kind="files" /> : <FilesMasonry data={data} />}
+				{query.isPending ? (
+					<LibrarySkeleton kind="files" />
+				) : (
+					<FilesMasonry data={data} isAdmin={viewer?.permissions.canManageFiles} />
+				)}
 			</Panel>
+			<FilesMasonryModal isAdmin={viewer?.permissions.canManageFiles} />
 		</>
 	);
 }

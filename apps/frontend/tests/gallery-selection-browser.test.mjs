@@ -298,3 +298,18 @@ test('a reverted draft keeps the selected card mounted and hides stale actions u
 		await selectionBar(page).waitFor({ state: 'hidden' });
 	})
 );
+
+for (const manager of [false, true]) {
+	test(`IP ban preview keeps file management separate (canManageFiles=${manager})`, { skip }, async () =>
+		withGallery('masonry', async page => {
+			await fetch(`${fixtureURL}/__fixture?statisticsAllowed=${manager}`, { method: 'POST' });
+			await page.goto(`${baseURL}/admin/bans/ban`);
+			const card = page.getByRole('link', { name: /Preview Gallery file 1/ }).first();
+			await card.waitFor();
+			assert.equal(await page.getByPlaceholder('Search...', { exact: true }).count(), 0);
+			assert.equal(await page.getByRole('checkbox', { name: /Select Gallery file 1/ }).count(), Number(manager));
+			await card.click();
+			await page.getByRole('dialog', { name: 'gallery-1.webp' }).waitFor();
+		})
+	);
+}
