@@ -3,7 +3,7 @@ import { CollectionInput } from '@/components/library/CollectionInput';
 import { LibraryError } from '@/components/library/LibraryError';
 import { Form } from '@/components/ui/Form';
 import { TextField } from '@/components/ui/TextField';
-import { type CollectionChoice, useCollectionChoices } from '@/hooks/useCollectionChoices';
+import type { CollectionChoice } from '@/hooks/useCollectionChoices';
 import { useLibraryMutation } from '@/hooks/useLibrary';
 import { useViewer } from '@/hooks/useViewer';
 import { collectionCardSettingsClassName } from '@/styles/collectionCard';
@@ -17,7 +17,7 @@ export function TagEditDialog({ uuid }: { readonly uuid: string }) {
 	const [submitted, setSubmitted] = useState(false);
 	const viewer = useViewer();
 	const query = useQuery({ ...tagQueryOptions(viewer!.uuid, uuid), enabled: isOpen });
-	const choices = useCollectionChoices('tags', isOpen);
+
 	const mutation = useLibraryMutation();
 	const formId = useId();
 	const values = draft ?? query.data;
@@ -53,10 +53,7 @@ export function TagEditDialog({ uuid }: { readonly uuid: string }) {
 			className={collectionCardSettingsClassName}
 			isSubmitting={mutation.pending}
 			isConfirmDisabled={!canSave}
-			onConfirm={() => {
-				const form = document.getElementById(formId);
-				if (form instanceof HTMLFormElement) form.requestSubmit();
-			}}
+			confirmForm={formId}
 		>
 			{isOpen && (
 				<Form
@@ -78,19 +75,13 @@ export function TagEditDialog({ uuid }: { readonly uuid: string }) {
 								selected={values.parents}
 								excludedUuids={[uuid]}
 								disabled={mutation.pending || query.isError}
-								onChange={async (parentUuid, action) => {
+								onChange={async (choice, action) => {
 									setDraft({
 										name: values.name,
 										parents:
 											action === 'add'
-												? [
-														...values.parents,
-														choices.data?.find(parent => parent.uuid === parentUuid) ?? {
-															uuid: parentUuid,
-															name: parentUuid
-														}
-													]
-												: values.parents.filter(parent => parent.uuid !== parentUuid)
+												? [...values.parents, choice]
+												: values.parents.filter(parent => parent.uuid !== choice.uuid)
 									});
 									return true;
 								}}

@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/Button';
 import { ButtonGroup } from '@/components/ui/ButtonGroup';
-import { useCollectionChoices } from '@/hooks/useCollectionChoices';
+import { useSelectedChoices } from '@/hooks/useCollectionChoices';
 import { Tags, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useInteractOutside } from 'react-aria';
@@ -66,7 +66,7 @@ export function TagFilter({ selected, onChange }: { selected: string[]; onChange
 }
 
 function TagFilterInput({ selected, onChange }: { selected: string[]; onChange: (ids: string[]) => void }) {
-	const choices = useCollectionChoices('tags');
+	const choices = useSelectedChoices('tags', selected);
 	return (
 		<div className="flex flex-col gap-3">
 			<CollectionInput
@@ -74,8 +74,10 @@ function TagFilterInput({ selected, onChange }: { selected: string[]; onChange: 
 				menuTrigger="manual"
 				autoFocus
 				disabled={false}
-				selected={selected.map(uuid => choices.data?.find(item => item.uuid === uuid) ?? { uuid, name: uuid })}
-				onChange={async (uuid, action) => {
+				selected={choices.selected}
+				onChange={async (choice, action) => {
+					const { uuid } = choice;
+					if (action === 'add') choices.remember(choice);
 					onChange(action === 'add' ? [...new Set([...selected, uuid])] : selected.filter(id => id !== uuid));
 					return true;
 				}}

@@ -1,3 +1,5 @@
+import { FileThumbnailImage } from '@/components/Masonries/files/FileThumbnailImage';
+import { FileThumbnailVideo } from '@/components/Masonries/files/FileThumbnailVideo';
 import { FolderEditDialog } from '@/components/dialogs/folders/FolderEditDialog';
 import { TagEditDialog } from '@/components/dialogs/tags/TagEditDialog';
 import { CollectionDropzone } from '@/components/library/CollectionDropzone';
@@ -17,6 +19,7 @@ import { thumbnailURL } from '@/utils/publicMedia';
 import { Link } from '@tanstack/react-router';
 import { useAtom, useAtomValue } from 'jotai';
 import { EyeOff, File } from 'lucide-react';
+import { useFocusRing, useHover } from 'react-aria';
 import { twMerge } from 'tailwind-merge';
 
 type CollectionCardProps =
@@ -40,6 +43,8 @@ export function CollectionCard(props: CollectionCardProps) {
 	const isVideo = metadata?.mimeType?.startsWith('video/');
 	const canPreviewVideo = kind === 'tags' && isVideo;
 
+	const { hoverProps, isHovered } = useHover({ isDisabled: !canPreviewVideo });
+	const { focusProps, isFocusVisible } = useFocusRing({ within: true });
 	function select(selected: boolean) {
 		setSelection(current => {
 			const index = current.indexOf(data.uuid);
@@ -54,7 +59,11 @@ export function CollectionCard(props: CollectionCardProps) {
 			destination={kind === 'folders' ? { folderUuid: data.uuid } : { tagUuid: data.uuid }}
 		>
 			<SelectableCard isSelected={isSelected}>
-				<div className="group relative flex w-full overflow-hidden outline-0 after:pointer-events-none after:absolute after:inset-0 after:bg-gradient-to-t after:from-neutral-500/80 after:via-neutral-500/40 after:via-30% after:content-[''] dark:after:from-neutral-900/80 dark:after:via-neutral-900/40">
+				<div
+					{...hoverProps}
+					{...focusProps}
+					className="group relative flex w-full overflow-hidden outline-0 after:pointer-events-none after:absolute after:inset-0 after:bg-gradient-to-t after:from-neutral-500/80 after:via-neutral-500/40 after:via-30% after:content-[''] dark:after:from-neutral-900/80 dark:after:via-neutral-900/40"
+				>
 					<div
 						className={twMerge(
 							'pointer-events-none absolute bottom-0 left-4 right-4 z-10 select-none transition-transform duration-200 ease-out motion-reduce:transition-none',
@@ -98,27 +107,20 @@ export function CollectionCard(props: CollectionCardProps) {
 					<div className="min-w-0 grow">
 						{cover && (isImage || isVideo) && metadata?.thumbnailWidth && metadata.thumbnailHeight ? (
 							<>
-								{canPreviewVideo ? (
-									<video
-										autoPlay
-										className="hidden h-auto min-h-56 w-full object-cover group-hover:block"
-										height={metadata.thumbnailHeight}
-										loop
-										muted
-										src={thumbnailURL(cover, 'webm')}
-										width={metadata.thumbnailWidth}
-									/>
-								) : null}
-								<img
+								<FileThumbnailImage
 									alt={cover.identifier}
-									className={twMerge(
-										'h-auto min-h-56 w-full object-cover',
-										canPreviewVideo ? 'group-hover:hidden' : ''
-									)}
+									className="h-auto min-h-56 w-full object-cover"
 									height={metadata.thumbnailHeight}
 									src={thumbnailURL(cover)}
 									width={metadata.thumbnailWidth}
 								/>
+								{canPreviewVideo && (isHovered || isFocusVisible) && (
+									<FileThumbnailVideo
+										key={cover.uuid}
+										src={thumbnailURL(cover, 'webm')}
+										className="object-cover"
+									/>
+								)}
 							</>
 						) : (
 							<div className="flex aspect-square min-h-56 w-full flex-col items-center justify-center pb-40">

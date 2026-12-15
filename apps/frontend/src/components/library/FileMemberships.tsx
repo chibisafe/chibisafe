@@ -59,7 +59,7 @@ export function FileMemberships({
 					selected={kind === 'folders' ? folders : tags}
 					disabled={!canEdit || mutation.pending || loading}
 					loading={loading}
-					onChange={async (target, action) =>
+					onChange={async ({ uuid: target }, action) =>
 						mutation.run({
 							operation: 'membership',
 							kind,

@@ -10,7 +10,6 @@ import {
 	MediaTimeRange,
 	MediaVolumeRange
 } from 'media-chrome/react';
-import { useState } from 'react';
 
 export function FileAudioPreview({
 	data,
@@ -20,19 +19,11 @@ export function FileAudioPreview({
 	readonly onError: () => void;
 }) {
 	const displayName = data.fileMetadata?.originalFilename || data.filename;
-	const [isPlaying, setIsPlaying] = useState(false);
 
 	return (
-		<MediaController audio className="audio-preview" data-playing={isPlaying || undefined}>
+		<MediaController audio className="audio-preview">
 			{/* biome-ignore lint/a11y/useMediaCaption: Uploaded audio files do not have a caption track. */}
-			<audio
-				slot="media"
-				onError={onError}
-				onPlay={() => setIsPlaying(true)}
-				onPause={() => setIsPlaying(false)}
-				onEnded={() => setIsPlaying(false)}
-				src={`${import.meta.env.VITE_BASE_API_URL}/${data.filename}`}
-			/>
+			<audio slot="media" onError={onError} src={`${import.meta.env.VITE_BASE_API_URL}/${data.filename}`} />
 			<div className="audio-preview-layout">
 				<div className="audio-preview-hero">
 					<div className="audio-preview-art" aria-hidden="true">

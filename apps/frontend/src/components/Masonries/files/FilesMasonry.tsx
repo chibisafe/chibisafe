@@ -364,9 +364,12 @@ export const FilesMasonry = memo(function FilesMasonry({
 		return 'No uploads found.';
 	}
 
+	const fileIds = data.results.map(file => file.uuid);
+	// React Aria rows cannot change IDs when a cached page replaces the current list.
 	if (view === 'list')
 		return (
 			<FilesList
+				key={JSON.stringify(fileIds)}
 				allowQuarantineInformation={allowQuarantineInformation}
 				files={data.results}
 				showOwnership={showOwnership}
@@ -376,7 +379,7 @@ export const FilesMasonry = memo(function FilesMasonry({
 	const selectableIds = getSelectableFileIds(data.results, canManageFiles);
 	return (
 		<FilesGrid
-			key={JSON.stringify([data.results.map(file => file.uuid), selectableIds])}
+			key={JSON.stringify([fileIds, selectableIds])}
 			files={data.results}
 			selectableIds={selectableIds}
 			maxColumns={maxColumns}

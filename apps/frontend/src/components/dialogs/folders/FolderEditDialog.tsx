@@ -11,7 +11,7 @@ import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
 import { initialState, isSuccess } from '@/utils/actions';
 import type { components } from '@/utils/openapiSchema';
-import { type ElementRef, startTransition, useActionState, useEffect, useRef, useState } from 'react';
+import { startTransition, useActionState, useEffect, useId, useState } from 'react';
 
 type FolderPayload = Omit<components['schemas']['Folder'], 'createdAt' | 'editedAt'>;
 
@@ -21,15 +21,11 @@ export const FolderEditDialog = ({
 }: { readonly data: FolderPayload; readonly inline?: boolean }) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const [state, formAction, isPending] = useActionState(editFolder.bind(null, data.uuid), initialState);
-	const formRef = useRef<ElementRef<'form'>>(null);
+	const formId = useId();
 
 	useEffect(() => {
 		if (state && isSuccess(state)) setIsOpen(false);
 	}, [state]);
-
-	const handleDialogConfirm = () => {
-		formRef.current?.requestSubmit();
-	};
 
 	return (
 		<DialogContainer
@@ -37,15 +33,14 @@ export const FolderEditDialog = ({
 			title="Folder Settings"
 			isOpen={isOpen}
 			onOpenChange={setIsOpen}
-			onConfirm={handleDialogConfirm}
+			confirmForm={formId}
 			confirmText="Save"
 			isSubmitting={isPending}
 			className={inline ? undefined : collectionCardSettingsClassName}
 			hasIcon={false}
 		>
 			<Form
-				// @ts-expect-error - ref is not a valid prop for Form
-				ref={formRef}
+				id={formId}
 				onSubmit={event => {
 					event.preventDefault();
 					const data = new FormData(event.currentTarget);
