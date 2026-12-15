@@ -305,7 +305,10 @@ http.createServer(async (req, res) => {
 		return res.end(
 			JSON.stringify({
 				count: collectionCount,
-				results: offset < collectionCount ? [{ ...folder, name: 'Inspiration' }] : []
+				results:
+					offset < collectionCount
+						? [{ ...folder, name: 'Inspiration', coverImage: thumbnailFiles ? galleryFiles[0] : null }]
+						: []
 			})
 		);
 	if (path === '/api/v1/files' || path === '/api/v1/folders/public/shared/files')

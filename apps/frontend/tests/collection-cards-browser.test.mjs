@@ -127,3 +127,48 @@ test(
 		}
 	}
 );
+
+const fixtureURL = process.env.NAVIGATION_FIXTURE_URL;
+test(
+	'video tag covers wait for intent and retain the still and size on preview failure',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			await fetch(`${fixtureURL}/__fixture?thumbnailFiles=true`, { method: 'POST' });
+			for (const mode of ['hover', 'focus', 'touch']) {
+				const context = await browser.newContext({ hasTouch: mode === 'touch' });
+				await context.addCookies([{ name: 'files.session_token', value: 'fixture', url: baseURL }]);
+				const page = await context.newPage();
+				page.setDefaultTimeout(5000);
+				let requests = 0;
+				await page.route(/\.webm(\?|$)/, route => {
+					requests++;
+					return route.abort();
+				});
+				await page.goto(`${baseURL}/tags`);
+				const card = page.locator('[data-library-card]').first();
+				await card.locator('img[src]').waitFor();
+				const height = (await card.boundingBox()).height;
+				assert.ok(height >= 224);
+				assert.equal(requests, 0);
+				if (mode === 'hover') await card.hover();
+				if (mode === 'focus') {
+					await page.keyboard.press('Tab');
+					await card.getByRole('link').focus();
+				}
+				if (mode === 'touch') await card.locator('label.ui-checkbox').tap();
+				else await card.locator('video[src]').waitFor({ state: 'attached' });
+				await page.waitForTimeout(200);
+				assert.equal(requests, mode === 'touch' ? 0 : 1);
+				assert.ok(await card.locator('img').isVisible());
+				assert.equal((await card.boundingBox()).height, height);
+				await context.close();
+			}
+		} finally {
+			await browser.close();
+			await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
+		}
+	}
+);

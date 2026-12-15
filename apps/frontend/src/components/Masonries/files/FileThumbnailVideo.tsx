@@ -2,7 +2,7 @@ import { twMerge } from '@/styles/cva';
 import { useEffect, useRef, useState } from 'react';
 
 /** Mounted only during preview intent; keep the still image visible until a frame arrives. */
-export function FileThumbnailVideo({ src }: { readonly src: string }) {
+export function FileThumbnailVideo({ src, className }: { readonly src: string; readonly className?: string }) {
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
 	useEffect(() => {
@@ -27,6 +27,7 @@ export function FileThumbnailVideo({ src }: { readonly src: string }) {
 			playsInline
 			className={twMerge(
 				'pointer-events-none absolute inset-0 size-full object-contain',
+				className,
 				loadedSrc !== src && 'opacity-0'
 			)}
 			onLoadedData={() => setLoadedSrc(src)}
