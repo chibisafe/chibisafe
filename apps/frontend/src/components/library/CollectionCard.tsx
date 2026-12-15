@@ -5,19 +5,11 @@ import { TagEditDialog } from '@/components/dialogs/tags/TagEditDialog';
 import { CollectionDropzone } from '@/components/library/CollectionDropzone';
 import { CardSelectionCheckbox, SelectableCard } from '@/components/library/SelectableCard';
 import { Button } from '@/components/ui/Button';
-import {
-	type FolderWithFilesCountAndCoverImage,
-	folderMasonrySelectionActiveAtom,
-	folderMasonrySelectionAtom
-} from '@/store/foldersMasonry';
-import {
-	type TagWithFilesCountAndCoverImage,
-	tagMasonrySelectionActiveAtom,
-	tagMasonrySelectionAtom
-} from '@/store/tagsMasonry';
+import { type FolderWithFilesCountAndCoverImage, folderMasonrySelectionAtom } from '@/store/foldersMasonry';
+import { type TagWithFilesCountAndCoverImage, tagMasonrySelectionAtom } from '@/store/tagsMasonry';
 import { thumbnailURL } from '@/utils/publicMedia';
 import { Link } from '@tanstack/react-router';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtom } from 'jotai';
 import { EyeOff, File } from 'lucide-react';
 import { useFocusRing, useHover } from 'react-aria';
 import { twMerge } from 'tailwind-merge';
@@ -31,9 +23,7 @@ export function CollectionCard(props: CollectionCardProps) {
 	const [selection, setSelection] = useAtom(
 		kind === 'folders' ? folderMasonrySelectionAtom : tagMasonrySelectionAtom
 	);
-	const isSelectionActive = useAtomValue(
-		kind === 'folders' ? folderMasonrySelectionActiveAtom : tagMasonrySelectionActiveAtom
-	);
+	const isSelectionActive = selection.length > 0;
 	const isSelected = selection.includes(data.uuid);
 	const canManage = props.kind === 'tags' || props.data.isOwner;
 	const isNSFW = props.kind === 'folders' && props.data.isNSFW;

@@ -1,6 +1,5 @@
 'use client';
 
-import { UploadFilesButton } from '@/components/UploadFilesButton';
 import { LibrarySearchField } from '@/components/library/LibrarySearchField';
 import { Button } from '@/components/ui/Button';
 import { ButtonGroup } from '@/components/ui/ButtonGroup';
@@ -17,19 +16,11 @@ export function UploadsToolbar({
 	onSortChange,
 	view,
 	onViewChange,
-	folderUuid,
-	tagUuid,
 	children,
-	canUpload = true,
-	showUpload = true,
 	showSearch = true
 }: {
 	readonly children?: ReactNode;
-	readonly folderUuid?: string;
-	readonly tagUuid?: string;
-	readonly canUpload?: boolean;
 	readonly showSearch?: boolean;
-	readonly showUpload?: boolean;
 	readonly search: string;
 	readonly onSearchChange: (value: string) => void;
 	readonly sort: FileSort;
@@ -111,10 +102,7 @@ export function UploadsToolbar({
 					))}
 				</ButtonGroup>
 			</div>
-			<div className="ml-auto flex items-center gap-2 sm:gap-3">
-				{children}
-				{showUpload && <UploadFilesButton isDisabled={!canUpload} folderUuid={folderUuid} tagUuid={tagUuid} />}
-			</div>
+			<div className="ml-auto flex items-center gap-2 sm:gap-3">{children}</div>
 		</div>
 	);
 }
