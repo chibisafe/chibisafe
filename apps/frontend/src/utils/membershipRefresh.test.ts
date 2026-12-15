@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { membershipRefreshPredicate } from './membershipRefresh';
+import { membershipRefreshPredicate, refreshMembershipBatch } from './membershipRefresh';
 
 const removeFolder = {
 	operation: 'membership' as const,
@@ -88,6 +88,36 @@ test('refresh keeps visible data during fetch and updates filtered counts, inclu
 		assert.equal(observer.getCurrentResult().isPending, false);
 	} finally {
 		unsubscribe();
+		client.clear();
+	}
+});
+
+test('bulk saves stale the active snapshot and leave a single reconciliation to the dialog', async () => {
+	const client = new QueryClient();
+	const files = Array.from({ length: 50 }, (_, i) => String(i));
+	let reads = 0;
+	const observer = new QueryObserver(client, {
+		queryKey: ['library', 'memberships', files],
+		queryFn: async () => {
+			reads += files.length;
+			return files;
+		}
+	});
+	const off = observer.subscribe(() => {});
+	try {
+		await observer.refetch();
+		const matches = membershipRefreshPredicate({
+			operation: 'membership-batch',
+			changes: [{ kind: 'tags', target: 't', action: 'add', files }]
+		});
+		assert.ok(matches);
+		await refreshMembershipBatch(client, matches);
+		assert.equal(reads, 50);
+		assert.ok(client.getQueryState(['library', 'memberships', files])?.isInvalidated);
+		await observer.refetch();
+		assert.equal(reads, 100);
+	} finally {
+		off();
 		client.clear();
 	}
 });
