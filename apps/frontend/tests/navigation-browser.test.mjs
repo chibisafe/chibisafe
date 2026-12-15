@@ -332,3 +332,41 @@ test(
 		}
 	}
 );
+
+test(
+	'list loaders stay off detail routes and preserve inherited search and history',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext();
+			await context.addCookies([{ name: 'files.session_token', value: 'fixture', url: baseURL }]);
+			const page = await context.newPage();
+			for (const [path, detail, endpoint, title] of [
+				['/folders', 'collection', 'folders', 'Weekend projects'],
+				['/tags', 'collection', 'tags', 'Inspiration'],
+				['/admin/bans', 'ban', 'ip-bans', '192.0.2.1 files']
+			]) {
+				await fetch(`${fixtureURL}/__fixture`, { method: 'POST' });
+				await page.goto(`${baseURL}${path}/${detail}?page=2`);
+				await page.waitForFunction(title => document.title.startsWith(title), title);
+				const { requests } = await (await fetch(`${fixtureURL}/__fixture`)).json();
+				assert.equal(requests.filter(r => r.path === `/api/v1/${endpoint}`).length, 0);
+				if (detail === 'collection') {
+					await page.getByLabel('Preview page-2.txt').first().waitFor();
+					await page.locator(`nav[aria-label="Dashboard navigation"] a[href="${path}"]`).first().click();
+					await page.getByRole('searchbox', { name: `Search ${endpoint}` }).waitFor();
+					await page.goBack();
+					await page.getByLabel('Preview page-2.txt').first().waitFor();
+				}
+			}
+			await page.goto(`${baseURL}/admin/users?user=person`);
+			assert.equal(new URL(page.url()).pathname, '/admin/users/person');
+			await page.goto(`${baseURL}/admin/users?section=invites&user=person`);
+			await page.getByRole('tab', { name: 'Invites', selected: true }).waitFor();
+		} finally {
+			await browser.close();
+		}
+	}
+);
