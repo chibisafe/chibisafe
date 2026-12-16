@@ -2,6 +2,15 @@
 set -eu
 
 node /usr/local/lib/chibisafe/validate-env.mjs
+
+# Keep the default startup path intact. The service scripts switch to node by name.
+if [ -n "${PGID:-}" ] && [ "$PGID" != "$(id -g node)" ]; then
+	groupmod -g "$PGID" node
+fi
+if [ -n "${PUID:-}" ] && [ "$PUID" != "$(id -u node)" ]; then
+	usermod -u "$PUID" node
+fi
+
 mkdir -p /app/database /app/uploads
 chown node:node /app/database /app/uploads
 

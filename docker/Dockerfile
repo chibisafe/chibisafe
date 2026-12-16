@@ -37,6 +37,7 @@ RUN pnpm --filter @chibisafe/frontend build
 
 FROM runtime AS application
 USER root
+RUN apk add --no-cache shadow
 ARG TARGETARCH
 RUN set -eu; \
 	apk add --no-cache --virtual .s6-install curl xz; \
