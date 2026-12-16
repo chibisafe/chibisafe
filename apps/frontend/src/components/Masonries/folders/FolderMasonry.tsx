@@ -4,11 +4,7 @@ import { CollectionCard } from '@/components/library/CollectionCard';
 import { LibrarySkeleton } from '@/components/library/LibrarySkeleton';
 import { Masonry } from '@/components/ui/Masonry';
 import { useMaxColumns } from '@/hooks/useMaxColumns';
-import {
-	type FolderWithFilesCountAndCoverImage,
-	folderMasonryMobileSelectionActiveAtom,
-	folderMasonrySelectionAtom
-} from '@/store/foldersMasonry';
+import { type FolderWithFilesCountAndCoverImage, folderMasonrySelectionAtom } from '@/store/foldersMasonry';
 import { useSetAtom } from 'jotai';
 import type { RenderComponentProps } from 'masonic';
 import { useEffect } from 'react';
@@ -26,14 +22,12 @@ type FoldersResponse = {
 export function FolderMasonry({ data }: { readonly data: FoldersResponse | undefined }) {
 	const maxColumns = useMaxColumns();
 	const setSelection = useSetAtom(folderMasonrySelectionAtom);
-	const setIsMobileSelectionActive = useSetAtom(folderMasonryMobileSelectionActiveAtom);
 
 	useEffect(
 		() => () => {
 			setSelection([]);
-			setIsMobileSelectionActive(false);
 		},
-		[setIsMobileSelectionActive, setSelection]
+		[setSelection]
 	);
 
 	if (!data?.results.length) {

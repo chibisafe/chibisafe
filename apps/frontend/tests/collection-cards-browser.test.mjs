@@ -121,6 +121,12 @@ test(
 						.evaluate(el => getComputedStyle(el).opacity),
 					'1'
 				);
+				const link = card.getByRole('link', { name: /^Open / });
+				await link.waitFor();
+				await card.locator('label.ui-checkbox').tap();
+				await card.getByRole('button', { name: /^Toggle selection for / }).tap();
+				await link.waitFor();
+				assert.equal(await card.getByRole('checkbox').isChecked(), false);
 			}
 		} finally {
 			await browser.close();

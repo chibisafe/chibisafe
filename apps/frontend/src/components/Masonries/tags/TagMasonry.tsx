@@ -4,11 +4,7 @@ import { CollectionCard } from '@/components/library/CollectionCard';
 import { LibrarySkeleton } from '@/components/library/LibrarySkeleton';
 import { Masonry } from '@/components/ui/Masonry';
 import { useMaxColumns } from '@/hooks/useMaxColumns';
-import {
-	type TagWithFilesCountAndCoverImage,
-	tagMasonryMobileSelectionActiveAtom,
-	tagMasonrySelectionAtom
-} from '@/store/tagsMasonry';
+import { type TagWithFilesCountAndCoverImage, tagMasonrySelectionAtom } from '@/store/tagsMasonry';
 import { useSetAtom } from 'jotai';
 import type { RenderComponentProps } from 'masonic';
 import { useEffect } from 'react';
@@ -26,14 +22,12 @@ type TagsResponse = {
 export function TagMasonry({ data }: { readonly data: TagsResponse | undefined }) {
 	const maxColumns = useMaxColumns();
 	const setSelection = useSetAtom(tagMasonrySelectionAtom);
-	const setIsMobileSelectionActive = useSetAtom(tagMasonryMobileSelectionActiveAtom);
 
 	useEffect(
 		() => () => {
 			setSelection([]);
-			setIsMobileSelectionActive(false);
 		},
-		[setIsMobileSelectionActive, setSelection]
+		[setSelection]
 	);
 
 	if (!data?.results.length) {

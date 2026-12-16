@@ -81,6 +81,15 @@ test(
 			await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
 			await page.getByRole('heading', { name: 'Your library' }).waitFor();
 			await queue.getByText('Uploading 1 file…').waitFor();
+			const trigger = queue.getByRole('button', { name: /Uploading 1 file/ });
+			const rows = queue.locator('.upload-file-row');
+			assert.equal(await rows.count(), 0);
+			await trigger.click();
+			await rows.first().waitFor();
+			await trigger.press('Escape');
+			await rows.first().waitFor({ state: 'detached' });
+			assert.ok(await trigger.evaluate(button => document.activeElement === button));
+			await queue.getByLabel('Overall upload progress').waitFor();
 			firstChunk.resolve();
 			await queue.getByText('Uploads complete').waitFor();
 			await pasteAndStart();

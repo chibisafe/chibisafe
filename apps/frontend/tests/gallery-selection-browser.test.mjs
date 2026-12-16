@@ -359,3 +359,44 @@ test('a metadata refresh keeps the closed preview card mounted and centered', { 
 		{ viewport: { width: 1050, height: 620 } }
 	)
 );
+
+test('stationary list drags rest between scroll and layout changes', { skip }, async () =>
+	withGallery('list', async page => {
+		await page.setViewportSize({ width: 1920, height: 900 });
+		const content = await page.locator('.container').boundingBox();
+		const row = await page.locator('tr[data-marquee-item]').first().boundingBox();
+		const y = row.y + row.height / 2;
+		await page.mouse.move(content.x + content.width + 24, y);
+		await page.mouse.down();
+		await page.mouse.move(row.x + row.width - 48, y + row.height);
+		const previews = page.locator('tr[data-selection-preview]');
+		await previews.nth(1).waitFor();
+		const reads = await page.evaluate(async () => {
+			const first = document.querySelector('tr[data-marquee-item]');
+			const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+			await frame();
+			await frame();
+			let count = 0;
+			const rect = first.getBoundingClientRect.bind(first);
+			first.getBoundingClientRect = () => {
+				count++;
+				return rect();
+			};
+			for (let i = 0; i < 5; i++) await frame();
+			first.getBoundingClientRect = rect;
+			return count;
+		});
+		assert.equal(reads, 0);
+		await page.evaluate(height => window.scrollBy(0, height * 2), row.height);
+		await previews.nth(3).waitFor();
+		await page
+			.locator('tr[data-marquee-item]')
+			.first()
+			.evaluate(element => {
+				element.style.height = '300px';
+			});
+		await previews.nth(1).waitFor({ state: 'detached' });
+		await page.mouse.up();
+		await selectedCount(page, 1);
+	})
+);
