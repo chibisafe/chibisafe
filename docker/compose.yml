@@ -9,6 +9,8 @@ services:
     cpus: 2
     security_opt: ['no-new-privileges:true']
     environment:
+      PUID: ${CHIBISAFE_PUID:-}
+      PGID: ${CHIBISAFE_PGID:-}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the public HTTPS origin}
       JWT_SECRET: ${JWT_SECRET:?Set a random signing secret of at least 32 bytes}
       INSTANCE_ADMIN_USERNAME: ${INSTANCE_ADMIN_USERNAME:-}
