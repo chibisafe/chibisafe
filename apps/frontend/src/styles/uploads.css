@@ -100,7 +100,9 @@
 		overflow: hidden;
 	}
 	.sky {
-		background: url("./upload-sky.png") center / 100% 100%;
+		/* Keep the 390 × 80 artwork at 2× and crop around the moon as the header shrinks. */
+		background: url("./upload-sky.png") 80% 25% / auto max(160px, 100%)
+			no-repeat;
 		position: absolute;
 		inset: 0;
 		width: 100%;
