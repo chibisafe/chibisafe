@@ -3,6 +3,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { LibraryRouteError } from '@/components/library/LibraryRouteError';
 import { LibraryUploads } from '@/components/library/LibraryUploads';
 import { UploadQueue } from '@/components/library/UploadQueue';
+import { PaletteLauncher } from '@/components/palette/PaletteLauncher';
 import { SettingsDialog } from '@/components/settings/SettingsDialog';
 import { UploadQueueProvider } from '@/hooks/useUploadQueue';
 import { ViewerContext } from '@/hooks/useViewer';
@@ -44,6 +45,7 @@ function DefaultLayout() {
 			{viewer && (isDashboard || isStyle) && (
 				<>
 					<SettingsDialog />
+					<PaletteLauncher key={viewer.uuid} />
 					<aside data-marquee-exclude className="hidden shrink-0 self-start md:block">
 						<Sidebar />
 					</aside>

@@ -20,14 +20,6 @@ import {
 	CloudUpload,
 	Copy,
 	Ellipsis,
-	File,
-	FileArchive,
-	FileAudio,
-	FileCode,
-	FileImage,
-	FileSpreadsheet,
-	FileText,
-	FileVideo,
 	FolderOpen,
 	LoaderCircle,
 	Pause,
@@ -41,17 +33,11 @@ import { Button, FileTrigger } from 'react-aria-components';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { useMediaQuery } from 'usehooks-ts';
+import { fileIcon } from './fileIcon';
 
-function fallbackIcon(name: string, mimeType = '') {
-	if (/\.(zip|7z|gz|tar|rar|bz2|xz)$/i.test(name)) return FileArchive;
-	if (/\.(csv|xlsx?|ods)$/i.test(name)) return FileSpreadsheet;
-	if (/\.(json|xml|html|css|[jt]sx?|py|rs|go|sh)$/i.test(name)) return FileCode;
-	if (mimeType.startsWith('text/') || /\.(pdf|docx?|odt|rtf|md|txt)$/i.test(name)) return FileText;
-	return File;
-}
 function UploadThumbnail({ thumbnail, mimeType, name }: Pick<UploadTask, 'thumbnail' | 'mimeType' | 'name'>) {
 	const media = uploadMediaKind(name, mimeType);
-	const Icon = media ? { image: FileImage, video: FileVideo, audio: FileAudio }[media] : fallbackIcon(name, mimeType);
+	const Icon = fileIcon(name, mimeType, media);
 	const [url, setUrl] = useState<string>();
 	useEffect(() => {
 		setUrl(undefined);

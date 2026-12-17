@@ -1,4 +1,5 @@
 import { Sidebar } from '@/components/Sidebar';
+import { MobilePaletteTrigger } from '@/components/palette/PaletteLauncher';
 import { Button } from '@/components/ui/Button';
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/Sheet';
 import { useLocation } from '@tanstack/react-router';
@@ -17,7 +18,7 @@ export function MobileDashboardNavigation() {
 	}, [open]);
 
 	return (
-		<div data-marquee-exclude className="p-4 md:hidden">
+		<div data-marquee-exclude className="flex gap-2 p-4 md:hidden">
 			<Sheet isOpen={open} onOpenChange={next => setOpenAt(next ? href : undefined)}>
 				<Button aria-label="Open dashboard menu">
 					<MenuIcon aria-hidden data-slot="icon" />
@@ -51,6 +52,7 @@ export function MobileDashboardNavigation() {
 					</SheetBody>
 				</SheetContent>
 			</Sheet>
+			<MobilePaletteTrigger />
 		</div>
 	);
 }

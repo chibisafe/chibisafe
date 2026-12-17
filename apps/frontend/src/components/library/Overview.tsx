@@ -11,43 +11,12 @@ import { fileMasonryModalItemAtom } from '@/store/filesMasonry';
 import { formatBytes } from '@/utils/file';
 import { getFileDisplayName } from '@/utils/filesBrowser';
 import { overviewQueryOptions } from '@/utils/navigationQueries';
-import type { components } from '@/utils/openapiSchema';
-import { thumbnailURL } from '@/utils/publicMedia';
+import { Thumbnail } from './Thumbnail';
+
 import { useQuery } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { ArrowRight, EyeOff, File, Folder, ShieldAlert, Tags } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
-
-function Thumbnail({
-	file,
-	hidden = false,
-	fallback
-}: {
-	file:
-		| (Pick<components['schemas']['CoverImage'], 'identifier' | 'thumbnailVersion'> & {
-				fileMetadata: Pick<components['schemas']['FileMetadata'], 'thumbnailWidth' | 'thumbnailHeight'> | null;
-		  })
-		| null;
-	hidden?: boolean;
-	fallback: ReactNode;
-}) {
-	const [failedSource, setFailedSource] = useState<string>();
-	const source = file ? thumbnailURL(file) : undefined;
-	return !hidden &&
-		file?.fileMetadata?.thumbnailWidth &&
-		file.fileMetadata.thumbnailHeight &&
-		source !== failedSource ? (
-		<img
-			src={source}
-			alt=""
-			loading="lazy"
-			className="size-full object-cover outline-1 -outline-offset-1 outline-white/10"
-			onError={() => setFailedSource(source)}
-		/>
-	) : (
-		fallback
-	);
-}
+import type { ReactNode } from 'react';
 
 function Section({ title, href, children }: { title: string; href: string; children: ReactNode }) {
 	return (

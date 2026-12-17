@@ -6,13 +6,14 @@ import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
 import { useState } from 'react';
 
-export const FolderCreateDialog = () => {
+export const FolderCreateDialog = ({ onClose }: { onClose?: () => void }) => {
 	const [name, setName] = useState('');
 	const [description, setDescription] = useState('');
 	const [isNSFW, setIsNSFW] = useState(false);
 
 	return (
 		<CollectionCreateDialog
+			onClose={onClose}
 			kind="Folder"
 			create={createFolder}
 			onCreated={() => {
