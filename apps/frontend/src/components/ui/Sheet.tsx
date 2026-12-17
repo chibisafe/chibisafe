@@ -2,8 +2,9 @@
 
 import { Dialog, DialogCloseIndicator } from '@/components/ui/Dialog';
 import { cva } from '@/styles/cva';
+import { useObjectRef } from '@react-aria/utils';
 import type { VariantProps } from 'cva';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, type RefObject, useRef } from 'react';
 import type {
 	DialogProps as RACDialogProps,
 	DialogTriggerProps as RACDialogTriggerProps,
@@ -69,6 +70,48 @@ const contentStyles = cva({
 	compoundVariants: generateCompoundVariants(['top', 'bottom', 'left', 'right'])
 });
 
+function SheetHandle({ content, close }: { content: RefObject<HTMLDivElement | null>; close: () => void }) {
+	const drag = useRef<{ pointerId: number; y: number; time: number }>(null);
+	function reset() {
+		drag.current = null;
+		content.current?.style.removeProperty('translate');
+		content.current?.style.removeProperty('transition');
+	}
+	return (
+		<div
+			aria-hidden="true"
+			data-slot="sheet-handle"
+			className="absolute inset-x-0 top-0 z-10 mx-auto flex h-11 w-[min(160px,60%)] touch-none cursor-grab justify-center pt-[9px] select-none active:cursor-grabbing"
+			onPointerDown={event => {
+				if (!event.isPrimary || event.button !== 0 || drag.current) return;
+				event.currentTarget.setPointerCapture(event.pointerId);
+				drag.current = { pointerId: event.pointerId, y: event.clientY, time: event.timeStamp };
+			}}
+			onPointerMove={event => {
+				const start = drag.current;
+				if (!content.current || start?.pointerId !== event.pointerId) return;
+				content.current.style.transition = 'none';
+				content.current.style.translate = `0 ${Math.max(0, event.clientY - start.y)}px`;
+			}}
+			onPointerUp={event => {
+				const start = drag.current;
+				if (!content.current || start?.pointerId !== event.pointerId) return;
+				const distance = event.clientY - start.y;
+				const flick = distance > 20 && distance > 0.5 * (event.timeStamp - start.time);
+				if (distance >= Math.min(56, content.current.offsetHeight * 0.15) || flick) {
+					drag.current = null;
+					close();
+				} else reset();
+			}}
+			onLostPointerCapture={event => {
+				if (drag.current?.pointerId === event.pointerId) reset();
+			}}
+		>
+			<span className="h-1 w-[38px] rounded-full bg-current opacity-20" />
+		</div>
+	);
+}
+
 export type SheetProps = RACDialogTriggerProps;
 
 export function Sheet(props: SheetProps) {
@@ -85,6 +128,7 @@ export type SheetContentProps = Omit<ComponentProps<typeof RACModal>, 'children'
 			overlay?: RACModalOverlayProps['className'];
 		};
 		readonly closeButton?: boolean;
+		readonly showHandle?: boolean;
 		readonly isBlurred?: boolean;
 		readonly isFloat?: boolean;
 		readonly role?: RACDialogProps['role'];
@@ -92,6 +136,8 @@ export type SheetContentProps = Omit<ComponentProps<typeof RACModal>, 'children'
 	};
 
 export function SheetContent({
+	showHandle = false,
+	ref,
 	isBlurred = false,
 	isDismissable = true,
 	side = 'right',
@@ -100,6 +146,7 @@ export function SheetContent({
 	isFloat = true,
 	...props
 }: SheetContentProps) {
+	const content = useObjectRef(ref);
 	const _isDismissable = role === 'alertdialog' ? false : isDismissable;
 
 	return (
@@ -115,7 +162,7 @@ export function SheetContent({
 			isDismissable={_isDismissable}
 		>
 			<RACModal
-				{...props}
+				ref={content}
 				className={composeRenderProps(props.classNames?.content, (className, renderProps) =>
 					contentStyles({
 						...renderProps,
@@ -128,6 +175,9 @@ export function SheetContent({
 				{values => (
 					<Dialog aria-label={props['aria-label'] ?? undefined!} className="h-full" role={role}>
 						<>
+							{showHandle && side === 'bottom' && _isDismissable && (
+								<SheetHandle content={content} close={values.state.close} />
+							)}
 							{typeof props.children === 'function' ? props.children(values) : props.children}
 							{closeButton && (
 								<DialogCloseIndicator className="top-2.5 right-2.5" isDismissable={_isDismissable} />

@@ -8,8 +8,9 @@ import {
 	transferUpload
 } from '@/utils/upload';
 import { fingerprintFile, matchesUpload } from '@/utils/uploadRecovery';
-import { createUploadThumbnail } from '@/utils/uploadThumbnail';
+import { createUploadThumbnail, uploadMediaKind } from '@/utils/uploadThumbnail';
 import { ulid } from 'ulid';
+import { canCancel, canPause, canResume } from './uploadProgress';
 
 export const UPLOAD_CONCURRENCY = 3;
 const activeStates = ['uploading', 'assembling', 'retrying'];
@@ -102,7 +103,7 @@ export function createUploadQueue({
 								if (!signal.aborted) update(id, { sessionUuid, sessionToken, totalChunks, expiresAt });
 							},
 							onProgress: progress => {
-								if (!signal.aborted) update(id, progress);
+								if (!signal.aborted) update(id, { ...progress, progressAt: Date.now() });
 							},
 							onAssembling: error => {
 								if (signal.aborted) return;
@@ -195,50 +196,72 @@ export function createUploadQueue({
 			})
 			.catch(() => undefined);
 	}
+	// Reading fingerprints is asynchronous. Bulk actions also cover the rest of a
+	// selection, without changing the initial state of later picker selections.
+	const selections = new Set<{ paused: boolean; cancelled: boolean }>();
+	function applyToAll(action: 'pause' | 'resume' | 'cancel') {
+		for (const selection of selections) {
+			if (action === 'cancel') selection.cancelled = true;
+			else if (!guest) selection.paused = action === 'pause';
+		}
+		for (const task of get()) {
+			if (action === 'pause' && canPause(task, guest)) pause(task.id);
+			if (action === 'resume' && canResume(task)) resume(task.id);
+			if (action === 'cancel' && canCancel(task)) void cancel(task.id);
+		}
+	}
 	function enqueue(files: File[], destination: UploadDestination = {}, recoveryId?: string) {
 		const currentGeneration = generation;
-		const job = adding.then(async () => {
-			for (const file of files) {
-				if (generation !== currentGeneration) return;
-				const fingerprint = guest ? '' : await fingerprintFile(file);
-				if (generation !== currentGeneration) return;
-				const existing = get().find(
-					task =>
-						(recoveryId
-							? task.id === recoveryId
-							: task.status === 'awaiting-file' &&
-								task.destination.folderUuid === destination.folderUuid &&
-								task.destination.tagUuid === destination.tagUuid) &&
-						matchesUpload(task, file, fingerprint)
-				);
-				if (recoveryId && !existing)
-					throw new Error(
-						'This is not the original file. Select the same file with its original name and modification date.'
+		const selection = { paused: false, cancelled: false };
+		selections.add(selection);
+		const job = adding
+			.then(async () => {
+				const previous = get().find(task => task.status !== 'completed' && task.status !== 'cancelled');
+				const batchId = previous ? previous.batchId : ulid();
+				for (const file of files) {
+					if (selection.cancelled || generation !== currentGeneration) return;
+					const fingerprint = guest ? '' : await fingerprintFile(file);
+					if (selection.cancelled || generation !== currentGeneration) return;
+					const existing = get().find(
+						task =>
+							(recoveryId
+								? task.id === recoveryId
+								: task.status === 'awaiting-file' &&
+									task.destination.folderUuid === destination.folderUuid &&
+									task.destination.tagUuid === destination.tagUuid) &&
+							matchesUpload(task, file, fingerprint)
 					);
-				const id = existing?.id ?? ulid();
-				if (existing) update(existing.id, { file, mimeType: file.type, status: 'queued', error: undefined });
-				else {
-					const task: UploadTask = {
-						id,
-						name: file.name,
-						size: file.size,
-						lastModified: file.lastModified,
-						fingerprint,
-						file,
-						mimeType: file.type,
-						destination,
-						chunkSize: DEFAULT_UPLOAD_CHUNK_SIZE,
-						status: 'queued',
-						percent: 0,
-						speed: 0
-					};
-					set([...get(), task]);
-					persist(task);
+					if (recoveryId && !existing)
+						throw new Error(
+							'This is not the original file. Select the same file with its original name and modification date.'
+						);
+					const id = existing?.id ?? ulid();
+					const status = selection.paused ? 'paused' : 'queued';
+					if (existing) update(existing.id, { file, mimeType: file.type, status, error: undefined });
+					else {
+						const task: UploadTask = {
+							batchId,
+							id,
+							name: file.name,
+							size: file.size,
+							lastModified: file.lastModified,
+							fingerprint,
+							file,
+							mimeType: file.type,
+							destination,
+							chunkSize: DEFAULT_UPLOAD_CHUNK_SIZE,
+							status,
+							percent: 0,
+							speed: 0
+						};
+						set([...get(), task]);
+						persist(task);
+					}
+					pump();
+					if (uploadMediaKind(file.name, file.type)) schedulePreview(id, currentGeneration);
 				}
-				pump();
-				if (file.type.startsWith('image/')) schedulePreview(id, currentGeneration);
-			}
-		});
+			})
+			.finally(() => selections.delete(selection));
 		adding = job.catch(() => undefined);
 		return job;
 	}
@@ -297,7 +320,7 @@ export function createUploadQueue({
 		await cancel(id);
 		if (get().find(item => item.id === id)?.status === 'cancelled') await enqueue([task.file], task.destination);
 	}
-	return { enqueue, pause, resume, cancel, restart, stop, pump };
+	return { enqueue, applyToAll, pause, resume, cancel, restart, stop, pump };
 }
 
 function waitUntilOnline(signal: AbortSignal) {

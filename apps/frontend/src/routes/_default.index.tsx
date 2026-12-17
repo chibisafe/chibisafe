@@ -1,8 +1,6 @@
 import { HomeUploader } from '@/components/HomeUploader';
 import { SiteLogo } from '@/components/SiteLogo';
-import { UploadQueue } from '@/components/library/UploadQueue';
 import { Link } from '@/components/ui/Link';
-import { UploadQueueProvider } from '@/hooks/useUploadQueue';
 import { useViewer } from '@/hooks/useViewer';
 import { PUBLIC_INDEX } from '@/utils/crawling';
 import { sharingMetadata, siteSharingImage } from '@/utils/sharingMetadata';
@@ -82,10 +80,7 @@ function Home() {
 	const uploader = viewer?.permissions.canUploadFiles ? (
 		<HomeUploader maxSize={maxSize} minimalist={minimalist} />
 	) : !viewer && guestEnabled === true ? (
-		<UploadQueueProvider guest>
-			<HomeUploader guest maxSize={maxSize} minimalist={minimalist} />
-			<UploadQueue guest />
-		</UploadQueueProvider>
+		<HomeUploader guest maxSize={maxSize} minimalist={minimalist} />
 	) : null;
 	const minimalistContent = uploader ? (
 		<div className="w-full max-w-160">{uploader}</div>

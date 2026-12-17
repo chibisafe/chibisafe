@@ -1,4 +1,3 @@
-import { UploadQueue } from '@/components/library/UploadQueue';
 import { useLibraryEvents } from '@/hooks/useLibraryEvents';
 import { useUploadQueue } from '@/hooks/useUploadQueue';
 import type { UploadDestination } from '@/utils/upload';
@@ -42,5 +41,5 @@ export function LibraryUploads({ folderUuid, tagUuid, isDashboard }: UploadDesti
 		window.addEventListener('paste', paste, true);
 		return () => window.removeEventListener('paste', paste, true);
 	}, [isReady, enqueue, folderUuid, tagUuid]);
-	return <UploadQueue />;
+	return null;
 }
