@@ -37,6 +37,7 @@
 		"lucide-react": "^0.487.0",
 		"masonic": "^4.0.1",
 		"media-chrome": "^4.10.0",
+		"music-metadata": "^13.6.0",
 		"openapi-fetch": "^0.13.5",
 		"qrcode.react": "^4.2.0",
 		"react": "^19.2.0",

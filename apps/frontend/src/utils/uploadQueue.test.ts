@@ -278,3 +278,36 @@ test('guest transfers skip hashing and proceed during bounded preview work, igno
 	assert.ok(tasks[1].thumbnail);
 	queue.stop();
 });
+
+test('bulk controls cover files still being fingerprinted without affecting later selections', async () => {
+	let tasks: UploadTask[] = [];
+	const queue = createUploadQueue({
+		get: () => tasks,
+		set: next => {
+			tasks = next;
+		},
+		persist: () => {},
+		refresh: () => {},
+		transfer: async () => {}
+	});
+	const files = [new File(['one'], 'duplicate.txt'), new File(['two'], 'duplicate.txt')];
+	const pending = queue.enqueue(files);
+	queue.applyToAll('pause');
+	await pending;
+	assert.deepEqual(
+		tasks.map(task => task.status),
+		['paused', 'paused']
+	);
+	assert.equal(tasks[0].batchId, tasks[1].batchId);
+	assert.notEqual(tasks[0].id, tasks[1].id);
+	const more = queue.enqueue(files);
+	queue.applyToAll('cancel');
+	await more;
+	assert.deepEqual(
+		tasks.map(task => task.status),
+		['cancelled', 'cancelled']
+	);
+	await queue.enqueue([files[0]]);
+	assert.notEqual(tasks[2].batchId, tasks[0].batchId);
+	assert.notEqual(tasks[2].status, 'paused');
+});

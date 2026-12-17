@@ -3,11 +3,14 @@
 import { login } from '@/actions/login';
 import { Link } from '@/components/Link';
 import { PasskeyLoginButton } from '@/components/PasskeyLoginButton';
+import { useHydrated } from '@tanstack/react-router';
 import { startTransition, useActionState } from 'react';
 import { Button } from './ui/Button';
 import { TextField } from './ui/TextField';
 
 export const LoginForm = ({ redirectPath }: { readonly redirectPath: string }) => {
+	// Before hydration a native POST would reload this route without running the login action.
+	const hydrated = useHydrated();
 	const [state, formAction, isPending] = useActionState(login, { error: null });
 
 	return (
@@ -44,10 +47,10 @@ export const LoginForm = ({ redirectPath }: { readonly redirectPath: string }) =
 					maxLength={64}
 				/>
 			)}
-			<Button type="submit" variant="filled" isDisabled={isPending}>
-				{isPending ? 'Logging in...' : 'Login'}
+			<Button type="submit" variant="filled" isDisabled={!hydrated || isPending}>
+				{!hydrated ? 'Loading…' : isPending ? 'Logging in...' : 'Login'}
 			</Button>
-			<PasskeyLoginButton redirectPath={redirectPath} isDisabled={isPending} />
+			<PasskeyLoginButton redirectPath={redirectPath} isDisabled={!hydrated || isPending} />
 			<Link
 				href={`/auth/register?${new URLSearchParams({ redirect_url: redirectPath })}`}
 				className="text-center text-sm text-accent"

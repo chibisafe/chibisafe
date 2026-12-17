@@ -1,3 +1,17 @@
+import type { UploadTask } from '@/store/uploads';
+export const transferred = (task: UploadTask) => task.transferredPercent ?? task.percent;
+export function displayStatus(task: UploadTask) {
+	if (task.status === 'assembling' || (task.status === 'uploading' && transferred(task) >= 100)) return 'processing';
+	return task.status;
+}
+const processing = (task: UploadTask) => displayStatus(task) === 'processing';
+export const canPause = (task: UploadTask, guest: boolean) =>
+	!processing(task) &&
+	['uploading', 'queued', 'retrying'].includes(task.status) &&
+	(!guest || Boolean(task.sessionToken));
+export const canCancel = (task: UploadTask) =>
+	!processing(task) && !['completed', 'cancelled', 'cancelling'].includes(task.status);
+export const canResume = (task: UploadTask) => task.status === 'paused' && Boolean(task.file);
 export type UploadProgress = { percent: number; transferredPercent: number; speed: number };
 
 // XHR counts transmitted bytes; only a chunk acknowledgement advances durable progress.

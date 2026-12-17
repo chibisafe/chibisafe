@@ -2,6 +2,7 @@ import { MobileDashboardNavigation } from '@/components/MobileDashboardNavigatio
 import { Sidebar } from '@/components/Sidebar';
 import { LibraryRouteError } from '@/components/library/LibraryRouteError';
 import { LibraryUploads } from '@/components/library/LibraryUploads';
+import { UploadQueue } from '@/components/library/UploadQueue';
 import { SettingsDialog } from '@/components/settings/SettingsDialog';
 import { UploadQueueProvider } from '@/hooks/useUploadQueue';
 import { ViewerContext } from '@/hooks/useViewer';
@@ -26,6 +27,7 @@ export const Route = createFileRoute('/_default')({
 
 function DefaultLayout() {
 	const viewer = Route.useLoaderData();
+	const guestEnabled = Route.useRouteContext({ select: context => context.siteSettings.guestEnabled });
 	// Follow the presented matches: location changes before the next page finishes loading.
 	const { isHome, isDashboard, isStyle, folderUuid, tagUuid } = useMatches({
 		select: matches => ({
@@ -55,9 +57,12 @@ function DefaultLayout() {
 	);
 	return (
 		<ViewerContext value={viewer}>
-			{viewer && (isHome || isDashboard) ? (
-				<UploadQueueProvider>
-					<LibraryUploads folderUuid={folderUuid} tagUuid={tagUuid} isDashboard={isDashboard} />
+			{viewer || guestEnabled === true ? (
+				<UploadQueueProvider key={viewer?.uuid ?? 'guest'} guest={!viewer}>
+					{viewer && (isHome || isDashboard) && (
+						<LibraryUploads folderUuid={folderUuid} tagUuid={tagUuid} isDashboard={isDashboard} />
+					)}
+					<UploadQueue guest={!viewer} />
 					{layout}
 				</UploadQueueProvider>
 			) : (

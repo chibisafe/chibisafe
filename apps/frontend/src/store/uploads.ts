@@ -2,6 +2,8 @@ import type { UploadDestination } from '@/utils/upload';
 import { atom } from 'jotai';
 export type UploadTask = {
 	id: string;
+	batchId?: string;
+	progressAt?: number;
 	name: string;
 	size: number;
 	lastModified: number;
