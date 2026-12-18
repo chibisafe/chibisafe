@@ -46,7 +46,7 @@ function DefaultLayout() {
 				<>
 					<SettingsDialog />
 					<PaletteLauncher key={viewer.uuid} />
-					<aside data-marquee-exclude className="hidden shrink-0 self-start md:block">
+					<aside data-marquee-exclude className="hidden shrink-0 self-start md:mr-2 md:block">
 						<Sidebar />
 					</aside>
 					<MobileDashboardNavigation />
