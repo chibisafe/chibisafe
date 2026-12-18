@@ -3,6 +3,7 @@ import { UserSettings } from '@/components/Navbar/UserSettings';
 import { Panel } from '@/components/Panel';
 import { SidebarTools } from '@/components/SidebarTools';
 import { SiteLogo } from '@/components/SiteLogo';
+import { PaletteHint } from '@/components/palette/PaletteLauncher';
 import { Button } from '@/components/ui/Button';
 import { useSiteName } from '@/hooks/useSiteName';
 import { useViewer } from '@/hooks/useViewer';
@@ -129,6 +130,7 @@ export const Sidebar = ({ onNavigate }: { readonly onNavigate?: () => void }) =>
 				</Panel>
 			))}
 			<SidebarTools />
+			{!onNavigate && <PaletteHint />}
 		</nav>
 	);
 };

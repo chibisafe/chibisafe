@@ -6,12 +6,13 @@ import { EntityPicker } from '@/components/library/EntityPicker';
 import { TextField } from '@/components/ui/TextField';
 import { useState } from 'react';
 
-export const TagCreateDialog = () => {
+export const TagCreateDialog = ({ onClose }: { onClose?: () => void }) => {
 	const [name, setName] = useState('');
 	const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
 	return (
 		<CollectionCreateDialog
+			onClose={onClose}
 			kind="Tag"
 			create={createTag.bind(null, selectedTags)}
 			onCreated={() => {

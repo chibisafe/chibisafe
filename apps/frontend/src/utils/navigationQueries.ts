@@ -30,13 +30,14 @@ export function collectionQueryOptions(
 	kind: 'folders' | 'tags',
 	page = 0,
 	search = '',
-	sort: NonNullable<paths['/api/v1/folders']['get']['parameters']['query']>['sort'] = 'newest'
+	sort: NonNullable<paths['/api/v1/folders']['get']['parameters']['query']>['sort'] = 'newest',
+	limit = LIBRARY_PAGE_SIZE
 ) {
 	return queryOptions({
-		queryKey: ['library', kind, owner, { page, search, sort }],
+		queryKey: ['library', kind, owner, { page, search, sort, limit }],
 		queryFn: async ({ signal }) => {
 			const params = {
-				query: { limit: LIBRARY_PAGE_SIZE, offset: page * LIBRARY_PAGE_SIZE, query: search || undefined, sort }
+				query: { limit, offset: page * limit, query: search || undefined, sort }
 			};
 			const client = getLibraryClient();
 			if (kind === 'folders') {

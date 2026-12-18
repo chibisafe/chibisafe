@@ -8,16 +8,22 @@ import { type ReactNode, startTransition, useActionState, useId, useState } from
 
 export function CollectionCreateDialog({
 	kind,
+	onClose,
 	create,
 	onCreated,
 	children
 }: {
 	kind: 'Folder' | 'Tag';
+	onClose?: () => void;
 	create: (state: ActionResult<null>, data: FormData) => Promise<ActionResult<null>>;
 	onCreated: () => void;
 	children: ReactNode;
 }) {
-	const [isOpen, setIsOpen] = useState(false);
+	const [isOpen, setOpen] = useState(Boolean(onClose));
+	function setIsOpen(open: boolean) {
+		setOpen(open);
+		if (!open) onClose?.();
+	}
 	const formId = useId();
 	const queryClient = useQueryClient();
 	const [state, formAction, isPending] = useActionState<ActionResult<null>, FormData>(async (previous, data) => {
@@ -32,7 +38,7 @@ export function CollectionCreateDialog({
 
 	return (
 		<DialogContainer
-			button={`Create ${kind}`}
+			button={!onClose && `Create ${kind}`}
 			title={`Create ${kind.toLowerCase()}`}
 			isOpen={isOpen}
 			onOpenChange={setIsOpen}
