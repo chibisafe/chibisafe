@@ -5,7 +5,7 @@ import { useSiteName } from '@/hooks/useSiteName';
 import { accountError } from '@/utils/account';
 import { downloadShareXConfig } from '@/utils/sharex';
 import { Link as RouterLink } from '@tanstack/react-router';
-import { ChevronDownIcon, DownloadIcon, ExternalLinkIcon, PuzzleIcon, SmartphoneIcon, WrenchIcon } from 'lucide-react';
+import { ChevronDownIcon, DownloadIcon, ExternalLinkIcon, PuzzleIcon, WrenchIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Disclosure, DisclosurePanel } from 'react-aria-components';
 
@@ -31,13 +31,6 @@ export function SidebarTools() {
 				<Button className="sidebar-link" onPress={() => setOpen(true)} aria-haspopup="dialog">
 					<DownloadIcon aria-hidden /> ShareX config
 				</Button>
-				<Link
-					href="https://www.icloud.com/shortcuts/a63987ea47204bbba24d063d620fcf94"
-					isNative
-					className={toolClassName}
-				>
-					<SmartphoneIcon aria-hidden /> iOS shortcut <ExternalLinkIcon aria-hidden className="ml-auto" />
-				</Link>
 			</DisclosurePanel>
 			{open && <ShareXConfigDialog onClose={() => setOpen(false)} />}
 		</Disclosure>

@@ -2,7 +2,7 @@ import { InteractiveSiteLogo } from '@/components/InteractiveSiteLogo';
 import { Link } from '@/components/Link';
 import { UserSettings } from '@/components/Navbar/UserSettings';
 import { SidebarTools } from '@/components/SidebarTools';
-import { PaletteHint } from '@/components/palette/PaletteLauncher';
+import { SidebarPaletteTrigger } from '@/components/palette/PaletteLauncher';
 import { useViewer } from '@/hooks/useViewer';
 import { adminSettingsSectionAtom } from '@/store/adminSettings';
 import { canOpenAdminPage, canOpenAdminSection } from '@/utils/adminAccess';
@@ -64,6 +64,7 @@ export const Sidebar = ({ onNavigate }: { readonly onNavigate?: () => void }) =>
 				<InteractiveSiteLogo variant="sidebar" onNavigate={onNavigate} />
 			</div>
 			{mainLinks.map(renderLink)}
+			{!onNavigate && <SidebarPaletteTrigger />}
 			{(initialAdminSection || visibleAdminLinks.length > 0) && (
 				<section aria-label="Admin" className="mt-5">
 					<h2 className="mb-1.5 px-3 text-xs text-default">Admin</h2>
@@ -87,7 +88,6 @@ export const Sidebar = ({ onNavigate }: { readonly onNavigate?: () => void }) =>
 			<div className="mt-auto pt-4">
 				<SidebarTools />
 				<UserSettings onOpen={onNavigate} />
-				{!onNavigate && <PaletteHint />}
 			</div>
 		</nav>
 	);
