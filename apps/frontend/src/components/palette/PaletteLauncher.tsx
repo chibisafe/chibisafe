@@ -4,20 +4,31 @@ import { ScriptOnce, useRouter } from '@tanstack/react-router';
 import { atom, useAtom, useSetAtom } from 'jotai';
 import { Search } from 'lucide-react';
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { Button as AriaButton } from 'react-aria-components';
 
 const Palette = lazy(() => import('./Palette'));
 const openAtom = atom(false);
 
-export function PaletteHint() {
+export function SidebarPaletteTrigger() {
+	const setOpen = useSetAtom(openAtom);
 	const [modifier, setModifier] = useState('Ctrl');
 	useEffect(() => setModifier(isAppleDevice() ? '⌘' : 'Ctrl'), []);
 	return (
-		<p className="flex items-center justify-between gap-2 px-3 text-xs text-default">
-			<span className="text-inherit">Command palette</span>
-			<kbd className="whitespace-nowrap rounded-md bg-white/5 px-1.5 py-0.5 text-xs text-highlight/85">
+		<AriaButton
+			className="sidebar-link"
+			onPress={() => setOpen(true)}
+			aria-haspopup="dialog"
+			aria-keyshortcuts="Control+k Meta+k"
+		>
+			<Search aria-hidden />
+			Search
+			<kbd
+				aria-hidden
+				className="ml-auto whitespace-nowrap rounded-md bg-white/5 px-1.5 py-0.5 text-xs text-default"
+			>
 				{modifier} K
 			</kbd>
-		</p>
+		</AriaButton>
 	);
 }
 

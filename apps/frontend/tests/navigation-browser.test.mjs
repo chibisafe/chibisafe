@@ -405,3 +405,122 @@ test(
 		}
 	}
 );
+
+test(
+	'sidebar logo cycles through every cover on hover and keyboard focus without consecutive repeats',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ reducedMotion: 'reduce' });
+			await context.addCookies([{ name: 'files.session_token', value: 'fixture', url: baseURL }]);
+			const page = await context.newPage();
+			await page.goto(`${baseURL}/dashboard`);
+			await page.waitForFunction(
+				() => document.querySelector('button[aria-label="Upload files"]')?.disabled === false
+			);
+			const nav = page.getByRole('navigation', { name: 'Dashboard navigation' });
+			const logo = nav.getByRole('link', { name: / home$/ });
+			const overview = nav.getByRole('link', { name: 'Overview' });
+			let previous;
+			const cover = logo.locator('.logo-print');
+			let loadingOpacity;
+			// Sample before paint, while a stale :hover match could reveal the outgoing print.
+			await logo.evaluate(link => {
+				link.addEventListener('pointerleave', () => {
+					const outgoing = link.querySelector('.logo-print');
+					link.addEventListener(
+						'pointerenter',
+						() => {
+							requestAnimationFrame(() => {
+								if (outgoing?.isConnected && Number(getComputedStyle(outgoing).opacity) > 0) {
+									link.dataset.stalePrint = 'true';
+								}
+							});
+						},
+						{ once: true }
+					);
+				});
+			});
+
+			for (const trigger of ['hover', 'focus']) {
+				const seen = new Set();
+				for (let i = 0; i < 4; i++) {
+					if (trigger === 'hover' && i === 1) {
+						// Keep the second request pending until we inspect the loading state.
+						await page.route(
+							/\/(Rem|Aqua|Shinobu|Asuka)[.-]/,
+							async route => {
+								loadingOpacity = await cover.evaluate(el => getComputedStyle(el).opacity);
+								await route.continue();
+							},
+							{ times: 1 }
+						);
+					}
+					if (trigger === 'hover') await logo.hover();
+					else {
+						await overview.focus();
+						await page.keyboard.press('Shift+Tab');
+					}
+					await logo.locator('.logo-print[data-ready="true"]').waitFor();
+					const src = await cover.locator('img').evaluate(async image => {
+						await image.decode();
+						return getComputedStyle(image.parentElement).opacity === '1' && image.currentSrc;
+					});
+					assert.ok(src);
+					assert.notEqual(src, previous);
+					seen.add(src);
+					previous = src;
+					await page.mouse.move(0, 0);
+				}
+				assert.equal(seen.size, 4);
+			}
+			assert.equal(loadingOpacity, '0');
+			assert.equal(await logo.getAttribute('data-stale-print'), null);
+		} finally {
+			await browser.close();
+		}
+	}
+);
+
+test(
+	'homepage logo reveals responsive prints without shifting the page or decorating the header',
+	{ skip: !baseURL || !fixtureURL || !playwrightModule, timeout: 30_000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			for (const deviceScaleFactor of [1, 2]) {
+				const page = await browser.newPage({ reducedMotion: 'reduce', deviceScaleFactor });
+				const requests = [];
+				page.on('request', request => {
+					if (request.resourceType() === 'image' && /-(medium|large)[.-]/.test(request.url()))
+						requests.push(request.url());
+				});
+				await page.goto(baseURL);
+				const logo = page.locator('main .hero-logo svg');
+				await page.locator('header a[href="/"]').first().hover();
+				assert.equal(await page.locator('.logo-print').count(), 0);
+				let previous;
+				for (const width of [1440, 1024, 390, 320]) {
+					await page.setViewportSize({ width, height: 900 });
+					await page.mouse.move(0, 0);
+					const before = await logo.boundingBox();
+					await logo.hover();
+					const print = page.locator('main .logo-print[data-ready="true"] img');
+					const src = await print.evaluate(image => image.currentSrc);
+					assert.match(src, deviceScaleFactor === 1 ? /-medium[.-]/ : /-large[.-]/);
+					assert.notEqual(src, previous);
+					previous = src;
+					assert.deepEqual(await logo.boundingBox(), before);
+					assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+				}
+				assert.equal(requests.length, 4);
+				await page.close();
+			}
+		} finally {
+			await browser.close();
+		}
+	}
+);

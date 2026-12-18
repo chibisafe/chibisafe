@@ -5,47 +5,35 @@ import { useSiteName } from '@/hooks/useSiteName';
 import { accountError } from '@/utils/account';
 import { downloadShareXConfig } from '@/utils/sharex';
 import { Link as RouterLink } from '@tanstack/react-router';
-import { DownloadIcon, ExternalLinkIcon } from 'lucide-react';
-import { useId, useState } from 'react';
-import { Button } from 'react-aria-components';
+import { ChevronDownIcon, DownloadIcon, ExternalLinkIcon, PuzzleIcon, WrenchIcon } from 'lucide-react';
+import { useState } from 'react';
+import { Button, Disclosure, DisclosurePanel } from 'react-aria-components';
 
-const toolClassName =
-	'flex min-h-7 w-full items-center gap-1.5 rounded-sm text-xs text-default pointer-coarse:min-h-11 hover:text-highlight focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2';
-const iconClassName = 'size-3 shrink-0 text-inherit opacity-60';
+const toolClassName = 'sidebar-link w-full text-[#b1bacb]';
 
 export function SidebarTools() {
 	const [open, setOpen] = useState(false);
-	const titleId = useId();
 	return (
-		<section aria-labelledby={titleId} className="flex flex-col gap-2 px-4">
-			<h2 id={titleId} className="text-sm font-normal text-default">
+		<Disclosure>
+			<Button slot="trigger" className="sidebar-link group">
+				<WrenchIcon aria-hidden />
 				Tools
-			</h2>
-			<div className="flex flex-col">
+				<ChevronDownIcon aria-hidden className="ml-auto group-aria-expanded:rotate-180" />
+			</Button>
+			<DisclosurePanel>
 				<Link
 					href="https://github.com/chibisafe/chibisafe-extension?tab=readme-ov-file#install"
 					isNative
 					className={toolClassName}
 				>
-					Extension <ExternalLinkIcon aria-hidden className={iconClassName} />
+					<PuzzleIcon aria-hidden /> Extension <ExternalLinkIcon aria-hidden className="ml-auto" />
 				</Link>
-				<Button
-					className={`${toolClassName} cursor-pointer`}
-					onPress={() => setOpen(true)}
-					aria-haspopup="dialog"
-				>
-					ShareX config <DownloadIcon aria-hidden className={iconClassName} />
+				<Button className="sidebar-link" onPress={() => setOpen(true)} aria-haspopup="dialog">
+					<DownloadIcon aria-hidden /> ShareX config
 				</Button>
-				<Link
-					href="https://www.icloud.com/shortcuts/a63987ea47204bbba24d063d620fcf94"
-					isNative
-					className={toolClassName}
-				>
-					iOS shortcut <ExternalLinkIcon aria-hidden className={iconClassName} />
-				</Link>
-			</div>
+			</DisclosurePanel>
 			{open && <ShareXConfigDialog onClose={() => setOpen(false)} />}
-		</section>
+		</Disclosure>
 	);
 }
 

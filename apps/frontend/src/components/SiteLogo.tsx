@@ -3,18 +3,31 @@ import { brandingQuery } from '@/lib/branding.functions';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
-export function SiteLogo({ className, defaultClassName = '' }: { className: string; defaultClassName?: string }) {
+type LogoProps = { className: string; defaultClassName?: string };
+
+export function SiteLogo(props: LogoProps) {
+	return useSiteLogo(props).image;
+}
+
+export function useSiteLogo({ className, defaultClassName = '' }: LogoProps) {
 	const { data } = useQuery(brandingQuery());
 	const logo = data?.logo;
 	const [failedLogo, setFailedLogo] = useState<string>();
-	if (!logo || logo === failedLogo)
-		return <ChibisafeLogo aria-hidden className={`${className} ${defaultClassName}`} />;
-	return (
-		<img
-			alt=""
-			src={logo}
-			className={`${className} max-h-full max-w-full object-contain`}
-			onError={() => setFailedLogo(logo)}
-		/>
-	);
+	const image =
+		!logo || logo === failedLogo ? (
+			<ChibisafeLogo aria-hidden className={`${className} ${defaultClassName}`} />
+		) : (
+			<img
+				alt=""
+				src={logo}
+				className={`${className} max-h-full max-w-full object-contain`}
+				ref={element => {
+					// The image can fail before hydration attaches the error handler.
+					if (element?.complete && !element.naturalWidth) setFailedLogo(logo);
+				}}
+				onError={() => setFailedLogo(logo)}
+			/>
+		);
+	// A failed custom image still belongs to a branded instance.
+	return { image, isDefault: logo === null };
 }

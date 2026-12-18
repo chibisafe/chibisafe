@@ -26,7 +26,10 @@ test(
 				await route.continue();
 			});
 			const ready = page.goto(`${baseURL}/uploads?page=2`);
-			await page.getByText('Command palette', { exact: true }).waitFor();
+			const sidebarSearch = page
+				.getByRole('navigation', { name: 'Dashboard navigation' })
+				.getByRole('button', { name: 'Search', exact: true });
+			await sidebarSearch.waitFor();
 			await page.keyboard.press('Control+k');
 			scripts.resolve();
 			await ready;
@@ -54,6 +57,10 @@ test(
 			await input.waitFor({ state: 'hidden' });
 			assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${baseURL}/fixture.txt`);
 			assert.equal(page.url(), `${baseURL}/uploads?page=2`);
+			await sidebarSearch.click();
+			await input.waitFor();
+			await input.press('Escape');
+			await input.waitFor({ state: 'hidden' });
 			const galleryPreview = page.getByRole('link', { name: /Preview page-2/ }).first();
 			await galleryPreview.click();
 			await page.getByRole('dialog', { name: 'page-2.txt' }).waitFor();
