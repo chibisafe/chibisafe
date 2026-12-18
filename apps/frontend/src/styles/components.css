@@ -1,9 +1,9 @@
 @layer components {
-	.sidebar-cover {
+	.logo-print {
 		display: none;
 	}
 	@media (hover: hover) and (pointer: fine) {
-		.sidebar-cover:has(+ .sidebar-safe) {
+		.logo-print {
 			display: block;
 			position: absolute;
 			inset: 0 0 21px;
@@ -19,9 +19,22 @@
 			pointer-events: none;
 			opacity: 0;
 		}
-		.sidebar-brand
-			a:is(:hover, :focus-visible)
-			.sidebar-cover[data-ready="true"] {
+		.hero-logo .logo-print {
+			inset: -16% 0 auto;
+			width: min(58%, 42vw);
+			@media (width >= 64rem) {
+				inset-block-start: -20%;
+				width: min(58%, 19vw);
+			}
+			height: auto;
+			aspect-ratio: 11 / 12;
+			border-width: 8px;
+			border-bottom-width: 30px;
+			border-radius: 5px;
+			box-shadow: 0 3px 4px #0005, 0 12px 24px #0004;
+		}
+		.print-trigger:is(:hover, :focus-visible)
+			.logo-print[data-ready="true"] {
 			opacity: 1;
 			@starting-style {
 				opacity: 0;
@@ -29,7 +42,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: no-preference) {
-		.sidebar-cover {
+		.logo-print {
 			transition: opacity 150ms;
 		}
 	}

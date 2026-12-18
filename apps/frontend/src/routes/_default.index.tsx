@@ -1,4 +1,5 @@
 import { HomeUploader } from '@/components/HomeUploader';
+import { InteractiveSiteLogo } from '@/components/InteractiveSiteLogo';
 import { SiteLogo } from '@/components/SiteLogo';
 import { Link } from '@/components/ui/Link';
 import { useViewer } from '@/hooks/useViewer';
@@ -227,10 +228,7 @@ function HomeLanding({ siteName, uploader }: { readonly siteName: string; readon
 							aria-hidden
 							className="pointer-events-none absolute inset-[-8%] -z-10 rounded-full bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-accent)_14%,transparent)_0%,color-mix(in_srgb,var(--color-accent)_5%,transparent)_40%,transparent_70%)]"
 						/>
-						<SiteLogo
-							className="h-auto w-4/5"
-							defaultClassName="-rotate-6 drop-shadow-[0_24px_32px_rgba(0,0,0,0.3)]"
-						/>
+						<InteractiveSiteLogo variant="hero" />
 					</div>
 				)}
 			</section>
