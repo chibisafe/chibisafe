@@ -124,7 +124,7 @@ function SiteLayout({ logo, siteName }: { logo: string; siteName: string }) {
 			<Box
 				style={{
 					display: 'block',
-					width: 1080,
+					maxWidth: 1080,
 					fontSize: 82,
 					fontWeight: 600,
 					letterSpacing: -4,
