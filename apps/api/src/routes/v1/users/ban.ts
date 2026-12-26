@@ -5,8 +5,9 @@ import { sessions, users } from '@/db/schema/users.ts';
 import { authMiddleware } from '@/middlewares/auth.ts';
 import { badRequestSchema, forbiddenSchema, notFoundSchema, unauthorizedSchema } from '@/schemas/error.ts';
 import { userPatchBodySchema, userPatchParamsSchema, userPatchResponseSchema } from '@/schemas/users.ts';
-import { preserveManagementAccess } from '@/util/adminAccess.ts';
+import { assertPermissionDominance, preserveManagementAccess } from '@/util/adminAccess.ts';
 import { AUDIT_ACTIONS, recordAuditLogFromRequest } from '@/util/auditLogs.ts';
+import { getUserAuthorization } from '@/util/authz.ts';
 import { bumpViewerResources } from '@/util/cache.ts';
 import { notifyUserAccessChanged } from '@/util/serverEvents.ts';
 
@@ -35,6 +36,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				return reply.status(403).send({ message: 'Return to your account before changing user access.' });
 			const target = db.select().from(users).where(eq(users.uuid, request.params.uuid)).get();
 			if (!target) return reply.status(404).send({ message: 'User not found.' });
+			assertPermissionDominance(request.permissions, getUserAuthorization(target.id).permissions, 'user');
 			const { banned } = request.body;
 			if (banned && target.id === request.userId)
 				return reply.status(400).send({ message: 'You cannot ban your own account.' });

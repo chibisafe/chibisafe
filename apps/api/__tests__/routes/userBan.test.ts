@@ -169,7 +169,7 @@ test('rejects anonymous, ordinary, impersonated, and scoped-key actors and self 
 	expect(db.select().from(users).where(eq(users.id, targetId)).get()?.banned).toBe(false);
 });
 
-test('preserves the last role manager and rolls back session deletion when refusing a ban', async () => {
+test('refuses to ban or unban a user holding permissions the actor lacks, leaving sessions intact', async () => {
 	const limited = db
 		.insert(roles)
 		.values({ uuid: 'user-manager', name: 'user-manager', can_manage_users: true })
@@ -184,11 +184,16 @@ test('preserves the last role manager and rolls back session deletion when refus
 		.run();
 	const target = service.createSession(targetId, null, null)!;
 	const result = await ban(true);
-	expect(result.statusCode, result.body).toBe(400);
-	expect(result.json().message).toContain('at least one active user');
+	expect(result.statusCode, result.body).toBe(403);
+	expect(result.json().message).toContain('permissions you do not have');
 	expect(db.select().from(users).where(eq(users.id, targetId)).get()?.banned).toBe(false);
 	expect(service.getSessionByToken(target.token)?.user_id).toBe(targetId);
-	db.insert(rolesToUsers).values({ user_id: otherId, role_id: adminRoleId }).run();
+	expect((await ban(true, 'other')).statusCode).toBe(200);
+	db.update(users).set({ banned: true }).where(eq(users.id, targetId)).run();
+	expect((await ban(false)).statusCode).toBe(403);
+	expect(db.select().from(users).where(eq(users.id, targetId)).get()?.banned).toBe(true);
+	db.insert(rolesToUsers).values({ user_id: adminId, role_id: adminRoleId }).run();
+	expect((await ban(false)).statusCode).toBe(200);
 	expect((await ban(true)).statusCode).toBe(200);
 });
 
