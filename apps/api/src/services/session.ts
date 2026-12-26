@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, desc, eq, gt, isNull, lt, or } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, ne, or } from 'drizzle-orm';
 import { db } from '@/db/db.ts';
 import { sessions, users } from '@/db/schema/users.ts';
 import { canImpersonate } from '@/util/authz.ts';
@@ -129,6 +129,16 @@ export const deleteUserSession = (sessionId: number, userId: number) =>
 		.get();
 
 export const deleteAllUserSessions = (userId: number) => db.delete(sessions).where(eq(sessions.user_id, userId)).run();
+
+/**
+ * Signs a user out everywhere except `keepSessionId`: their other sessions and every impersonation session they
+ * started, including those started from the kept session.
+ */
+export const revokeOtherSessions = (userId: number, keepSessionId: number) =>
+	db
+		.delete(sessions)
+		.where(or(and(eq(sessions.user_id, userId), ne(sessions.id, keepSessionId)), eq(sessions.impersonated_by, userId)))
+		.run();
 
 export const listUserSessions = (userId: number) =>
 	db

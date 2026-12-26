@@ -138,6 +138,36 @@ test('requires a verified authenticator or single-use recovery code for password
 	expect((await login(user.username, oldPassword)).statusCode).toBe(200);
 });
 
+test('enabling two-factor revokes impersonation sessions started from the current session', async () => {
+	const { ensureAdminAppRole, assignAppRoleToUser } = await import('@/services/role.ts');
+	assignAppRoleToUser(user.id, (await ensureAdminAppRole()).id);
+	const target = db
+		.insert(users)
+		.values({ uuid: 'impersonated', username: 'impersonated', password: passwordHash })
+		.returning()
+		.get()!;
+	const targetOwn = service.createSession(target.id, null, null)!;
+	const impersonation = service.createImpersonationSession(user.id, target.id, session!.id, null, null)!;
+	expect(service.getSessionByToken(impersonation.token)?.user_id).toBe(target.id);
+
+	const url = '/api/v1/auth/two-factor';
+	const cookies = { [SESSION_COOKIE_NAME]: session!.token };
+	const setup = await app.inject({ method: 'POST', url: `${url}/setup`, cookies });
+	expect(setup.statusCode, setup.body).toBe(200);
+	const confirmed = await app.inject({
+		method: 'POST',
+		url: `${url}/confirm`,
+		cookies,
+		payload: { password: oldPassword, code: new TOTP({ secret: setup.json().secret }).generate() },
+	});
+	expect(confirmed.statusCode, confirmed.body).toBe(200);
+	const token = confirmed.cookies.find((cookie) => cookie.name === SESSION_COOKIE_NAME)!.value;
+	expect(service.getSessionByToken(token)?.id).toBe(session!.id);
+	expect(service.getSessionByToken(impersonation.token)).toBeUndefined();
+	expect(db.select().from(sessions).where(eq(sessions.impersonated_by, user.id)).all()).toEqual([]);
+	expect(service.getSessionByToken(targetOwn.token)?.user_id).toBe(target.id);
+});
+
 test('renames the account, refreshes cached identity, and uses the new username for sign-in', async () => {
 	await app.inject({ url: '/api/v1/users/me', cookies: { [SESSION_COOKIE_NAME]: session!.token } });
 	const result = await patch({ username: '  RENAMED_ACCOUNT  ' });

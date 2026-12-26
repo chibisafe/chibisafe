@@ -20,6 +20,13 @@ export function publicMediaTarget(pathname: string): string | undefined {
 	if (/^\/thumbnails\/[A-Za-z0-9_-]+\.(?:webp|webm)$/.test(pathname)) return `/api/media${pathname}`;
 }
 
+/**
+ * The backend router decodes percent-escapes before matching, so /api/%6Dedia/ serves media too.
+ * Decode ASCII escapes here so every spelling of the media path receives the media policy.
+ */
 export function isMediaPath(pathname: string): boolean {
-	return /^\/api\/media(?:\/|$)/i.test(pathname) || publicMediaTarget(pathname) !== undefined;
+	const decoded = pathname.replace(/%([0-7][0-9a-f])/gi, (_, code: string) =>
+		String.fromCharCode(Number.parseInt(code, 16))
+	);
+	return /^\/api\/media(?:\/|$)/i.test(decoded) || publicMediaTarget(pathname) !== undefined;
 }

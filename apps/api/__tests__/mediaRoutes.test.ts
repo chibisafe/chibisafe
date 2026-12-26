@@ -200,6 +200,40 @@ test.each(['html', 'svg'])('active %s documents receive an enforced sandbox', as
 	}
 });
 
+test('percent-encoded spellings of the media path keep the sandbox without leaking it to other routes', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'files-media-encoded-'));
+	const app = fastify();
+	try {
+		await writeFile(join(root, 'document.html'), '<script>document.title="unsafe"</script>');
+		app.get('/api/v1/other', async () => ({ ok: true }));
+		await registerMedia(app, root);
+		for (const url of [
+			'/api/%6Dedia/document.html',
+			'/api/%6d%65%64%69%61/document.html',
+			'/%61pi/media/document.html',
+			'/api/media/document%2Ehtml',
+			'/api/media/%64ocument.html',
+		]) {
+			const response = await app.inject({ url });
+			expect(response.statusCode, url).toBe(200);
+			expect(response.headers['content-security-policy'], url).toBe('sandbox');
+			expect(response.headers['cache-control'], url).toBe('public, no-cache, must-revalidate');
+		}
+		const missing = await app.inject({ url: '/api/%6Dedia/missing.html' });
+		expect(missing.statusCode).toBe(404);
+		expect(missing.headers['content-security-policy']).toBe('sandbox');
+
+		for (const url of ['/api/v1/other', '/api/v1/unknown', '/api/%256Dedia/document.html']) {
+			const response = await app.inject({ url });
+			expect(response.headers['content-security-policy'], url).toBeUndefined();
+			expect(response.headers['cache-control'], url).toBeUndefined();
+		}
+	} finally {
+		await app.close();
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test('PDF previews pin the MIME type without changing normal downloads, ranges, or availability checks', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'files-media-pdf-'));
 	const app = fastify();
