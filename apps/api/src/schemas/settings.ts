@@ -1,5 +1,6 @@
 import { availableParallelism } from 'node:os';
 import { strictObject, z } from '@/schemas/zod.ts';
+import { MIN_IDENTIFIER_LENGTH } from '@/util/generateIdentifier.ts';
 
 const stringSettingSchema = strictObject({
 	type: z.literal('string'),
@@ -39,7 +40,9 @@ const booleanSettingPatchSchema = strictObject({
 
 const numberSettingPatchSchema = (value: z.ZodNumber) => strictObject({ value });
 const positiveIntegerSettingPatchSchema = numberSettingPatchSchema(z.number().int().positive());
-const identifierLengthSettingPatchSchema = numberSettingPatchSchema(z.number().int().min(26).max(64));
+const identifierLengthSettingPatchSchema = numberSettingPatchSchema(
+	z.number().int().min(MIN_IDENTIFIER_LENGTH).max(64),
+);
 const masonryColumnCountSchema = z.number().int().min(1).max(12);
 
 export const DEFAULT_SETTINGS = {
@@ -169,7 +172,7 @@ export const applySettingsDefaults = (
 
 	for (const key of ['folderIdentifierLength', 'fileIdentifierLength'] as const) {
 		if (typeof mergedSettings[key].value === 'number')
-			mergedSettings[key].value = Math.max(26, mergedSettings[key].value);
+			mergedSettings[key].value = Math.max(MIN_IDENTIFIER_LENGTH, mergedSettings[key].value);
 	}
 	return allSettingsSchema.parse(mergedSettings);
 };
