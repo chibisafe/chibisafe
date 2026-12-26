@@ -33,7 +33,7 @@ const adminSettingsSections = (siteName: string) =>
 		{ id: 'settings', label: 'Settings', description: `Configure ${siteName}.`, icon: SettingsIcon },
 		{
 			id: 'webhooks',
-			label: 'Notifications',
+			label: 'Webhooks',
 			description: 'Send instance notifications to external services.',
 			icon: WebhookIcon
 		},

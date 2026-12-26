@@ -20,43 +20,7 @@ const labels: Record<EventName, string> = {
 	'upload.failed': 'Upload session failed',
 	'storage.threshold_reached': 'User reached 90% of quota'
 };
-const kinds = {
-	json: 'Generic JSON',
-	discord: 'Discord',
-	ntfy: 'ntfy',
-	telegram: 'Telegram',
-	slack: 'Slack',
-	gotify: 'Gotify',
-	apprise: 'Apprise',
-	pushover: 'Pushover',
-	matrix: 'Matrix',
-	signal: 'Signal'
-} satisfies Record<Hook['kind'], string>;
-type Options = NonNullable<paths[typeof base]['post']['requestBody']['content']['application/json']['options']>;
-type Detail = NonNullable<Hook['details']>[number];
-const detailNames = {
-	filename: 'Original filename',
-	username: 'Username',
-	link: 'File link',
-	thumbnail: 'Thumbnail URL'
-};
-const fields: Record<Hook['kind'], Partial<Record<keyof Options | 'url', string>>> = {
-	json: { url: 'Endpoint URL' },
-	discord: { url: 'Discord webhook URL' },
-	slack: { url: 'Slack webhook URL' },
-	ntfy: { url: 'Topic URL' },
-	telegram: { token: 'Bot token', recipient: 'Chat ID or @channel', topic: 'Topic ID (optional)' },
-	gotify: { url: 'Gotify server URL', token: 'Application token' },
-	apprise: { url: 'Apprise API URL', token: 'Configuration key' },
-	pushover: { token: 'Application token', recipient: 'User or group key' },
-	matrix: { url: 'Homeserver URL', token: 'Access token', recipient: 'Unencrypted room ID (!room:server)' },
-	signal: {
-		url: 'signal-cli REST API URL',
-		sender: 'Linked number (+country code)',
-		recipient: 'Recipient number or group ID',
-		token: 'Bearer token (optional)'
-	}
-};
+const kinds = { json: 'Generic JSON', discord: 'Discord', ntfy: 'ntfy' };
 
 export function WebhookSettings() {
 	const viewer = useViewer();
@@ -74,7 +38,7 @@ export function WebhookSettings() {
 			await query.refetch();
 		}
 	});
-	if (query.isPending) return <p>Loading destinations…</p>;
+	if (query.isPending) return <p>Loading webhooks…</p>;
 	if (query.error) return <p role="alert">{query.error.message}</p>;
 	function edit(hook: Hook | 'new' | null) {
 		action.reset();
@@ -106,12 +70,14 @@ export function WebhookSettings() {
 				<>
 					<div className="flex flex-wrap gap-2">
 						<Button variant="filled" isDisabled={action.isPending || !!secret} onPress={() => edit('new')}>
-							Add destination
+							Add webhook
 						</Button>
 						<Button onPress={() => void query.refetch()}>Refresh</Button>
 					</div>
 					{!query.data.length && (
-						<p className="text-muted-foreground">Choose a service and the events you want to receive.</p>
+						<p className="text-muted-foreground">
+							Add a JSON endpoint, Discord webhook or ntfy topic to receive notifications.
+						</p>
 					)}
 					{query.data.map(hook => (
 						<WebhookCard
@@ -174,7 +140,7 @@ function WebhookCard({
 					isDestructive
 					isDisabled={busy}
 					onPress={() => {
-						if (window.confirm('Delete this destination and its delivery history?'))
+						if (window.confirm('Delete this webhook and its delivery history?'))
 							run(async () => {
 								requireSuccess(
 									await openAPIClient.DELETE('/api/v1/admin/webhooks/{id}', {
@@ -242,8 +208,7 @@ function WebhookForm({
 	save
 }: { hook: Hook | null; busy: boolean; cancel: () => void; save: (run: () => Promise<string | null>) => void }) {
 	const [name, setName] = useState(hook?.name ?? '');
-	const [values, setValues] = useState<Options & { url?: string }>({});
-	const [details, setDetails] = useState<Detail[]>(hook?.details ?? []);
+	const [url, setUrl] = useState('');
 	const [kind, setKind] = useState<Hook['kind']>(hook?.kind ?? 'json');
 	const [enabled, setEnabled] = useState(hook?.enabled ?? true);
 	const [events, setEvents] = useState<EventName[]>(hook?.events ?? []);
@@ -253,7 +218,7 @@ function WebhookForm({
 			onSubmit={e => {
 				e.preventDefault();
 				save(async () => {
-					const body = { name, events, enabled, details };
+					const body = { name, events, enabled };
 					if (hook) {
 						requireSuccess(
 							await openAPIClient.PUT('/api/v1/admin/webhooks/{id}', {
@@ -263,17 +228,14 @@ function WebhookForm({
 						);
 						return null;
 					}
-					const { url, ...options } = values;
-					return requireSuccess(
-						await openAPIClient.POST(base, { body: { ...body, kind, ...(url && { url }), options } })
-					).secret;
+					return requireSuccess(await openAPIClient.POST(base, { body: { ...body, url, kind } })).secret;
 				});
 			}}
 		>
 			<TextField label="Name" value={name} onChange={setName} maxLength={80} isRequired />
 			{hook ? (
 				<p>
-					{kinds[kind]} · {hook.host} · Create a new destination to change connection details.
+					{kinds[kind]} · {hook.host} · Create a new webhook to change the destination.
 				</p>
 			) : (
 				<>
@@ -282,10 +244,7 @@ function WebhookForm({
 						<select
 							className="rounded-md border border-white/15 bg-background p-2"
 							value={kind}
-							onChange={e => {
-								setValues({});
-								setKind(e.target.value as Hook['kind']);
-							}}
+							onChange={e => setKind(e.target.value as Hook['kind'])}
 						>
 							{Object.entries(kinds).map(([id, label]) => (
 								<option key={id} value={id}>
@@ -294,27 +253,15 @@ function WebhookForm({
 							))}
 						</select>
 					</label>
-					{(Object.keys(fields[kind]) as (keyof typeof values)[]).map(key => {
-						const label = fields[kind][key]!;
-						return (
-							<TextField
-								key={kind + key}
-								label={label}
-								type={
-									key === 'url' ? 'url' : key === 'token' || kind === 'pushover' ? 'password' : 'text'
-								}
-								autoComplete="off"
-								isRequired={!label.endsWith('(optional)')}
-								value={values[key] ?? ''}
-								onChange={value => setValues(previous => ({ ...previous, [key]: value || undefined }))}
-							/>
-						);
-					})}
-					{fields[kind].url && (
-						<p className="text-xs text-muted-foreground">
-							Use public HTTPS or an origin trusted by the server operator.
-						</p>
-					)}
+					<TextField
+						label="Public HTTPS URL"
+						type="url"
+						autoComplete="off"
+						placeholder={kind === 'ntfy' ? 'https://ntfy.sh/topic' : 'https://…'}
+						isRequired
+						value={url}
+						onChange={setUrl}
+					/>
 				</>
 			)}
 			<fieldset className="grid gap-3 sm:grid-cols-2">
@@ -328,27 +275,10 @@ function WebhookForm({
 					/>
 				))}
 			</fieldset>
-			<fieldset className="grid gap-3 sm:grid-cols-2">
-				<legend className="mb-3">Optional details</legend>
-				{(Object.keys(detailNames) as Detail[]).map(key => (
-					<Checkbox
-						key={key}
-						label={detailNames[key]}
-						isSelected={details.includes(key)}
-						onChange={checked =>
-							setDetails(checked ? [...details, key] : details.filter(item => item !== key))
-						}
-					/>
-				))}
-				<p className="text-xs text-muted-foreground sm:col-span-2">
-					Links are sent for new uploads and may give recipients access to the file. Thumbnails can take time
-					to appear.
-				</p>
-			</fieldset>
 			<Checkbox label="Enabled" isSelected={enabled} onChange={setEnabled} />
 			<div className="flex gap-2">
 				<Button variant="filled" type="submit" isDisabled={busy || !events.length || !name.trim()}>
-					Save destination
+					Save webhook
 				</Button>
 				<Button isDisabled={busy} onPress={cancel}>
 					Cancel

@@ -4086,10 +4086,9 @@ export type paths = {
                             name: string;
                             events: ("file.uploaded" | "file.processing_failed" | "file.deleted" | "file.quarantined" | "user.signed_up" | "upload.failed" | "storage.threshold_reached")[];
                             enabled: boolean;
-                            details?: ("filename" | "username" | "link" | "thumbnail")[];
                             id: string;
                             /** @enum {string} */
-                            kind: "json" | "discord" | "ntfy" | "telegram" | "slack" | "gotify" | "apprise" | "pushover" | "matrix" | "signal";
+                            kind: "json" | "discord" | "ntfy";
                             host: string;
                             history: {
                                 id: string;
@@ -4154,17 +4153,10 @@ export type paths = {
                         name: string;
                         events: ("file.uploaded" | "file.processing_failed" | "file.deleted" | "file.quarantined" | "user.signed_up" | "upload.failed" | "storage.threshold_reached")[];
                         enabled: boolean;
-                        details?: ("filename" | "username" | "link" | "thumbnail")[];
                         /** @enum {string} */
-                        kind: "json" | "discord" | "ntfy" | "telegram" | "slack" | "gotify" | "apprise" | "pushover" | "matrix" | "signal";
+                        kind: "json" | "discord" | "ntfy";
                         /** Format: uri */
-                        url?: string;
-                        options?: {
-                            token?: string;
-                            recipient?: string;
-                            sender?: string;
-                            topic?: string;
-                        };
+                        url: string;
                     };
                 };
             };
@@ -4248,7 +4240,6 @@ export type paths = {
                         name: string;
                         events: ("file.uploaded" | "file.processing_failed" | "file.deleted" | "file.quarantined" | "user.signed_up" | "upload.failed" | "storage.threshold_reached")[];
                         enabled: boolean;
-                        details?: ("filename" | "username" | "link" | "thumbnail")[];
                     };
                 };
             };
