@@ -24,6 +24,7 @@ import {
 	uploadSessionPartResponseSchema,
 } from '@/schemas/uploadSessions.ts';
 import { noContentResponse } from '@/schemas/zod.ts';
+import { enqueueWebhook } from '@/services/webhooks.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
 import { applyPrivateNoStoreHeaders } from '@/util/cache.ts';
 import {
@@ -290,6 +291,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							.run().changes
 					) {
 						latest.status = 'failed';
+						enqueueWebhook('upload.failed', uuid);
 					}
 					session = latest;
 					receivedChunks = [];
@@ -629,6 +631,7 @@ function startSessionFinalization(input: Finalization) {
 			await assembleAndFinalize(input);
 		} catch (error) {
 			console.error('Failed to assemble upload session', error);
+			enqueueWebhook('upload.failed', uuid);
 			db.update(uploadSessions)
 				.set({ status: 'failed', updated_at: new Date() })
 				.where(eq(uploadSessions.uuid, uuid))

@@ -10,6 +10,8 @@ import { db } from '@/db/db.ts';
 import { chunkFiles, fileExifMetadata, fileGPSMetadata, fileMetadata, files, mediaCleanup } from '@/db/schema/files.ts';
 import { folders, filesToFolders, usersToFolders } from '@/db/schema/folders.ts';
 import { filesToTags, tags } from '@/db/schema/tags.ts';
+import { users } from '@/db/schema/users.ts';
+import { enqueueWebhook } from '@/services/webhooks.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
 import { bumpRevision, getFilesRevisionKey, getFoldersRevisionKey, getTagsRevisionKey } from '@/util/cache.ts';
 import { exifTool } from '@/util/exifTool.ts';
@@ -187,7 +189,9 @@ export async function finalizeUpload({
 	ip,
 	declaredSize,
 	sessionUuid,
+	notify,
 }: {
+	readonly notify?: typeof enqueueWebhook | undefined;
 	readonly sessionUuid?: string | undefined;
 	readonly source?: string | null | undefined;
 	readonly sourceCreator?: string | null | undefined;
@@ -262,6 +266,7 @@ export async function finalizeUpload({
 				await uploadS3File({ source: tempFilePath, destination: storedPath, size: fileSize });
 			inserted = insertFile({
 				sessionUuid,
+				notify,
 				folderId,
 				tagId,
 				fileType,
@@ -327,6 +332,7 @@ export function schedulePostProcessing({
 
 export function insertFile({
 	sessionUuid,
+	notify = enqueueWebhook,
 	folderId,
 	tagId,
 	fileType,
@@ -346,6 +352,7 @@ export function insertFile({
 	sourceNotes,
 	sourcePublishedDate,
 }: {
+	readonly notify?: typeof enqueueWebhook | undefined;
 	readonly sessionUuid?: string | undefined;
 	readonly fileSize: number;
 	readonly fileType?: FileTypeResult | undefined;
@@ -379,6 +386,10 @@ export function insertFile({
 						.get()?.bytes ?? 0;
 				if (used + uploadReservations(userId, sessionUuid).bytes + fileSize > storageQuota) {
 					throw new UploadPolicyError(`Storage quota of ${storageQuota} bytes would be exceeded`, 413);
+				}
+				if (storageQuota > 0 && used < storageQuota * 0.9 && used + fileSize >= storageQuota * 0.9) {
+					const owner = tx.select({ uuid: users.uuid }).from(users).where(eq(users.id, userId)).get();
+					if (owner) notify('storage.threshold_reached', owner.uuid);
 				}
 			}
 			const returningFile = tx
@@ -429,6 +440,7 @@ export function insertFile({
 					tx.update(tags).set({ updated_at: new Date() }).where(eq(tags.id, tagId)).run();
 				}
 
+				notify('file.uploaded', uuid);
 				return { fileId: returningFile.id, fileMetadataId: returningFileMetadata?.id };
 			}
 
@@ -560,6 +572,7 @@ export async function postProcessFile({
 	} catch (error) {
 		if (fileMetadataId)
 			db.update(fileMetadata).set({ processing_status: 'failed' }).where(eq(fileMetadata.id, fileMetadataId)).run();
+		enqueueWebhook('file.processing_failed', uuid);
 		if (userId) {
 			emitServerEvent(userId, 'file.postProcessing.failed', { uuid, identifier, filename });
 		}

@@ -26,11 +26,7 @@ async function lookupDownloadAddresses(hostname: string, signal: AbortSignal) {
 	return await Promise.race([lookup(hostname, { all: true, verbatim: true }), aborted.promise]);
 }
 
-async function downloadResponse(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
-	signal.throwIfAborted();
-	if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) {
-		throw new UploadDownloadError('Use an HTTPS download URL on port 443 without embedded credentials.');
-	}
+export async function publicAddressLookup(url: URL, signal: AbortSignal) {
 	const hostname = url.hostname.replaceAll(/^\[|\]$/g, '');
 	const family = isIP(hostname);
 	const addresses = family ? [{ address: hostname, family }] : await lookupDownloadAddresses(hostname, signal);
@@ -51,6 +47,15 @@ async function downloadResponse(url: URL, signal: AbortSignal): Promise<Incoming
 		// eslint-disable-next-line promise/prefer-await-to-callbacks
 		callback(null, pinned.address, pinned.family);
 	};
+	return pinnedLookup;
+}
+
+async function downloadResponse(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
+	signal.throwIfAborted();
+	if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) {
+		throw new UploadDownloadError('Use an HTTPS download URL on port 443 without embedded credentials.');
+	}
+	const pinnedLookup = await publicAddressLookup(url, signal);
 	return new Promise((resolve, reject) => {
 		const request = get(
 			url,

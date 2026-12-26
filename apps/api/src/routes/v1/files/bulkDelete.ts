@@ -7,6 +7,7 @@ import { filesToTags, tags } from '@/db/schema/tags.ts';
 import { authMiddleware } from '@/middlewares/auth.ts';
 import { internalServerErrorSchema, notFoundSchema, unauthorizedSchema } from '@/schemas/error.ts';
 import { filesBulkDeleteBodySchema } from '@/schemas/files.ts';
+import { enqueueWebhook } from '@/services/webhooks.ts';
 import { AUDIT_ACTIONS, recordAuditLogFromRequest } from '@/util/auditLogs.ts';
 import {
 	bumpRevision,
@@ -82,6 +83,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							.where(inArray(quarantineFiles.file_id, affectedFileIds))
 							.all()
 					: [];
+				for (const uuid of requestedUuids) enqueueWebhook('file.deleted', uuid);
 				const filesToDeleteFromDisk = tx
 					.delete(files)
 					.where(
