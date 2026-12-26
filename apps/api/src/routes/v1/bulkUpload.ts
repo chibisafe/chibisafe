@@ -13,6 +13,7 @@ import {
 	bulkUploadPostHeadersSchema,
 	bulkUploadPostResponseSchema,
 } from '@/schemas/upload.ts';
+import { enqueueWebhook } from '@/services/webhooks.ts';
 import { removeDeletedFiles, unlinkIfExists } from '@/util/fileStorage.ts';
 import { multipartValidatorCompiler } from '@/util/multipartValidator.ts';
 import {
@@ -77,6 +78,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 
 			const result: { uuid: string; identifier: string; filename: string }[] = [];
 			const postProcessTasks: Parameters<typeof postProcessFile>[0][] = [];
+			const notifications: Parameters<typeof enqueueWebhook>[] = [];
 			const createdFileIds: number[] = [];
 			let currentTempPath: string | undefined;
 
@@ -89,6 +91,9 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					}
 
 					const finalized = await finalizeUpload({
+						notify: (...event) => {
+							notifications.push(event);
+						},
 						tempFilePath: currentTempPath,
 						originalFilename: file.filename,
 						folderId,
@@ -129,6 +134,9 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			}
 
 			if (postProcessTasks.length > 0) {
+				db.transaction(() => {
+					for (const event of notifications) enqueueWebhook(...event);
+				});
 				await invalidateUploadCompletionCache({ folderUuid, tagUuid, userId });
 			}
 

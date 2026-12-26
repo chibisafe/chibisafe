@@ -30,4 +30,7 @@ sqlite.exec('PRAGMA busy_timeout = 3000;');
 
 export const db = drizzle({ client: sqlite, logger: !(isProduction || isTest) });
 
+// Webhook URLs and signing keys must stay out of development query logs.
+export const webhookDb = drizzle({ client: sqlite, logger: false });
+
 export const getDatabaseChangeToken = createDatabaseChangeTokenReader(sqlite);

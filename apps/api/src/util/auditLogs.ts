@@ -2,6 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import { ulid } from 'ulid';
 import { db } from '@/db/db.ts';
 import { auditLogs } from '@/db/schema/auditLogs.ts';
+import { enqueueWebhook } from '@/services/webhooks.ts';
 import { AUDIT_ACTIONS, type AuditAction, type AuditTargetType } from '@/util/auditActions.ts';
 import type { AuthMethod } from '@/util/authz.ts';
 
@@ -56,6 +57,13 @@ export function recordAuditLog({
 			user_agent: userAgent ?? null,
 		})
 		.run();
+	if (
+		targetUuid &&
+		(action === AUDIT_ACTIONS.USER_SIGNED_UP ||
+			action === AUDIT_ACTIONS.FILE_QUARANTINED ||
+			action === AUDIT_ACTIONS.FILE_DELETED)
+	)
+		enqueueWebhook(action, targetUuid);
 }
 
 export function recordAuditLogFromRequest(

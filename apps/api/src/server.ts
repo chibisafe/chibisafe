@@ -9,6 +9,7 @@ import { cleanFailedUploadSessions } from '@/routes/v1/uploadSessions.ts';
 import { newPasswordSchema, newUsernameSchema } from '@/schemas/identity.ts';
 import { hashPassword } from '@/services/password.ts';
 import { assignAppRoleToUser, ensureAdminAppRole, ensureDefaultAppRole } from '@/services/role.ts';
+import { startWebhookWorker } from '@/services/webhooks.ts';
 import { failInterruptedProcessing } from '@/util/generateThumbnails.ts';
 
 export async function startApi() {
@@ -56,6 +57,8 @@ export async function startApi() {
 			}
 		}
 
+		const stopWorker = startWebhookWorker(() => app.log.error('Webhook queue failed'));
+		app.addHook('onClose', stopWorker);
 		await app.ready();
 		await app.listen({ port: Number(process.env.API_PORT ?? 3_001), host: process.env.API_HOST ?? '0.0.0.0' });
 		const interrupted = failInterruptedProcessing();
