@@ -23,6 +23,26 @@ test('active media is sandboxed without changing streaming, range or backend qua
 	}
 });
 
+test('percent-encoded spellings of the media path are still sandboxed', () => {
+	for (const pathname of [
+		'/api/%6Dedia/fixture.html',
+		'/api/%6d%65%64%69%61/fixture.html',
+		'/%61pi/media/fixture.html',
+		'/api%2Fmedia/fixture.html',
+		'/api/media%2Ffixture.html'
+	]) {
+		const response = secureResponse(
+			new Request(`https://frontend.test${pathname}`),
+			new Response('<script>document.title="unsafe"</script>', {
+				headers: { 'Content-Type': 'text/html; charset=utf-8' }
+			})
+		);
+		assert.match(response.headers.get('content-security-policy') ?? '', /^sandbox; default-src 'none'/, pathname);
+		assert.equal(response.headers.get('x-frame-options'), 'DENY');
+		assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+	}
+});
+
 test('native audio and video retain their origin, streaming headers and upstream disposition', async () => {
 	for (const contentType of [
 		'video/mp4',

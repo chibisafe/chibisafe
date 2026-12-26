@@ -20,6 +20,7 @@ import {
 } from '@/schemas/roles.ts';
 import {
 	AdministrationError,
+	assertPermissionDominance,
 	assertPermissionGrant,
 	preserveManagementAccess,
 	validateRoleName,
@@ -103,6 +104,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.select({
 					id: roles.id,
 					name: roles.name,
+					permissions: rolePermissionColumns,
 				})
 				.from(roles)
 				.where(eq(roles.uuid, uuid))
@@ -112,6 +114,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				return reply.status(404).send({ message: 'Role not found' });
 			}
 
+			assertPermissionDominance(permissions, dbRole.permissions, 'role');
 			assertPermissionGrant(permissions, rolePermissionsPatch ?? {});
 			const permissionUpdate = toRolePermissionUpdate(rolePermissionsPatch ?? {});
 			if (name === undefined && storageQuota === undefined && Object.keys(permissionUpdate).length === 0) {
@@ -184,6 +187,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.select({
 					id: roles.id,
 					name: roles.name,
+					permissions: rolePermissionColumns,
 				})
 				.from(roles)
 				.where(eq(roles.uuid, uuid))
@@ -193,6 +197,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				return reply.status(404).send({ message: 'Role not found' });
 			}
 
+			assertPermissionDominance(permissions, dbRole.permissions, 'role');
 			if (['admin', 'user'].includes(dbRole.name)) throw new AdministrationError('Built-in roles cannot be deleted.');
 			const memberIds = getRoleMemberIds(dbRole.id);
 			preserveManagementAccess(() => db.delete(roles).where(eq(roles.id, dbRole.id)).run());

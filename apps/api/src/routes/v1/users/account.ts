@@ -1,7 +1,7 @@
-import { and, eq, ne, or } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import type { FastifyPluginAsyncZodOpenApi } from 'fastify-zod-openapi';
 import { db } from '@/db/db.ts';
-import { sessions, users } from '@/db/schema/users.ts';
+import { users } from '@/db/schema/users.ts';
 import { authMiddleware } from '@/middlewares/auth.ts';
 import {
 	badRequestSchema,
@@ -12,7 +12,7 @@ import {
 } from '@/schemas/error.ts';
 import { userPatchMeBodySchema, userPatchMeResponseSchema } from '@/schemas/users.ts';
 import { hashPassword, verifyPassword } from '@/services/password.ts';
-import { getSessionByToken, rotateSessionToken } from '@/services/session.ts';
+import { getSessionByToken, revokeOtherSessions, rotateSessionToken } from '@/services/session.ts';
 import { AUDIT_ACTIONS, recordAuditLogFromRequest } from '@/util/auditLogs.ts';
 import { clearAuthFailures, getAuthThrottleRemainingMs, recordAuthFailure } from '@/util/authThrottle.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
@@ -83,11 +83,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				if (!updated) return null;
 				let token: string | undefined;
 				if (password !== undefined) {
-					tx.delete(sessions)
-						.where(
-							or(and(eq(sessions.user_id, userId), ne(sessions.id, sessionId)), eq(sessions.impersonated_by, userId)),
-						)
-						.run();
+					revokeOtherSessions(userId, sessionId);
 					token = rotateSessionToken(sessionId).token;
 					recordAuditLogFromRequest(request, {
 						action: AUDIT_ACTIONS.USER_PASSWORD_CHANGED,

@@ -71,14 +71,16 @@ export const instanceSettingDetails: Record<SettingKey | 'storeThumbnails', Sett
 	},
 	fileIdentifierLength: {
 		label: 'File identifier length',
-		description: 'Number of random characters in newly generated file URLs. Existing URLs keep their identifiers.',
-		min: 26,
+		description:
+			'Random characters in new file URLs (default 26). Shorter URLs are easier to guess. Existing URLs stay the same.',
+		min: 6,
 		max: 64
 	},
 	folderIdentifierLength: {
 		label: 'Folder share identifier length',
-		description: 'Number of random characters in new folder share links. Existing links keep their identifiers.',
-		min: 26,
+		description:
+			'Random characters in new folder share links (default 26). Shorter links are easier to guess. Existing links stay the same.',
+		min: 6,
 		max: 64
 	},
 	postProcessingConcurrency: {

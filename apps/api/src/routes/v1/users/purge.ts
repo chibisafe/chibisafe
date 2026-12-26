@@ -6,9 +6,11 @@ import { folders, filesToFolders } from '@/db/schema/folders.ts';
 import { tags, filesToTags } from '@/db/schema/tags.ts';
 import { users } from '@/db/schema/users.ts';
 import { authMiddleware } from '@/middlewares/auth.ts';
-import { internalServerErrorSchema, notFoundSchema, unauthorizedSchema } from '@/schemas/error.ts';
+import { forbiddenSchema, internalServerErrorSchema, notFoundSchema, unauthorizedSchema } from '@/schemas/error.ts';
 import { userPostPurgeParamsSchema } from '@/schemas/users.ts';
+import { assertPermissionDominance } from '@/util/adminAccess.ts';
 import { AUDIT_ACTIONS, recordAuditLogFromRequest } from '@/util/auditLogs.ts';
+import { getUserAuthorization } from '@/util/authz.ts';
 import { bumpRevision, bumpViewerResources, getFolderRevisionKey, getTagRevisionKey } from '@/util/cache.ts';
 import { removeDeletedFiles } from '@/util/fileStorage.ts';
 
@@ -23,6 +25,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				response: {
 					204: { description: 'No content' },
 					401: unauthorizedSchema,
+					403: forbiddenSchema,
 					404: notFoundSchema,
 					500: internalServerErrorSchema,
 				},
@@ -48,6 +51,8 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (!dbUser) {
 				return reply.status(404).send({ message: 'User not found' });
 			}
+
+			assertPermissionDominance(permissions, getUserAuthorization(dbUser.id).permissions, 'user');
 
 			const ownedFiles = db.select({ id: files.id }).from(files).where(eq(files.user_id, dbUser.id));
 			const affectedFolders = db

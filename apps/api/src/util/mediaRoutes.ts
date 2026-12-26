@@ -16,11 +16,11 @@ export const mediaRoutes: FastifyPluginAsync<{
 }> = async (app, { root, getPath, canPreviewVideo }) => {
 	const rootPath = fileURLToPath(root);
 	// Quarantine and restore reuse media URLs, so cached responses must be revalidated.
-	app.addHook('onSend', async (request, reply, payload) => {
-		if (request.url.startsWith('/api/media/')) {
-			reply.header('cache-control', 'public, no-cache, must-revalidate');
-			reply.header('content-security-policy', 'sandbox');
-		}
+	// This hook is scoped to this plugin's routes. Never gate it on request.url: the router
+	// decodes percent-escapes, so /api/%6Dedia/ reaches these handlers under another spelling.
+	app.addHook('onSend', async (_request, reply, payload) => {
+		reply.header('cache-control', 'public, no-cache, must-revalidate');
+		reply.header('content-security-policy', 'sandbox');
 		return payload;
 	});
 
