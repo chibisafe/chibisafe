@@ -36,7 +36,7 @@ export function destination(kind: Provider, input: string | undefined, options: 
 	if (!input || !URL.canParse(input)) return;
 	const url = new URL(input);
 	if (!validDestination(url)) return;
-	if (kind === 'json' || kind === 'discord' || kind === 'slack' || kind === 'ntfy') return url;
+	if (kind === 'json' || kind === 'discord' || kind === 'mattermost' || kind === 'slack' || kind === 'ntfy') return url;
 	if (url.search) return;
 	const path = url.pathname.replace(/\/+$/, '');
 	switch (kind) {

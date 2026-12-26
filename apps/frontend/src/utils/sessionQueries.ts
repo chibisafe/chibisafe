@@ -36,7 +36,6 @@ export async function loadViewer(client: Client<paths>, hasAdminSession = false)
 	if (error || !data) throw new Error(error?.message ?? 'Unable to load your account. Please try again.');
 	return {
 		uuid: data.uuid,
-		...(data.roles?.some(role => role.name === 'admin') ? { isAdmin: true } : {}),
 		username: data.username,
 		permissions: data.permissions,
 		impersonating: data.impersonating,

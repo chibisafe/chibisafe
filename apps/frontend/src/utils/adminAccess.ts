@@ -6,15 +6,12 @@ export type Viewer = {
 	username: string;
 	impersonating: boolean;
 	hasAdminSession: boolean;
-	isAdmin?: boolean;
 	permissions: components['schemas']['Permissions'];
 };
 export function canOpenAdminSection(viewer: Viewer | null, section: AdminSection): boolean {
 	const permissions = viewer?.permissions;
 	if (!permissions) return false;
 	switch (section) {
-		case 'webhooks':
-			return Boolean(viewer?.isAdmin && !viewer.impersonating && permissions.canManageSettings);
 		case 'settings':
 			return permissions.canManageSettings;
 		case 'roles':

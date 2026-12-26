@@ -1,7 +1,6 @@
 import { AuditSettings } from '@/components/admin/AuditSettings';
 import { BrandingImageSettings } from '@/components/admin/BrandingImageSettings';
 import { ImpersonationSettings } from '@/components/admin/ImpersonationSettings';
-import { WebhookSettings } from '@/components/admin/WebhookSettings';
 import { CreateRoleDialog } from '@/components/dialogs/roles/CreateRoleDialog';
 import { AccountFeedback } from '@/components/settings/AccountFeedback';
 import { SettingsTabPanel } from '@/components/settings/SettingsTabPanel';
@@ -23,7 +22,7 @@ import { instanceSettingsQueryOptions } from '@/utils/instanceSettingsQuery';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useAtom } from 'jotai';
-import { ChartColumnIcon, HistoryIcon, SettingsIcon, ShieldIcon, UserRoundCogIcon, WebhookIcon } from 'lucide-react';
+import { ChartColumnIcon, HistoryIcon, SettingsIcon, ShieldIcon, UserRoundCogIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Tab, TabList, Tabs } from 'react-aria-components';
 import { useMediaQuery } from 'usehooks-ts';
@@ -31,12 +30,6 @@ import { useMediaQuery } from 'usehooks-ts';
 const adminSettingsSections = (siteName: string) =>
 	[
 		{ id: 'settings', label: 'Settings', description: `Configure ${siteName}.`, icon: SettingsIcon },
-		{
-			id: 'webhooks',
-			label: 'Webhooks',
-			description: 'Send instance notifications to external services.',
-			icon: WebhookIcon
-		},
 		{ id: 'roles', label: 'Roles', description: 'Manage permissions and storage quotas.', icon: ShieldIcon },
 		{
 			id: 'audits',
@@ -140,7 +133,6 @@ export function AdminSettingsDialog() {
 								{id === 'roles' && <CreateRoleDialog />}
 							</header>
 							{id === 'settings' && <InstanceSettings />}
-							{id === 'webhooks' && <WebhookSettings />}
 							{id === 'roles' && <RoleSettings />}
 							{id === 'audits' && <AuditSettings />}
 							{id === 'statistics' && <StatisticsSettings scope="instance" />}

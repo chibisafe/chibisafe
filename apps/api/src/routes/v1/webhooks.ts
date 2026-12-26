@@ -11,6 +11,7 @@ import { destination } from '@/services/notificationDestination.ts';
 import { ADMIN_APP_ROLE_NAME } from '@/services/role.ts';
 import { AUDIT_ACTIONS, recordAuditLogFromRequest } from '@/util/auditLogs.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
+import { notificationTemplate } from '@/util/notificationTemplate.ts';
 
 const settings = {
 	name: z.string().trim().min(1).max(80),
@@ -18,6 +19,7 @@ const settings = {
 		.array(z.enum(webhookEvents))
 		.refine((events) => events.length > 0 && new Set(events).size === events.length),
 	enabled: z.boolean(),
+	template: notificationTemplate.nullable().optional(),
 	details: z.array(z.enum(detailKeys)).optional(),
 };
 const kind = z.enum(providers);
@@ -74,12 +76,13 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.select()
 				.from(webhooks)
 				.all()
-				.map(({ id, name, kind, url, events, enabled, details }) => ({
+				.map(({ id, name, kind, url, events, enabled, details, template }) => ({
 					id,
 					name,
 					kind,
 					host: new URL(url).host,
 					details: details ?? [],
+					template,
 					events,
 					enabled,
 					history: db

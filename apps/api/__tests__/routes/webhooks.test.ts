@@ -42,6 +42,10 @@ beforeAll(async () => {
 			managerId = user.id;
 		}
 	}
+	app.setErrorHandler((error, _request, reply) => {
+		const failure = error as { statusCode?: number; message: string };
+		return reply.code(failure.statusCode ?? 500).send({ message: failure.message });
+	});
 	app.setValidatorCompiler(validatorCompiler);
 	app.setSerializerCompiler(serializerCompiler);
 	await app.register(cookie);
@@ -195,6 +199,7 @@ test('provider configuration and delivery use the expected wire formats without 
 			['gotify', { token: 'private-token' }],
 			['apprise', { token: 'private-token' }],
 			['slack', {}],
+			['mattermost', {}],
 			['telegram', { token: '123:private-token', recipient: '-100', topic: '17' }],
 			['pushover', { token: 'private-token', recipient: 'user-key' }],
 		] as const) {
@@ -203,7 +208,16 @@ test('provider configuration and delivery use the expected wire formats without 
 				url: base,
 				headers,
 				method: 'POST',
-				payload: { ...payload, kind, url: fixed ? undefined : origin, options, details: ['username'] },
+				payload: {
+					...payload,
+					kind,
+					...(kind === 'mattermost' && {
+						template: { title: '{{title}} by {{username}}', body: '**{{target}}** {{filename}}', color: '#abcdef' },
+					}),
+					url: fixed ? undefined : origin,
+					options,
+					details: ['username'],
+				},
 			});
 			expect(created.statusCode).toBe(201);
 			const url = base + '/' + created.json().id;
@@ -242,7 +256,10 @@ test('provider configuration and delivery use the expected wire formats without 
 			}
 			await app.inject({ url, method: 'DELETE', headers });
 		}
-		expect(received).toHaveLength(5);
+		expect(received).toHaveLength(6);
+		expect(received[5]?.body).toMatchObject({
+			attachments: [{ title: 'File uploaded by manager', text: '**provider-file**', color: '#abcdef' }],
+		});
 		expect(received[1]).toMatchObject({
 			url: '/v2/send',
 			body: { number: '+12125550123', recipients: ['+12125550124'] },
@@ -255,4 +272,32 @@ test('provider configuration and delivery use the expected wire formats without 
 		else process.env.NOTIFICATION_TRUSTED_ORIGINS = previous;
 		server.close();
 	}
+});
+
+test('templates validate placeholders and can be edited and cleared without exposing credentials', async () => {
+	for (const template of [{ body: '{{token}}' }, { color: 'red' }, { title: 'bad\nheader' }]) {
+		expect(
+			(await app.inject({ url: base, headers, method: 'POST', payload: { ...payload, template } })).statusCode,
+		).toBe(400);
+	}
+	const created = await app.inject({ url: base, headers, method: 'POST', payload });
+	const url = base + '/' + created.json().id;
+	const { webhookPayload } = await import('@/services/webhooks.ts');
+	await app.inject({ url: url + '/test', method: 'POST', headers });
+	const job = db.select().from(deliveries).get()!;
+	for (const template of [{ title: 'Alert', body: '{{event}} | {{username}}' }, null]) {
+		const updated = await app.inject({
+			url,
+			method: 'PUT',
+			headers,
+			payload: { name: 'Updated', enabled: true, events: payload.events, template },
+		});
+		expect(updated.statusCode).toBe(200);
+		expect((await app.inject({ url: base, headers })).json()[0].template).toEqual(template);
+		const hook = db.select().from(webhooks).get()!;
+		const data = JSON.parse(webhookPayload(hook, { ...job, context: { username: 'hidden' } }).body);
+		if (template) expect(data).toMatchObject({ title: 'Alert', message: 'webhook.test |' });
+		else expect(data).not.toHaveProperty('message');
+	}
+	await app.inject({ url, headers, method: 'DELETE' });
 });

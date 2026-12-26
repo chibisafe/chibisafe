@@ -103,12 +103,3 @@ test('restricted settings never mount their fetching or mutation children during
 	);
 	assert.equal(mounts, 1);
 });
-
-test('webhooks require a direct administrator session with settings access', () => {
-	const manager = { ...user, permissions: { ...user.permissions, canManageSettings: true } };
-	const admin = { ...manager, isAdmin: true };
-	assert.equal(canOpenAdminSection(manager, 'webhooks'), false);
-	assert.equal(canOpenAdminSection(admin, 'webhooks'), true);
-	assert.equal(canOpenAdminSection({ ...admin, impersonating: true }, 'webhooks'), false);
-	assert.equal(canOpenAdminSection({ ...user, isAdmin: true }, 'webhooks'), false);
-});

@@ -9,6 +9,7 @@ import { users } from '@/db/schema/users.ts';
 import { type Detail, deliveries, webhooks, type WebhookEvent } from '@/db/schema/webhooks.ts';
 import { trustedOrigin, validDestination } from '@/services/notificationDestination.ts';
 import { publicAddressLookup } from '@/util/downloadUpload.ts';
+import { renderTemplate } from '@/util/notificationTemplate.ts';
 
 type Hook = typeof webhooks.$inferSelect;
 type Delivery = typeof deliveries.$inferSelect;
@@ -99,27 +100,60 @@ const titles: Record<Delivery['event'], string> = {
 
 export function webhookPayload(hook: Hook, delivery: Delivery) {
 	const { event, target, eventId, created } = delivery;
-	const title = titles[event];
+	const template = hook.template;
 	const headers: Record<string, string> = { 'content-type': 'application/json' };
 	const details = filterDetails(hook.details, delivery.context);
-	const message = [
+	const defaultMessage = [
 		target,
 		...Object.entries(details).map(([key, value]) => key + ' • ' + value.replaceAll(/[\r\n]/g, ' ').slice(0, 512)),
 	].join('\n');
+	const values = {
+		title: titles[event],
+		event,
+		target,
+		id: eventId,
+		createdAt: new Date(created).toISOString(),
+		...details,
+	};
+	const title = renderTemplate(template?.title, values, titles[event], 200);
+	const message = renderTemplate(template?.body, values, defaultMessage, 2_000);
 	const text = title + '\n' + message;
 	const { token, recipient, sender, topic } = hook.options ?? {};
 	let body: string;
 	switch (hook.kind) {
+		case 'mattermost': {
+			const safeTitle = title.replaceAll('@', '@\u200B');
+			const safeBody = message.replaceAll('@', '@\u200B');
+			body = JSON.stringify(
+				template?.color
+					? {
+							attachments: [
+								{ color: template.color, title: safeTitle, text: safeBody, fallback: safeTitle + ' ' + safeBody },
+							],
+						}
+					: { text: '**' + safeTitle + '**\n' + safeBody },
+			);
+			break;
+		}
 		case 'discord':
 			body = JSON.stringify({
 				allowed_mentions: { parse: [] },
-				embeds: [{ title, description: message, timestamp: new Date(created).toISOString() }],
+				embeds: [
+					{
+						title,
+						color: template?.color ? Number.parseInt(template.color.slice(1), 16) : undefined,
+						description: message,
+						timestamp: new Date(created).toISOString(),
+					},
+				],
 			});
 			break;
 		case 'ntfy':
 			headers['content-type'] = 'text/plain; charset=utf-8';
-			headers.title = title;
-			body = message;
+			if (/^[ -~]+$/.test(title)) {
+				headers.title = title;
+				body = message;
+			} else body = text;
 			break;
 		case 'telegram':
 			body = JSON.stringify({
@@ -157,7 +191,14 @@ export function webhookPayload(hook: Hook, delivery: Delivery) {
 			body = JSON.stringify({ number: sender, recipients: [recipient], message: text });
 			break;
 		case 'json':
-			body = JSON.stringify({ id: eventId, event, createdAt: new Date(created).toISOString(), target, ...details });
+			body = JSON.stringify({
+				id: eventId,
+				event,
+				createdAt: new Date(created).toISOString(),
+				target,
+				...details,
+				...(template && { title, message }),
+			});
 			headers['x-chibisafe-signature'] = 'sha256=' + createHmac('sha256', hook.secret!).update(body).digest('hex');
 	}
 	return { body, headers };
