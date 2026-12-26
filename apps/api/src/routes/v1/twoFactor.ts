@@ -1,9 +1,9 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZodOpenApi } from 'fastify-zod-openapi';
 import { db } from '@/db/db.ts';
 import { twoFactor } from '@/db/schema/twoFactor.ts';
-import { sessions, users } from '@/db/schema/users.ts';
+import { users } from '@/db/schema/users.ts';
 import { authMiddleware } from '@/middlewares/auth.ts';
 import { ipBanMiddleware } from '@/middlewares/ipBan.ts';
 import { badRequestSchema, conflictSchema, forbiddenSchema, tooManyRequestsSchema } from '@/schemas/error.ts';
@@ -16,7 +16,7 @@ import {
 } from '@/schemas/twoFactor.ts';
 import { noContentResponse } from '@/schemas/zod.ts';
 import { verifyPassword } from '@/services/password.ts';
-import { getSessionByToken, rotateSessionToken } from '@/services/session.ts';
+import { getSessionByToken, revokeOtherSessions, rotateSessionToken } from '@/services/session.ts';
 import {
 	consumeSecondFactor,
 	createRecoveryCodes,
@@ -155,9 +155,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 						.set({ last_used_step: step, recovery_hashes: hashes, setup_session_id: null, setup_expires_at: null })
 						.where(eq(twoFactor.user_id, session.userId))
 						.run();
-					db.delete(sessions)
-						.where(and(eq(sessions.user_id, session.userId), ne(sessions.id, session.sessionId)))
-						.run();
+					revokeOtherSessions(session.userId, session.sessionId);
 					const { token } = rotateSessionToken(session.sessionId);
 					recordAuditLogFromRequest(request, {
 						action: AUDIT_ACTIONS.USER_TWO_FACTOR_ENABLED,
