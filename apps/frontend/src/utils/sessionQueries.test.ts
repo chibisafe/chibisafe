@@ -13,6 +13,7 @@ const viewer: Viewer = {
 	username: 'User',
 	impersonating: false,
 	hasAdminSession: false,
+	isAdmin: false,
 	permissions: {
 		canUploadFiles: true,
 		canCreateFolders: true,
@@ -41,7 +42,7 @@ test('login redirect preserves local query parameters and rejects external or lo
 test('viewer lookup exports only the shared identity, excluding the legacy secret', async () => {
 	const client = createClient<paths>({
 		baseUrl: 'https://backend.test',
-		fetch: async () => Response.json({ ...viewer, apiKey: 'must-not-be-serialized' })
+		fetch: async () => Response.json({ ...viewer, roles: [], apiKey: 'must-not-be-serialized' })
 	});
 	assert.deepEqual(await loadViewer(client), viewer);
 });
@@ -49,7 +50,7 @@ test('viewer lookup exports only the shared identity, excluding the legacy secre
 test('viewer recovery hint comes from frontend cookie presence, not backend identity data', async () => {
 	const client = createClient<paths>({
 		baseUrl: 'https://backend.test',
-		fetch: async () => Response.json({ ...viewer, hasAdminSession: true })
+		fetch: async () => Response.json({ ...viewer, roles: [], hasAdminSession: true })
 	});
 	assert.deepEqual(await loadViewer(client, false), viewer);
 	assert.deepEqual(await loadViewer(client, true), { ...viewer, hasAdminSession: true });

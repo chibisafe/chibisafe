@@ -11,6 +11,7 @@ const user: Viewer = {
 	username: 'User',
 	impersonating: false,
 	hasAdminSession: false,
+	isAdmin: false,
 	permissions: {
 		canUploadFiles: true,
 		canCreateFolders: true,
@@ -102,4 +103,16 @@ test('restricted settings never mount their fetching or mutation children during
 		</ViewerContext>
 	);
 	assert.equal(mounts, 1);
+});
+
+test('webhooks require the built-in admin role and settings permission outside impersonation', () => {
+	const admin = { ...user, isAdmin: true, permissions: { ...user.permissions, canManageSettings: true } };
+	assert.equal(canOpenAdminSection(admin, 'webhooks'), true);
+	for (const denied of [
+		null,
+		{ ...admin, isAdmin: false, hasAdminSession: true },
+		{ ...admin, impersonating: true },
+		{ ...admin, permissions: user.permissions }
+	])
+		assert.equal(canOpenAdminSection(denied, 'webhooks'), false);
 });

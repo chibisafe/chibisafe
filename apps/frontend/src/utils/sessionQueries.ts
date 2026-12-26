@@ -37,6 +37,7 @@ export async function loadViewer(client: Client<paths>, hasAdminSession = false)
 	return {
 		uuid: data.uuid,
 		username: data.username,
+		isAdmin: data.roles.some(role => role.name === 'admin'),
 		permissions: data.permissions,
 		impersonating: data.impersonating,
 		hasAdminSession
