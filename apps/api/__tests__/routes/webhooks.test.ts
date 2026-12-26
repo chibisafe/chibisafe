@@ -102,7 +102,7 @@ test('filters events, signs exact bytes, retries failures and protects credentia
 	expect((await app.inject({ url: url + '/test', method: 'POST', headers })).statusCode).toBe(200);
 	const hook = db.select().from(webhooks).get()!;
 	const job = db.select().from(deliveries).get()!;
-	await expect(sendWebhook({ ...hook, url: 'https://127.0.0.1' }, job)).rejects.toThrow('public internet addresses');
+	expect(await sendWebhook({ ...hook, url: 'https://127.0.0.1' }, job)).toBe(403);
 	const signed = webhookPayload(hook, job);
 	expect(signed.headers['x-chibisafe-signature']).toBe(
 		'sha256=' + createHmac('sha256', secret).update(signed.body).digest('hex'),
@@ -140,4 +140,119 @@ test('filters events, signs exact bytes, retries failures and protects credentia
 	expect(await deliverNext()).toBe(false);
 	expect((await app.inject({ url, headers, method: 'DELETE' })).statusCode).toBe(200);
 	expect(db.select().from(deliveries).all()).toEqual([]);
+});
+
+test('provider configuration and delivery use the expected wire formats without exposing credentials', async () => {
+	const { insertFile } = await import('@/util/processFile.ts');
+	insertFile({
+		uuid: 'provider-file',
+		filename: 'provider.jpg',
+		fileSize: 1,
+		hash: 'provider',
+		identifier: 'provider',
+		userId: managerId,
+	});
+	const { createServer } = await import('node:http');
+	const { once } = await import('node:events');
+	const { deliverNext, webhookPayload, sendWebhook, enqueueWebhook } = await import('@/services/webhooks.ts');
+	const received: {
+		method: string;
+		url: string;
+		auth?: string;
+		key?: string | string[];
+		body: Record<string, unknown>;
+	}[] = [];
+	let encrypted = false;
+	const server = createServer(async (req, res) => {
+		if (req.method === 'GET') {
+			res
+				.writeHead(encrypted ? 200 : 404)
+				.end(JSON.stringify(encrypted ? { algorithm: 'encrypted' } : { errcode: 'M_NOT_FOUND' }));
+			return;
+		}
+		let body = '';
+		for await (const chunk of req) body += chunk;
+		received.push({
+			method: req.method!,
+			url: req.url!,
+			auth: req.headers.authorization,
+			key: req.headers['x-gotify-key'],
+			body: JSON.parse(body),
+		});
+		res.writeHead(200).end();
+	});
+	server.listen(0, '127.0.0.1');
+	await once(server, 'listening');
+	const address = server.address();
+	if (!address || typeof address === 'string') throw new Error('Missing local server');
+	const origin = 'http://127.0.0.1:' + address.port;
+	const previous = process.env.NOTIFICATION_TRUSTED_ORIGINS;
+	try {
+		process.env.NOTIFICATION_TRUSTED_ORIGINS = origin;
+		for (const [kind, options] of [
+			['matrix', { token: 'private-token', recipient: '!room:test' }],
+			['signal', { sender: '+12125550123', recipient: '+12125550124', token: 'private-token' }],
+			['gotify', { token: 'private-token' }],
+			['apprise', { token: 'private-token' }],
+			['slack', {}],
+			['telegram', { token: '123:private-token', recipient: '-100', topic: '17' }],
+			['pushover', { token: 'private-token', recipient: 'user-key' }],
+		] as const) {
+			const fixed = kind === 'telegram' || kind === 'pushover';
+			const created = await app.inject({
+				url: base,
+				headers,
+				method: 'POST',
+				payload: { ...payload, kind, url: fixed ? undefined : origin, options, details: ['username'] },
+			});
+			expect(created.statusCode).toBe(201);
+			const url = base + '/' + created.json().id;
+			const list = await app.inject({ url: base, headers });
+			expect(list.body).not.toContain('private-token');
+			expect(list.body).not.toContain('+12125550124');
+			enqueueWebhook('file.uploaded', 'provider-file');
+			const hook = db.select().from(webhooks).get()!;
+			const job = db.select().from(deliveries).get()!;
+			expect(job.context).toEqual({ username: 'manager' });
+			if (fixed) {
+				const data = JSON.parse(webhookPayload(hook, job).body);
+				if (kind === 'telegram') {
+					expect(data).toMatchObject({ chat_id: '-100', message_thread_id: 17 });
+					expect(hook.url).toBe('https://api.telegram.org/bot123:private-token/sendMessage');
+				} else {
+					expect(data).toMatchObject({ user: 'user-key', token: 'private-token' });
+					expect(hook.url).toBe('https://api.pushover.net/1/messages.json');
+				}
+			} else {
+				delete process.env.NOTIFICATION_TRUSTED_ORIGINS;
+				expect(await sendWebhook(hook, job)).toBe(403);
+				process.env.NOTIFICATION_TRUSTED_ORIGINS = origin;
+				await deliverNext();
+				expect(db.select().from(deliveries).get()?.status).toBe(200);
+				if (kind === 'matrix') {
+					encrypted = true;
+					expect(await sendWebhook(hook, job)).toBe(403);
+					expect(received[0]).toMatchObject({
+						method: 'PUT',
+						auth: 'Bearer private-token',
+						url: '/_matrix/client/v3/rooms/!room%3Atest/send/m.room.message/' + job.id,
+						body: { msgtype: 'm.notice' },
+					});
+				}
+			}
+			await app.inject({ url, method: 'DELETE', headers });
+		}
+		expect(received).toHaveLength(5);
+		expect(received[1]).toMatchObject({
+			url: '/v2/send',
+			body: { number: '+12125550123', recipients: ['+12125550124'] },
+		});
+		expect(received[2]).toMatchObject({ url: '/message', key: 'private-token' });
+		expect(received[3]).toMatchObject({ url: '/notify/private-token', body: { title: 'File uploaded' } });
+		expect(received[4]?.body.text).toContain('manager');
+	} finally {
+		if (previous === undefined) delete process.env.NOTIFICATION_TRUSTED_ORIGINS;
+		else process.env.NOTIFICATION_TRUSTED_ORIGINS = previous;
+		server.close();
+	}
 });

@@ -57,12 +57,7 @@ export function recordAuditLog({
 			user_agent: userAgent ?? null,
 		})
 		.run();
-	if (
-		targetUuid &&
-		(action === AUDIT_ACTIONS.USER_SIGNED_UP ||
-			action === AUDIT_ACTIONS.FILE_QUARANTINED ||
-			action === AUDIT_ACTIONS.FILE_DELETED)
-	)
+	if (targetUuid && (action === AUDIT_ACTIONS.USER_SIGNED_UP || action === AUDIT_ACTIONS.FILE_QUARANTINED))
 		enqueueWebhook(action, targetUuid);
 }
 

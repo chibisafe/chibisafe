@@ -10,12 +10,29 @@ export const webhookEvents = [
 	'storage.threshold_reached',
 ] as const;
 export type WebhookEvent = (typeof webhookEvents)[number];
+export const providers = [
+	'json',
+	'discord',
+	'ntfy',
+	'telegram',
+	'slack',
+	'gotify',
+	'apprise',
+	'pushover',
+	'matrix',
+	'signal',
+] as const;
+export const detailKeys = ['filename', 'username', 'link', 'thumbnail'] as const;
+export type Detail = (typeof detailKeys)[number];
+export type DestinationOptions = { token?: string; recipient?: string; sender?: string; topic?: string };
 export const webhooks = sqliteTable('webhooks', {
 	id: text().primaryKey(),
 	name: text().notNull(),
-	kind: text({ enum: ['json', 'discord', 'ntfy'] }).notNull(),
+	kind: text({ enum: providers }).notNull(),
 	url: text().notNull(),
 	secret: text(),
+	options: text({ mode: 'json' }).$type<DestinationOptions>(),
+	details: text({ mode: 'json' }).$type<Detail[]>(),
 	events: text({ mode: 'json' }).$type<WebhookEvent[]>().notNull(),
 	enabled: integer({ mode: 'boolean' }).notNull(),
 });
@@ -29,6 +46,7 @@ export const deliveries = sqliteTable(
 		eventId: text('event_id').notNull(),
 		event: text({ enum: [...webhookEvents, 'webhook.test'] }).notNull(),
 		target: text().notNull(),
+		context: text({ mode: 'json' }).$type<Partial<Record<Detail, string>>>(),
 		created: integer().notNull(),
 		attempts: integer().notNull().default(0),
 		due: integer(),

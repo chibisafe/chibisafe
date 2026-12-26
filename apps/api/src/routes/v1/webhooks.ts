@@ -1,17 +1,16 @@
 import { randomBytes } from 'node:crypto';
-import { isIP } from 'node:net';
 import { and, desc, eq, isNull, notBetween } from 'drizzle-orm';
 import type { FastifyPluginAsyncZodOpenApi } from 'fastify-zod-openapi';
 import { ulid } from 'ulid';
 import { webhookDb as db } from '@/db/db.ts';
-import { deliveries, webhookEvents, webhooks } from '@/db/schema/webhooks.ts';
+import { deliveries, detailKeys, providers, webhookEvents, webhooks } from '@/db/schema/webhooks.ts';
 import { authMiddleware } from '@/middlewares/auth.ts';
 import { badRequestSchema, forbiddenSchema, notFoundSchema, unauthorizedSchema } from '@/schemas/error.ts';
 import { strictObject, z } from '@/schemas/zod.ts';
+import { destination } from '@/services/notificationDestination.ts';
 import { ADMIN_APP_ROLE_NAME } from '@/services/role.ts';
 import { AUDIT_ACTIONS, recordAuditLogFromRequest } from '@/util/auditLogs.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
-import { isPublicDownloadAddress } from '@/util/downloadUpload.ts';
 
 const settings = {
 	name: z.string().trim().min(1).max(80),
@@ -19,8 +18,17 @@ const settings = {
 		.array(z.enum(webhookEvents))
 		.refine((events) => events.length > 0 && new Set(events).size === events.length),
 	enabled: z.boolean(),
+	details: z.array(z.enum(detailKeys)).optional(),
 };
-const kind = z.enum(['json', 'discord', 'ntfy']);
+const kind = z.enum(providers);
+const field = z
+	.string()
+	.trim()
+	.min(1)
+	.max(2_048)
+	.regex(/^[!-~]+$/)
+	.optional();
+const optionsSchema = strictObject({ token: field, recipient: field, sender: field, topic: field });
 const params = strictObject({ id: z.ulid() });
 const errors = { 400: badRequestSchema, 401: unauthorizedSchema, 403: forbiddenSchema, 404: notFoundSchema };
 const tags = ['Webhooks'];
@@ -66,11 +74,12 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.select()
 				.from(webhooks)
 				.all()
-				.map(({ id, name, kind, url, events, enabled }) => ({
+				.map(({ id, name, kind, url, events, enabled, details }) => ({
 					id,
 					name,
 					kind,
 					host: new URL(url).host,
+					details: details ?? [],
 					events,
 					enabled,
 					history: db
@@ -94,30 +103,32 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		{
 			schema: {
 				tags,
-				body: strictObject({ ...settings, kind, url: z.string().trim().max(2_048).url() }),
+				body: strictObject({
+					...settings,
+					kind,
+					url: z.string().trim().max(2_048).url().optional(),
+					options: optionsSchema.optional(),
+				}),
 				response: { 201: strictObject({ id: z.string(), secret: z.string().nullable() }), ...errors },
 			},
 		},
 		async (request, reply) => {
-			const url = new URL(request.body.url);
-			const host = url.hostname.replaceAll(/^\[|\]$/g, '');
-			if (
-				url.protocol !== 'https:' ||
-				url.port ||
-				url.username ||
-				url.password ||
-				url.hash ||
-				host === 'localhost' ||
-				(isIP(host) && !isPublicDownloadAddress(host))
-			) {
-				return reply
-					.code(400)
-					.send({ message: 'Use a public HTTPS URL on port 443 without credentials or fragments.' });
-			}
+			const { token, recipient, sender, topic } = request.body.options ?? {};
+			const options = {
+				...(token && { token }),
+				...(recipient && { recipient }),
+				...(sender && { sender }),
+				...(topic && { topic }),
+			};
+			const url = destination(request.body.kind, request.body.url, options);
+			if (!url)
+				return reply.code(400).send({
+					message: 'Check the destination fields. Use public HTTPS on port 443 or an explicitly trusted origin.',
+				});
 			const id = ulid();
 			const secret = request.body.kind === 'json' ? randomBytes(32).toString('hex') : null;
 			db.insert(webhooks)
-				.values({ ...request.body, id, secret })
+				.values({ ...request.body, url: url.href, options, id, secret })
 				.run();
 			recordAuditLogFromRequest(request, {
 				action: AUDIT_ACTIONS.SETTINGS_UPDATED,
