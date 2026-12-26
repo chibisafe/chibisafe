@@ -33,7 +33,7 @@ export const webhooks = sqliteTable('webhooks', {
 	url: text().notNull(),
 	secret: text(),
 	options: text({ mode: 'json' }).$type<DestinationOptions>(),
-	template: text({ mode: 'json' }).$type<{ title?: string; body?: string; color?: string }>(),
+	template: text({ mode: 'json' }).$type<{ title?: string; body?: string; color?: string; payload?: unknown }>(),
 	details: text({ mode: 'json' }).$type<Detail[]>(),
 	events: text({ mode: 'json' }).$type<WebhookEvent[]>().notNull(),
 	enabled: integer({ mode: 'boolean' }).notNull(),

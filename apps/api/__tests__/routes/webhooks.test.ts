@@ -301,3 +301,68 @@ test('templates validate placeholders and can be edited and cleared without expo
 	}
 	await app.inject({ url, headers, method: 'DELETE' });
 });
+
+test('generic webhooks replace the entire signed JSON body with a structured template', async () => {
+	const { webhookPayload } = await import('@/services/webhooks.ts');
+	const template = {
+		title: 'New {{event}}',
+		body: 'File {{target}}',
+		payload: {
+			items: [
+				{ name: '{{filename}}', owner: '{{username}}', reference: '{{id}}', info: '{{title}} / {{message}}' },
+				false,
+				42,
+				null,
+			],
+		},
+	};
+	const settings = { name: 'Custom', enabled: true, events: payload.events, details: ['filename'], template };
+	const create = (kind: string, custom: unknown) =>
+		app.inject({
+			url: base,
+			headers,
+			method: 'POST',
+			payload: { ...payload, ...settings, kind, template: { ...template, payload: custom } },
+		});
+	for (const invalid of [{ key: '{{token}}' }, { '{{event}}': 'key' }, '{{id}}'.repeat(129), 'x'.repeat(65537)]) {
+		expect((await create('json', invalid)).statusCode).toBe(400);
+	}
+	expect((await create('slack', template.payload)).statusCode).toBe(400);
+	const slack = await app.inject({ url: base, headers, method: 'POST', payload: { ...payload, kind: 'slack' } });
+	const slackUrl = base + '/' + slack.json().id;
+	expect((await app.inject({ url: slackUrl, headers, method: 'PUT', payload: settings })).statusCode).toBe(400);
+	await app.inject({ url: slackUrl, headers, method: 'DELETE' });
+	const created = await create('json', template.payload);
+	expect(created.statusCode).toBe(201);
+	const url = base + '/' + created.json().id;
+	expect((await app.inject({ url: base, headers })).json()[0].template).toEqual(template);
+	await app.inject({ url: url + '/test', method: 'POST', headers });
+	const filename = 'a"\n雪 {{username}}.jpg';
+	const job = { ...db.select().from(deliveries).get()!, context: { filename, username: 'hidden' } };
+	const render = () => webhookPayload(db.select().from(webhooks).get()!, job);
+	const signed = render();
+	expect(JSON.parse(signed.body)).toEqual({
+		items: [
+			{
+				name: filename,
+				owner: '',
+				reference: job.eventId,
+				info: 'New webhook.test / File Chibisafe test notification',
+			},
+			false,
+			42,
+			null,
+		],
+	});
+	expect(signed.headers['x-chibisafe-signature']).toBe(
+		'sha256=' + createHmac('sha256', created.json().secret).update(signed.body).digest('hex'),
+	);
+	for (const custom of [['{{event}}'], false, 0, null, '']) {
+		expect(
+			(await app.inject({ url, headers, method: 'PUT', payload: { ...settings, template: { payload: custom } } }))
+				.statusCode,
+		).toBe(200);
+		expect(JSON.parse(render().body)).toEqual(Array.isArray(custom) ? ['webhook.test'] : custom);
+	}
+	await app.inject({ url, headers, method: 'DELETE' });
+});

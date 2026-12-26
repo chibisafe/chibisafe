@@ -116,6 +116,8 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			},
 		},
 		async (request, reply) => {
+			if (request.body.template?.payload !== undefined && request.body.kind !== 'json')
+				return reply.code(400).send({ message: 'Custom payloads require a generic JSON webhook.' });
 			const { token, recipient, sender, topic } = request.body.options ?? {};
 			const options = {
 				...(token && { token }),
@@ -147,6 +149,11 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		{ schema: { tags, params, body: strictObject(settings), response } },
 		async (request, reply) => {
 			const { id } = request.params;
+			if (request.body.template?.payload !== undefined) {
+				const hook = db.select({ kind: webhooks.kind }).from(webhooks).where(eq(webhooks.id, id)).get();
+				if (hook && hook.kind !== 'json')
+					return reply.code(400).send({ message: 'Custom payloads require a generic JSON webhook.' });
+			}
 			if (!db.update(webhooks).set(request.body).where(eq(webhooks.id, id)).run().changes)
 				return reply.code(404).send({ message: 'Webhook not found.' });
 			recordAuditLogFromRequest(request, {

@@ -9,7 +9,7 @@ import { users } from '@/db/schema/users.ts';
 import { type Detail, deliveries, webhooks, type WebhookEvent } from '@/db/schema/webhooks.ts';
 import { trustedOrigin, validDestination } from '@/services/notificationDestination.ts';
 import { publicAddressLookup } from '@/util/downloadUpload.ts';
-import { renderTemplate } from '@/util/notificationTemplate.ts';
+import { renderPayload, renderTemplate } from '@/util/notificationTemplate.ts';
 
 type Hook = typeof webhooks.$inferSelect;
 type Delivery = typeof deliveries.$inferSelect;
@@ -191,14 +191,18 @@ export function webhookPayload(hook: Hook, delivery: Delivery) {
 			body = JSON.stringify({ number: sender, recipients: [recipient], message: text });
 			break;
 		case 'json':
-			body = JSON.stringify({
-				id: eventId,
-				event,
-				createdAt: new Date(created).toISOString(),
-				target,
-				...details,
-				...(template && { title, message }),
-			});
+			body = JSON.stringify(
+				template?.payload === undefined
+					? {
+							id: eventId,
+							event,
+							createdAt: new Date(created).toISOString(),
+							target,
+							...details,
+							...(template && { title, message }),
+						}
+					: renderPayload(template.payload, { ...values, title, message }),
+			);
 			headers['x-chibisafe-signature'] = 'sha256=' + createHmac('sha256', hook.secret!).update(body).digest('hex');
 	}
 	return { body, headers };
