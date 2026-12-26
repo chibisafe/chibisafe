@@ -17,7 +17,7 @@ import {
 	userPatchRolesBodySchema,
 	userPatchRolesParamsSchema,
 } from '@/schemas/users.ts';
-import { assertPermissionGrant, preserveManagementAccess } from '@/util/adminAccess.ts';
+import { assertPermissionDominance, assertPermissionGrant, preserveManagementAccess } from '@/util/adminAccess.ts';
 import { AUDIT_ACTIONS, recordAuditLogFromRequest } from '@/util/auditLogs.ts';
 import { getUserAuthorization } from '@/util/authz.ts';
 import { bumpRevision, getUsersRevisionKey, getViewerRevisionKey } from '@/util/cache.ts';
@@ -108,6 +108,8 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			if (!dbUser) {
 				return reply.status(404).send({ message: 'User not found' });
 			}
+
+			assertPermissionDominance(permissions, getUserAuthorization(dbUser.id).permissions, 'user');
 
 			let dbRoles: { id: number }[] = [];
 			if (uuids?.length) {

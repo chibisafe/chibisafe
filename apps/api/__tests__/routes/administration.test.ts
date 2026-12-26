@@ -168,6 +168,51 @@ test('role edits and assignment update effective permissions and quota, reject d
 		roles: [],
 	});
 });
+test('delegated managers cannot edit, delete, or reassign roles and users that hold permissions they lack', async () => {
+	const { roles } = await import('@/db/schema/roles.ts');
+	const asRoleManager = (method: 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
+		request(method, url, payload, roleManagerCookie);
+	const elevated = (
+		await request('POST', '/api/v1/roles', { name: 'Elevated', permissions: { canManageSettings: true } })
+	).json<{ uuid: string }>();
+	for (const uuid of [adminRoleUuid, elevated.uuid, 'user-manager']) {
+		for (const payload of [{ storageQuota: 5 }, { name: 'Hijacked' }, { permissions: { canManageSettings: false } }]) {
+			const response = await asRoleManager('PATCH', `/api/v1/roles/${uuid}`, payload);
+			expect(response.statusCode, response.body).toBe(403);
+		}
+		expect((await asRoleManager('DELETE', `/api/v1/roles/${uuid}`)).statusCode).toBe(403);
+	}
+	expect(db.select().from(roles).where(eq(roles.uuid, adminRoleUuid)).get()).toMatchObject({
+		name: 'admin',
+		storage_quota: -1,
+		can_manage_settings: true,
+	});
+	expect((await asRoleManager('PUT', '/api/v1/users/admin/roles', { uuids: [] })).statusCode).toBe(403);
+	expect((await asRoleManager('PUT', '/api/v1/users/user-manager/roles', { uuids: [] })).statusCode).toBe(403);
+	expect((await request('GET', '/api/v1/users/admin/roles')).json().roles).toEqual([
+		{ uuid: adminRoleUuid, name: 'admin' },
+	]);
+
+	// A user and file manager without the target's remaining permissions cannot purge their content.
+	const { users } = await import('@/db/schema/users.ts');
+	const { createApiKey } = await import('@/services/apiKey.ts');
+	const adminId = db.select().from(users).where(eq(users.uuid, 'admin')).get()!.id;
+	const purgeKey = createApiKey(adminId, {
+		permissions: JSON.stringify({ app: ['canManageUsers', 'canManageFiles'] }),
+	}).plainText;
+	const purge = (uuid: string) =>
+		app.inject({ method: 'POST', url: `/api/v1/users/${uuid}/purge`, headers: { 'x-api-key': purgeKey } });
+	expect((await purge('admin')).statusCode).toBe(403);
+	expect((await purge('member')).statusCode).toBe(204);
+
+	// Roles and users the actor fully dominates stay manageable.
+	const plain = (await request('POST', '/api/v1/roles', { name: 'Plain' })).json<{ uuid: string }>();
+	expect((await asRoleManager('PATCH', `/api/v1/roles/${plain.uuid}`, { storageQuota: 5 })).statusCode).toBe(200);
+	expect((await asRoleManager('PUT', '/api/v1/users/member/roles', { uuids: [plain.uuid] })).statusCode).toBe(204);
+	expect((await asRoleManager('PUT', '/api/v1/users/member/roles', { uuids: [] })).statusCode).toBe(204);
+	expect((await asRoleManager('DELETE', `/api/v1/roles/${plain.uuid}`)).statusCode).toBe(204);
+	expect((await request('DELETE', `/api/v1/roles/${elevated.uuid}`)).statusCode).toBe(204);
+});
 test('last management access is protected transactionally, including assignment and role deletion', async () => {
 	// Remove auxiliary managers to leave one account capable of administration.
 	const { rolesToUsers, roles } = await import('@/db/schema/roles.ts');
@@ -183,6 +228,10 @@ test('last management access is protected transactionally, including assignment 
 	});
 	expect(edited.statusCode, edited.body).toBe(400);
 	expect(db.select().from(roles).where(eq(roles.uuid, adminRoleUuid)).get()!.storage_quota).toBe(-1);
+	for (const permission of ['canManageSettings', 'canManageFiles', 'canManageIPBans', 'canManageFolders']) {
+		const stripped = await request('PATCH', `/api/v1/roles/${adminRoleUuid}`, { permissions: { [permission]: false } });
+		expect(stripped.statusCode, stripped.body).toBe(400);
+	}
 	const created = (
 		await request('POST', '/api/v1/roles', {
 			name: 'Replacement',
