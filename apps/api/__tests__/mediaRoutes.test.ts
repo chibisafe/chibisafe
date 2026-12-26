@@ -194,6 +194,19 @@ test.each(['html', 'svg'])('active %s documents receive an enforced sandbox', as
 		});
 		expect(cached.statusCode).toBe(304);
 		expect(cached.headers['content-security-policy']).toBe('sandbox');
+		// The router decodes the path, so every spelling that reaches a media route must be sandboxed.
+		for (const prefix of ['/api/%6dedia', '/%61pi/media', '/api/media/%2e', '/api/medi%61']) {
+			const encoded = await app.inject({ url: `${prefix}/document.${extension}` });
+			if (encoded.statusCode === 404) continue;
+			expect(encoded.headers['content-security-policy']).toBe('sandbox');
+			expect(encoded.headers['cache-control']).toBe('public, no-cache, must-revalidate');
+		}
+		const encoded = await app.inject({ url: `/api/%6dedia/document.${extension}` });
+		expect(encoded.statusCode).toBe(200);
+		expect(encoded.headers['content-security-policy']).toBe('sandbox');
+		const encodedName = await app.inject({ url: `/api/media/%64ocument.${extension}` });
+		expect(encodedName.statusCode).toBe(200);
+		expect(encodedName.headers['content-security-policy']).toBe('sandbox');
 	} finally {
 		await app.close();
 		await rm(root, { recursive: true, force: true });

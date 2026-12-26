@@ -20,6 +20,15 @@ export function publicMediaTarget(pathname: string): string | undefined {
 	if (/^\/thumbnails\/[A-Za-z0-9_-]+\.(?:webp|webm)$/.test(pathname)) return `/api/media${pathname}`;
 }
 
+/** Compares the decoded path, as the backend router does, so /api/%6dedia/ is still media. */
 export function isMediaPath(pathname: string): boolean {
-	return /^\/api\/media(?:\/|$)/i.test(pathname) || publicMediaTarget(pathname) !== undefined;
+	let decoded = pathname;
+	try {
+		decoded = decodeURIComponent(pathname);
+	} catch {
+		// A malformed escape never reaches a media route; keep the literal path.
+	}
+	return [pathname, decoded].some(
+		path => /^\/api\/media(?:\/|$)/i.test(path) || publicMediaTarget(path) !== undefined
+	);
 }

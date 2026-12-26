@@ -3,7 +3,17 @@ import { test } from 'node:test';
 import { secureResponse } from './securityHeaders.server';
 
 test('active media is sandboxed without changing streaming, range or backend quarantine caching', async () => {
-	for (const pathname of ['/api/media/fixture.svg', '/fixture.svg', '/thumbnails/fixture.webp', '/fixture.html']) {
+	for (const pathname of [
+		'/api/media/fixture.svg',
+		'/fixture.svg',
+		'/thumbnails/fixture.webp',
+		'/fixture.html',
+		// Encoded spellings reach the same backend route and must not lose the sandbox.
+		'/api/%6dedia/fixture.html',
+		'/%61pi/media/fixture.html',
+		'/api/media/%66ixture.html',
+		'/api%2Fmedia/fixture.html'
+	]) {
 		const upstream = new Response('<svg>fixture</svg>', {
 			status: 206,
 			headers: {
