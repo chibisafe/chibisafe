@@ -1,3 +1,4 @@
+export const PREVIEW_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'];
 export const PREVIEW_VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogv', 'mov', 'm4v'];
 const videoPath = new RegExp(`^/([A-Za-z0-9_-]+\\.(?:${PREVIEW_VIDEO_EXTENSIONS.join('|')}))$`, 'i');
 

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as DefaultRouteImport } from './routes/_default'
+import { Route as CompareRouteImport } from './routes/compare'
 import { Route as SiteDotwebmanifestRouteImport } from './routes/site[.]webmanifest'
 import { Route as DefaultIndexRouteImport } from './routes/_default.index'
 import { Route as DefaultDashboardRouteImport } from './routes/_default._dashboard'
@@ -53,6 +54,11 @@ const SplatRoute = SplatRouteImport.update({
 } as any)
 const DefaultRoute = DefaultRouteImport.update({
   id: '/_default',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompareRoute = CompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SiteDotwebmanifestRoute = SiteDotwebmanifestRouteImport.update({
@@ -247,6 +253,7 @@ const DefaultDashboardAdminUsersUuidRoute =
 export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/': typeof DefaultIndexRoute
+  '/compare': typeof CompareRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
   '/style': typeof DefaultStyleRoute
   '/api/$': typeof ApiSplatRoute
@@ -282,6 +289,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/$': typeof SplatRoute
+  '/compare': typeof CompareRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
   '/': typeof DefaultIndexRoute
   '/style': typeof DefaultStyleRoute
@@ -317,6 +325,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/$': typeof SplatRoute
   '/_default': typeof DefaultRouteWithChildren
+  '/compare': typeof CompareRoute
   '/site.webmanifest': typeof SiteDotwebmanifestRoute
   '/_default/_dashboard': typeof DefaultDashboardRouteWithChildren
   '/_default/style': typeof DefaultStyleRoute
@@ -357,6 +366,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/$'
     | '/'
+    | '/compare'
     | '/site.webmanifest'
     | '/style'
     | '/api/$'
@@ -392,6 +402,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$'
+    | '/compare'
     | '/site.webmanifest'
     | '/'
     | '/style'
@@ -426,6 +437,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/$'
     | '/_default'
+    | '/compare'
     | '/site.webmanifest'
     | '/_default/_dashboard'
     | '/_default/style'
@@ -465,6 +477,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   DefaultRoute: typeof DefaultRouteWithChildren
+  CompareRoute: typeof CompareRoute
   SiteDotwebmanifestRoute: typeof SiteDotwebmanifestRoute
   ApiSplatRoute: typeof ApiSplatRoute
   AuthLoginRoute: typeof AuthLoginRoute
@@ -489,6 +502,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof DefaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compare': {
+      id: '/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof CompareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/site.webmanifest': {
@@ -850,6 +870,7 @@ const DefaultRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   DefaultRoute: DefaultRouteWithChildren,
+  CompareRoute: CompareRoute,
   SiteDotwebmanifestRoute: SiteDotwebmanifestRoute,
   ApiSplatRoute: ApiSplatRoute,
   AuthLoginRoute: AuthLoginRoute,
