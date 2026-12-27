@@ -17,6 +17,7 @@ import { type FileWithFileMetadata, closeFilePreviewAtom, fileMasonryModalItemAt
 import { openDialogAtom } from '@/store/openDialog';
 import { buttonStyles } from '@/styles/ui/button';
 import { copyText } from '@/utils/clipboard';
+import { fileDownloadUrl } from '@/utils/filesBrowser';
 import { uploadFileUrl } from '@/utils/uploadResult';
 import { useAtom, useSetAtom } from 'jotai';
 import {
@@ -45,8 +46,8 @@ export function FilesMasonryModalToolbar({
 	const mutation = useLibraryMutation();
 	const user = useViewer();
 	const isOwner = data.isOwner === true;
-	const canEdit = isOwner || Boolean(user?.permissions.canManageFiles);
-	const canModerate = isAdmin && user?.permissions.canManageFiles;
+	const canEdit = !data.publicPreview && (isOwner || Boolean(user?.permissions.canManageFiles));
+	const canModerate = !data.publicPreview && isAdmin && user?.permissions.canManageFiles;
 	const canShare = !data.quarantineFile;
 	const closePreview = useSetAtom(closeFilePreviewAtom);
 	const setModalItem = useSetAtom(fileMasonryModalItemAtom);
@@ -54,7 +55,7 @@ export function FilesMasonryModalToolbar({
 	const [reason, setReason] = useState('');
 	const isDesktop = useMediaQuery('(min-width: 640px)', { initializeWithValue: false });
 	const fileUrl = uploadFileUrl(data.filename);
-	const downloadUrl = `/api/v1/files/${data.uuid}/download`;
+	const downloadUrl = fileDownloadUrl(data);
 	const openFileUrl = `${import.meta.env.VITE_BASE_API_URL}/${data.filename}`;
 	const moderationLabel = canShare ? 'Quarantine file' : 'Restore file';
 	const mimeType = data.fileMetadata?.mimeType;
@@ -102,7 +103,7 @@ export function FilesMasonryModalToolbar({
 					<TooltipContent>Download</TooltipContent>
 				</Tooltip>
 			)}
-			{(isDesktop || !canShare) && (
+			{!data.publicPreview && (isDesktop || !canShare) && (
 				<Tooltip delay={250}>
 					<Button
 						aria-label="Show file information"
@@ -191,7 +192,7 @@ export function FilesMasonryModalToolbar({
 					)}
 				</>
 			)}
-			{isDesktop && (
+			{!data.publicPreview && isDesktop && (
 				<Tooltip delay={250}>
 					<Button
 						aria-label="Delete file"
@@ -221,12 +222,14 @@ export function FilesMasonryModalToolbar({
 					<MenuContent aria-label="File actions" placement="bottom" offset={8}>
 						{canShare && (
 							<>
-								{isOwner && (
+								{(isOwner || data.publicPreview) && (
 									<MenuItem href={downloadUrl} download>
 										Download
 									</MenuItem>
 								)}
-								<MenuItem onAction={showInformation}>File information</MenuItem>
+								{!data.publicPreview && (
+									<MenuItem onAction={showInformation}>File information</MenuItem>
+								)}
 								<MenuItem href={openFileUrl} target="_blank" rel="noreferrer noopener external">
 									Open in new tab
 								</MenuItem>
@@ -259,7 +262,7 @@ export function FilesMasonryModalToolbar({
 					<ModalBody className="items-center pb-6">{qrCode}</ModalBody>
 				</ModalContent>
 			)}
-			{openDialog === 'moderate-file' && (
+			{canModerate && openDialog === 'moderate-file' && (
 				<ManagementDialog
 					title={data.quarantineFile ? 'Restore file?' : 'Quarantine file?'}
 					description={
@@ -308,8 +311,12 @@ export function FilesMasonryModalToolbar({
 				<X aria-hidden size={22} />
 			</Button>
 			<LibraryError error={mutation.error} />
-			<DeleteFileDialog uuid={data.uuid} onDelete={() => setModalItem(null)} />
-			<FilesMasonryModalInformation data={data} isAdmin={isAdmin} />
+			{!data.publicPreview && (
+				<>
+					<DeleteFileDialog uuid={data.uuid} onDelete={() => setModalItem(null)} />
+					<FilesMasonryModalInformation data={data} isAdmin={isAdmin} />
+				</>
+			)}
 		</div>
 	);
 }

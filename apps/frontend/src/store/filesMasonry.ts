@@ -6,7 +6,7 @@ type FileListItem = paths['/api/v1/files']['get']['responses'][200]['content']['
 export type FileWithFileMetadata = Pick<
 	FileListItem,
 	'uuid' | 'identifier' | 'filename' | 'createdAt' | 'fileMetadata' | 'quarantineFile' | 'user' | 'isNSFW'
-> & { isOwner?: boolean; thumbnailVersion?: string | null };
+> & { publicPreview?: boolean; isOwner?: boolean; thumbnailVersion?: string | null };
 
 export const fileMasonryModalItemsAtom = atom<FileWithFileMetadata[] | null>(null);
 

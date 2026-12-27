@@ -147,6 +147,10 @@ test('links allow anonymous access until expiry or revocation and never expose p
 	expect(first.json().results[0].uuid).not.toBe(second.json().results[0].uuid);
 	for (const response of [read, first, second])
 		for (const secret of [
+			'"folders"',
+			'"tags"',
+			'"user"',
+			'"fileExifMetadata"',
 			'private-name',
 			'private-hash',
 			'private-source-reference',

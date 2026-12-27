@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/Button';
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
 import { buttonStyles } from '@/styles/ui/button';
+import { fileDownloadUrl } from '@/utils/filesBrowser';
 import { FileInformationContent } from './FileInformationContent';
 
 export function FileDetailsPreview({
@@ -25,14 +26,14 @@ export function FileDetailsPreview({
 			<div className="my-4 flex flex-wrap gap-2">
 				<a
 					className={buttonStyles({ variant: 'outline' })}
-					href={`/api/v1/files/${data.uuid}/download`}
-					download
+					href={fileDownloadUrl(data)}
+					download={data.publicPreview ? data.filename : true}
 				>
 					Download
 				</a>
 				{retry && <Button onPress={retry}>Try again</Button>}
 			</div>
-			<FileInformationContent data={data} isAdmin={isAdmin} />
+			{!data.publicPreview && <FileInformationContent data={data} isAdmin={isAdmin} />}
 		</div>
 	);
 }
