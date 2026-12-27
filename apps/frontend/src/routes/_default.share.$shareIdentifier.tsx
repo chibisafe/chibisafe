@@ -1,12 +1,13 @@
+import { UploadsToolbar } from '@/components/Masonries/files/UploadsToolbar';
 import { LibraryError } from '@/components/library/LibraryError';
 import { LIBRARY_PAGE_SIZE, Pagination } from '@/components/library/Pagination';
 import { PublicFilesMasonry } from '@/components/library/PublicFilesMasonry';
 import { Button } from '@/components/ui/Button';
 import { DownloadLink } from '@/components/ui/DownloadLink';
-import { useGallerySearch } from '@/hooks/useGallerySearch';
+import { useGallerySearch, useGallerySearchInput } from '@/hooks/useGallerySearch';
 import { publicAPIClient } from '@/lib/openAPIClient';
 import { PUBLIC_INDEX } from '@/utils/crawling';
-import { parseLibraryPage } from '@/utils/libraryPagination';
+import { parseGallerySearch } from '@/utils/gallerySearch';
 import { publicFolderQueryOptions } from '@/utils/publicFolderQuery';
 import { folderSharingImage, sharingMetadata } from '@/utils/sharingMetadata';
 import { useQuery } from '@tanstack/react-query';
@@ -15,7 +16,10 @@ import { EyeOff } from 'lucide-react';
 import { useState } from 'react';
 
 export const Route = createFileRoute('/_default/share/$shareIdentifier')({
-	validateSearch: (search: Record<string, unknown>) => ({ page: parseLibraryPage(search.page) }),
+	validateSearch: (search: Record<string, unknown>) => {
+		const { page, view, sort, search: query } = parseGallerySearch(search);
+		return { page, view, sort, search: query };
+	},
 	loader: async ({ params, context }) => {
 		if (!/^[A-Za-z0-9_-]{1,128}$/.test(params.shareIdentifier)) throw notFound();
 		const folder = await context.queryClient.fetchQuery(publicFolderQueryOptions(params.shareIdentifier));
@@ -56,17 +60,26 @@ function Page() {
 }
 
 function SharedFolder({ shareIdentifier }: { shareIdentifier: string }) {
-	const { page, setPage } = useGallerySearch();
+	const { search: gallery, page, setPage, updateSearch } = useGallerySearch();
+	const view = gallery.view ?? 'masonry';
+	const { input, onInputChange } = useGallerySearchInput(gallery.search, value =>
+		updateSearch({ search: value || undefined }, true)
+	);
 	const [acknowledged, setAcknowledged] = useState(false);
 	const folder = useQuery(publicFolderQueryOptions(shareIdentifier));
 	const files = useQuery({
-		queryKey: ['library', 'public-files', shareIdentifier, page],
+		queryKey: ['library', 'public-files', shareIdentifier, page, gallery.search, gallery.sort],
 		enabled: !!folder.data,
 		queryFn: async ({ signal }) => {
 			const { data, error } = await publicAPIClient.GET('/api/v1/folders/public/{shareIdentifier}/files', {
 				params: {
 					path: { shareIdentifier },
-					query: { limit: LIBRARY_PAGE_SIZE, offset: page * LIBRARY_PAGE_SIZE }
+					query: {
+						limit: LIBRARY_PAGE_SIZE,
+						offset: page * LIBRARY_PAGE_SIZE,
+						query: gallery.search,
+						sort: gallery.sort === 'name' ? 'name-asc' : gallery.sort
+					}
 				},
 				signal
 			});
@@ -89,6 +102,16 @@ function SharedFolder({ shareIdentifier }: { shareIdentifier: string }) {
 			{folder.isPending && <output>Loading folder…</output>}
 			{folder.data && (
 				<>
+					{!concealed && (
+						<UploadsToolbar
+							search={input}
+							onSearchChange={onInputChange}
+							view={view}
+							onViewChange={view => updateSearch({ view, page: gallery.page }, true)}
+							sort={gallery.sort ?? 'newest'}
+							onSortChange={sort => updateSearch({ sort })}
+						/>
+					)}
 					<LibraryError error={files.error} retry={() => void files.refetch()} />
 					<Pagination
 						label="Top pagination"
@@ -112,7 +135,7 @@ function SharedFolder({ shareIdentifier }: { shareIdentifier: string }) {
 								className={concealed ? 'pointer-events-none select-none blur-xl' : undefined}
 							>
 								{files.data.results.length ? (
-									<PublicFilesMasonry files={files.data.results} />
+									<PublicFilesMasonry view={view} files={files.data.results} />
 								) : (
 									<p className="p-4 text-sm text-default">No files found.</p>
 								)}

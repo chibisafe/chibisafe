@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/Button';
 import { openAPIClient } from '@/lib/openAPIClient';
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
 import { copyText } from '@/utils/clipboard';
+import { fileDownloadUrl } from '@/utils/filesBrowser';
 import { isSelectAllShortcut } from '@/utils/selectAllShortcut';
 import { getTextPreviewLanguage } from '@/utils/textPreview/fileType';
 import type { PreviewTokens } from '@/utils/textPreview/highlight';
@@ -29,13 +30,13 @@ export function FileTextPreview({
 	const code = useRef<HTMLElement>(null);
 	const unavailable = data.quarantineFile
 		? 'Quarantined files cannot be previewed.'
-		: data.isOwner !== true
+		: !data.publicPreview && data.isOwner !== true
 			? 'Text previews are currently available only for your own files.'
 			: (data.fileMetadata?.size ?? 0) > MAX_PREVIEW_BYTES
 				? 'Text previews are limited to 1 MiB. Download this file to read its contents.'
 				: null;
 	const content = useQuery({
-		queryKey: ['library', 'file-text', data.uuid],
+		queryKey: ['library', 'file-text', fileDownloadUrl(data)],
 		enabled: unavailable === null,
 		retry: false,
 		gcTime: 0,
@@ -43,6 +44,12 @@ export function FileTextPreview({
 		queryFn: async ({ signal }) => {
 			const timeout = AbortSignal.timeout(30_000);
 			const requestSignal = AbortSignal.any([signal, timeout]);
+			if (data.publicPreview) {
+				const response = await fetch(fileDownloadUrl(data), { signal: requestSignal });
+				if (!response.ok || !response.body)
+					throw new Error('Unable to load the text preview. You can retry or download the file.');
+				return readPreviewText(response.body, requestSignal);
+			}
 			const result = await openAPIClient.GET('/api/v1/files/{uuid}/download', {
 				params: { path: { uuid: data.uuid } },
 				parseAs: 'stream',

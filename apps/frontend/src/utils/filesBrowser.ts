@@ -12,6 +12,12 @@ export const fileSortOptions = [
 export type FileSort = (typeof fileSortOptions)[number]['id'];
 export type FileView = 'masonry' | 'list';
 
+export function fileDownloadUrl(file: FileWithFileMetadata) {
+	return file.publicPreview
+		? `/api/media/${encodeURIComponent(file.filename)}`
+		: `/api/v1/files/${file.uuid}/download`;
+}
+
 export function getFileDisplayName(file: FileWithFileMetadata) {
 	return file.fileMetadata?.originalFilename || file.filename;
 }

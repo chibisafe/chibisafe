@@ -16,7 +16,6 @@ import { markNSFWFiles } from '@/util/contentWarnings.ts';
 import { fileTypeCondition } from '@/util/fileTypeCondition.ts';
 import { getThumbnailVersions } from '@/util/mediaCache.ts';
 import { publicZipDownloadsEnabled } from '@/util/publicZipPolicy.ts';
-import { normalizeCoverImage, normalizeFileMetadataVisibility } from '@/util/responseMappers.ts';
 
 const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 	app.addHook('onRequest', async (_request, reply) => {
@@ -86,7 +85,6 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 								.mapWith(files.created_at)
 								.as('cover_image_file_created_at'),
 							coverImageFileMetadataUuid: sql<string>`${fileMetadata.uuid}`.as('cover_image_file_metadata_uuid'),
-							coverImageOriginalFilename: fileMetadata.original_filename,
 							coverImageMimeType: fileMetadata.mime_type,
 							coverImageSize: fileMetadata.size,
 							coverImageOriginalWidth: fileMetadata.original_width,
@@ -94,8 +92,6 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							coverImageThumbnailWidth: fileMetadata.thumbnail_width,
 							coverImageThumbnailHeight: fileMetadata.thumbnail_height,
 							coverImageProcessingStatus: fileMetadata.processing_status,
-							coverImageHash: fileMetadata.hash,
-							coverImageIp: fileMetadata.ip,
 							rowNumber: sql<number>`ROW_NUMBER() OVER (PARTITION BY ${filesToFolders.folder_id} ORDER BY RANDOM())`.as(
 								'row_number',
 							),
@@ -125,7 +121,6 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							coverImageFilename: coverImageSubQuery.coverImageFilename,
 							coverImageCreatedAt: coverImageSubQuery.coverImageCreatedAt,
 							coverImageFileMetadataUuid: coverImageSubQuery.coverImageFileMetadataUuid,
-							coverImageOriginalFilename: coverImageSubQuery.coverImageOriginalFilename,
 							coverImageMimeType: coverImageSubQuery.coverImageMimeType,
 							coverImageSize: coverImageSubQuery.coverImageSize,
 							coverImageOriginalWidth: coverImageSubQuery.coverImageOriginalWidth,
@@ -133,8 +128,6 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							coverImageThumbnailWidth: coverImageSubQuery.coverImageThumbnailWidth,
 							coverImageThumbnailHeight: coverImageSubQuery.coverImageThumbnailHeight,
 							coverImageProcessingStatus: coverImageSubQuery.coverImageProcessingStatus,
-							coverImageHash: coverImageSubQuery.coverImageHash,
-							coverImageIp: coverImageSubQuery.coverImageIp,
 							filesCount: sql<number>`coalesce(${filesCountQuery.count}, 0)`,
 						})
 						.from(folders)
@@ -155,7 +148,6 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 						coverImageFilename,
 						coverImageCreatedAt,
 						coverImageFileMetadataUuid,
-						coverImageOriginalFilename: _coverImageOriginalFilename,
 						coverImageMimeType,
 						coverImageSize,
 						coverImageOriginalWidth,
@@ -163,61 +155,39 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 						coverImageThumbnailWidth,
 						coverImageThumbnailHeight,
 						coverImageProcessingStatus,
-						coverImageHash,
-						coverImageIp,
 						...rest
 					} = folderQuery;
 					const coverImageVersions = await getThumbnailVersions(coverImageIdentifier ? [coverImageIdentifier] : []);
 
-					const coverImage = normalizeCoverImage(
-						coverImageUuid
-							? {
-									uuid: coverImageUuid,
-									identifier: coverImageIdentifier,
-									filename: coverImageFilename,
-									createdAt: coverImageCreatedAt,
-									thumbnailVersion: coverImageVersions.get(coverImageIdentifier ?? '') ?? null,
-									fileMetadata: normalizeFileMetadataVisibility(
-										coverImageFileMetadataUuid
-											? {
-													uuid: coverImageFileMetadataUuid,
-													originalFilename: '',
-													mimeType: coverImageMimeType,
-													size: coverImageSize,
-													originalWidth: coverImageOriginalWidth,
-													originalHeight: coverImageOriginalHeight,
-													thumbnailWidth: coverImageThumbnailWidth,
-													thumbnailHeight: coverImageThumbnailHeight,
-													processingStatus: coverImageProcessingStatus,
-													hash: coverImageHash,
-													ip: coverImageIp,
-												}
-											: null,
-										{ includeSensitive: false },
-									),
-								}
-							: null,
-					);
-					let publicMetadata: Omit<
-						NonNullable<NonNullable<typeof coverImage>['fileMetadata']>,
-						'source' | 'sourceCreator' | 'sourceCreatorUrl' | 'sourceTitle' | 'sourceNotes' | 'sourcePublishedDate'
-					> | null = null;
-					if (coverImage?.fileMetadata) {
-						const {
-							source: _source,
-							sourceCreator: _sourceCreator,
-							sourceCreatorUrl: _sourceCreatorUrl,
-							sourceTitle: _sourceTitle,
-							sourceNotes: _sourceNotes,
-							sourcePublishedDate: _sourcePublishedDate,
-							...metadata
-						} = coverImage.fileMetadata;
-						publicMetadata = metadata;
-					}
+					const coverImage = coverImageUuid
+						? {
+								uuid: coverImageUuid,
+								identifier: coverImageIdentifier ?? '',
+								filename: coverImageFilename ?? '',
+								createdAt: coverImageCreatedAt,
+								thumbnailVersion: coverImageVersions.get(coverImageIdentifier ?? '') ?? null,
+								fileMetadata: coverImageFileMetadataUuid
+									? {
+											uuid: coverImageFileMetadataUuid,
+											mimeType: coverImageMimeType,
+											size: coverImageSize ?? 0,
+											originalWidth: coverImageOriginalWidth,
+											originalHeight: coverImageOriginalHeight,
+											thumbnailWidth: coverImageThumbnailWidth,
+											thumbnailHeight: coverImageThumbnailHeight,
+											processingStatus: coverImageProcessingStatus ?? 'unknown',
+											// Preserve the public response shape without reading private columns.
+											originalFilename: '',
+											hash: null,
+											ip: null,
+										}
+									: null,
+							}
+						: null;
 					return {
 						...rest,
 						canDownloadZip: Boolean(dbFolder.allowZipDownload) && (await publicZipDownloadsEnabled()),
-						coverImage: coverImage ? { ...coverImage, fileMetadata: publicMetadata } : null,
+						coverImage,
 					};
 				},
 			});
@@ -325,7 +295,6 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 								thumbnailWidth: fileMetadata.thumbnail_width,
 								thumbnailHeight: fileMetadata.thumbnail_height,
 								processingStatus: fileMetadata.processing_status,
-								hash: fileMetadata.hash,
 							},
 						})
 						.from(files)

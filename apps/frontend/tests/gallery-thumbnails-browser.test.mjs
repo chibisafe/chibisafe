@@ -54,6 +54,89 @@ test(
 	}
 );
 
+test(
+	'public shares preview files read-only in masonry and list views',
+	{ skip: !enabled, timeout: 30_000 },
+	async () => {
+		const { chromium } = await import(playwrightModule);
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage();
+			page.setDefaultTimeout(5000);
+			const privateRequests = [];
+			page.on('request', request => {
+				if (new URL(request.url()).pathname.startsWith('/api/v1/files/')) privateRequests.push(request.url());
+			});
+			const files = [
+				{ ...publicFolder.coverImage, filename: 'gallery-3.gif', identifier: 'gallery-3' },
+				{
+					...publicFolder.coverImage,
+					uuid: 'text',
+					filename: 'notes.txt',
+					identifier: 'notes',
+					fileMetadata: null
+				},
+				{
+					...publicFolder.coverImage,
+					uuid: 'binary',
+					filename: 'large.bin',
+					identifier: 'large',
+					fileMetadata: {
+						...publicFolder.coverImage.fileMetadata,
+						mimeType: 'application/octet-stream',
+						size: 2 ** 24
+					}
+				}
+			];
+			await page.route('**/api/v1/folders/public/shared/files?*', route =>
+				route.fulfill({ json: { count: files.length, results: files } })
+			);
+			await page.route('**/api/media/notes.txt', route => route.fulfill({ body: 'Public text content' }));
+			await page.goto(`${baseURL}/share/shared`);
+			const image = page.getByRole('link', { name: 'Preview gallery-3.gif' });
+			const popup = page.context().waitForEvent('page');
+			await image.click({ button: 'middle' });
+			const tab = await popup;
+			await tab.waitForURL('**/gallery-3.gif');
+			await tab.close();
+			const dialog = page.getByRole('dialog');
+			assert.equal(await dialog.count(), 0);
+			await image.click();
+			await dialog.getByRole('link', { name: 'Download' }).waitFor();
+			assert.equal(
+				await dialog.getByRole('link', { name: 'Download' }).getAttribute('href'),
+				'/api/media/gallery-3.gif'
+			);
+			assert.equal(
+				await dialog.getByRole('button', { name: /information|delete|regenerate|quarantine/i }).count(),
+				0
+			);
+			const download = page.waitForEvent('download');
+			await dialog.getByRole('link', { name: 'Download' }).click();
+			assert.equal((await download).suggestedFilename(), 'gallery-3.gif');
+			await page.keyboard.press('ArrowRight');
+			await dialog.getByText('Public text content').waitFor();
+			await dialog.getByRole('button', { name: 'Next file' }).click();
+			await dialog.getByText(/Text previews are limited/).waitFor();
+			assert.doesNotMatch(await dialog.innerText(), /Original Filename|Ownership|Folders|IP address/);
+			await dialog.getByRole('button', { name: 'Close preview' }).click();
+			await page.getByRole('button', { name: 'List view' }).click();
+			await page.setViewportSize({ width: 390, height: 840 });
+			await page
+				.getByRole('list', { name: 'Shared files' })
+				.getByRole('link', { name: 'Preview notes.txt' })
+				.click();
+			await dialog.getByRole('button', { name: 'More file actions' }).click();
+			const menu = page.getByRole('menu');
+			await menu.getByText('Download').waitFor();
+			assert.doesNotMatch(await menu.innerText(), /information|delete|regenerate|quarantine/i);
+			assert.deepEqual(privateRequests, []);
+		} finally {
+			await browser.close();
+		}
+	}
+);
+
 async function settleGalleryScroll(page, target) {
 	await target.scrollIntoViewIfNeeded();
 	// Masonic temporarily disables hit testing while its viewport is scrolling.
