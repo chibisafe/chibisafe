@@ -5,6 +5,7 @@ import { useLibraryMutation } from '@/hooks/useLibrary';
 import { useViewer } from '@/hooks/useViewer';
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
 import { getModerationTargets } from '@/utils/fileModeration';
+import { comparisonLink } from '@/utils/mediaComparison';
 import { useState } from 'react';
 import { LibraryError } from './LibraryError';
 import { ManageMembershipsDialog } from './ManageMembershipsDialog';
@@ -41,6 +42,7 @@ export function FileActions({
 	const [reason, setReason] = useState('');
 	const mutation = useLibraryMutation();
 	const user = useViewer();
+	const compare = comparisonLink(uuids, files);
 	const moderation = getModerationTargets(uuids, files, Boolean(user?.permissions.canManageFiles));
 	const availableActions = (Object.keys(labels) as Action[]).filter(item =>
 		item === 'memberships'
@@ -70,10 +72,15 @@ export function FileActions({
 	return (
 		<>
 			<SelectionBar count={uuids.length} onReset={onComplete} onSelectAll={onSelectAll}>
-				{availableActions.length > 0 && (
+				{(compare || availableActions.length > 0) && (
 					<Menu respectScreen={false}>
 						<MenuTrigger variant="filled">Actions</MenuTrigger>
 						<MenuContent aria-label="File actions" placement="top end">
+							{compare && (
+								<MenuItem href={compare} target="_blank" rel="noreferrer noopener external">
+									Compare
+								</MenuItem>
+							)}
 							{availableActions.map(item => (
 								<MenuItem
 									key={item}

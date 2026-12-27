@@ -400,3 +400,45 @@ test('stationary list drags rest between scroll and layout changes', { skip }, a
 		await selectedCount(page, 1);
 	})
 );
+
+test('Compare opens a public, draggable comparison without a session', { skip }, async () =>
+	withGallery('list', async page => {
+		for (const index of [1, 5]) {
+			const row = page
+				.getByRole('row')
+				.filter({ has: page.getByRole('button', { name: `Preview Gallery file ${index}`, exact: true }) });
+			await checkboxLabel(row.getByRole('checkbox')).click();
+		}
+		await selectionBar(page).getByRole('button', { name: 'Actions', exact: true }).click();
+		const popup = page.waitForEvent('popup');
+		await page.getByRole('menuitem', { name: 'Compare', exact: true }).click();
+		const tab = await popup;
+		await tab.waitForURL('**/compare?*');
+		const url = tab.url();
+		assert.equal(url, `${baseURL}/compare?first=gallery-1.webp&second=gallery-5.webp`);
+		await tab.close();
+		const guest = await page
+			.context()
+			.browser()
+			.newPage({ viewport: { width: 390, height: 720 }, hasTouch: true });
+		guest.setDefaultTimeout(8000);
+		await guest.route(/\/gallery-(1|5)\.webp$/, route =>
+			route.fulfill({ path: 'tests/fixtures/gallery-thumbnail.webp' })
+		);
+		await guest.goto(url);
+		const slider = guest.getByRole('slider', { name: 'Comparison divider' });
+		await slider.waitFor();
+		await guest.getByRole('status').waitFor({ state: 'hidden' });
+		await slider.press('Home');
+		assert.equal(await slider.inputValue(), '0');
+		await guest.getByRole('button', { name: 'Show top and bottom' }).tap();
+		const box = await slider.boundingBox();
+		await slider.tap({ position: { x: 100, y: box.height * 0.75 } });
+		assert.ok(Math.abs(Number(await slider.inputValue()) - 75) < 2);
+		await guest.getByRole('button', { name: 'Swap sides' }).tap();
+		await guest.getByText('Top · gallery-5.webp').waitFor();
+		await guest.getByRole('button', { name: 'Center divider' }).tap();
+		assert.equal(await slider.inputValue(), '50');
+		await guest.close();
+	})
+);
