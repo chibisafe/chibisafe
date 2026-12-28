@@ -12,6 +12,10 @@ export const fileSortOptions = [
 export type FileSort = (typeof fileSortOptions)[number]['id'];
 export type FileView = 'masonry' | 'list';
 
+export function canDownloadFile(file: FileWithFileMetadata, canManageFiles = false) {
+	return !file.quarantineFile && Boolean(file.publicPreview || file.isOwner || canManageFiles);
+}
+
 export function fileDownloadUrl(file: FileWithFileMetadata) {
 	return file.publicPreview
 		? `/api/media/${encodeURIComponent(file.filename)}`

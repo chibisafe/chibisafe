@@ -292,7 +292,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 		},
 		async (request, reply) => {
 			const { uuid } = request.params;
-			const { userId } = request;
+			const { userId, permissions } = request;
 
 			const dbFile = db
 				.select({
@@ -313,7 +313,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 				.from(files)
 				.leftJoin(fileMetadata, eq(files.id, fileMetadata.file_id))
 				.leftJoin(quarantineFiles, eq(files.id, quarantineFiles.file_id))
-				.where(and(eq(files.user_id, userId!), eq(files.uuid, uuid)))
+				.where(and(eq(files.uuid, uuid), permissions?.canManageFiles ? undefined : eq(files.user_id, userId!)))
 				.get();
 
 			if (!dbFile) {

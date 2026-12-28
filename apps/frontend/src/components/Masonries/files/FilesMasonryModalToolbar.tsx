@@ -17,7 +17,7 @@ import { type FileWithFileMetadata, closeFilePreviewAtom, fileMasonryModalItemAt
 import { openDialogAtom } from '@/store/openDialog';
 import { buttonStyles } from '@/styles/ui/button';
 import { copyText } from '@/utils/clipboard';
-import { fileDownloadUrl } from '@/utils/filesBrowser';
+import { canDownloadFile, fileDownloadUrl } from '@/utils/filesBrowser';
 import { uploadFileUrl } from '@/utils/uploadResult';
 import { useAtom, useSetAtom } from 'jotai';
 import {
@@ -48,6 +48,7 @@ export function FilesMasonryModalToolbar({
 	const isOwner = data.isOwner === true;
 	const canEdit = !data.publicPreview && (isOwner || Boolean(user?.permissions.canManageFiles));
 	const canModerate = !data.publicPreview && isAdmin && user?.permissions.canManageFiles;
+	const canDownload = canDownloadFile(data, user?.permissions.canManageFiles);
 	const canShare = !data.quarantineFile;
 	const closePreview = useSetAtom(closeFilePreviewAtom);
 	const setModalItem = useSetAtom(fileMasonryModalItemAtom);
@@ -88,7 +89,7 @@ export function FilesMasonryModalToolbar({
 
 	return (
 		<div className="fixed inset-x-0 top-0 z-10 flex min-h-24 max-w-full flex-wrap place-content-center p-4 items-center gap-2 w-fit justify-self-center">
-			{isDesktop && canShare && (
+			{isDesktop && canDownload && (
 				<Tooltip delay={250}>
 					<Link
 						aria-label="Download"
@@ -222,7 +223,7 @@ export function FilesMasonryModalToolbar({
 					<MenuContent aria-label="File actions" placement="bottom" offset={8}>
 						{canShare && (
 							<>
-								{(isOwner || data.publicPreview) && (
+								{canDownload && (
 									<MenuItem href={downloadUrl} download>
 										Download
 									</MenuItem>
