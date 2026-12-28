@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { FileWithFileMetadata } from '@/store/filesMasonry';
 import { fileSourceValues } from '@/utils/fileSource';
-import { sortFiles } from './filesBrowser';
+import { canDownloadFile, sortFiles } from './filesBrowser';
 
 const files: FileWithFileMetadata[] = [
 	{
@@ -62,4 +62,14 @@ describe('file sorting', () => {
 	test('handles empty results', () => {
 		assert.deepEqual(sortFiles([], 'newest'), []);
 	});
+});
+
+test('download controls are available to owners, managers and public viewers unless quarantined', () => {
+	const file = { ...files[0], isOwner: false };
+	assert.equal(canDownloadFile(file), false);
+	assert.equal(canDownloadFile(file, true), true);
+	assert.equal(canDownloadFile({ ...file, isOwner: true }), true);
+	assert.equal(canDownloadFile({ ...file, publicPreview: true }), true);
+	const quarantineFile = { uuid: 'q', identifier: 'q', filename: 'q', reason: 'Review', createdAt: file.createdAt };
+	assert.equal(canDownloadFile({ ...file, quarantineFile }, true), false);
 });

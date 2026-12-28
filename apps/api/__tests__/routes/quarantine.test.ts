@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import cookie from '@fastify/cookie';
 import { eq } from 'drizzle-orm';
@@ -9,7 +10,11 @@ import { fastifyZodOpenApiPlugin, serializerCompiler, validatorCompiler } from '
 import { afterAll, beforeAll, expect, test, vi } from 'vite-plus/test';
 import { migrate } from '@/db/runMigrations.ts';
 import { SESSION_COOKIE_NAME } from '@/util/cookie.ts';
-const storage = vi.hoisted(() => ({ moveStoredFile: vi.fn(async () => {}), removeThumbnails: vi.fn(async () => {}) }));
+const storage = vi.hoisted(() => ({
+	moveStoredFile: vi.fn(async () => {}),
+	removeThumbnails: vi.fn(async () => {}),
+	openStoredFile: vi.fn(async () => Readable.from(['file contents'])),
+}));
 vi.mock('@/util/fileStorage.ts', () => storage);
 vi.mock('@/util/generateThumbnails.ts', () => ({ generateThumbnails: vi.fn(async () => {}) }));
 const directory = mkdtempSync(join(tmpdir(), 'files-quarantine-'));
@@ -43,6 +48,7 @@ beforeAll(async () => {
 	app.setSerializerCompiler(serializerCompiler);
 	await app.register(cookie);
 	await app.register(fastifyZodOpenApiPlugin);
+	await app.register((await import('@/routes/v1/files/root.ts')).default);
 	await app.register((await import('@/routes/v1/files/quarantine.ts')).default);
 	await app.register((await import('@/routes/v1/files/bulkQuarantineFiles.ts')).default);
 	await app.register((await import('@/routes/v1/files.ts')).default);
@@ -188,4 +194,22 @@ test('quarantine excludes collection covers and expires ZIPs while retaining mem
 		expect(result.filesCount).toBe(1);
 	}
 	expect(db.select().from(folders).where(eq(folders.id, folder.id)).get()!.zipped_at).toBeNull();
+});
+
+test('owners and file managers can download files until quarantined', async () => {
+	await seed('archive');
+	const download = (session: string) =>
+		app.inject({ method: 'GET', url: '/api/v1/files/archive/download', headers: { cookie: session } });
+	expect((await download(memberCookie)).statusCode).toBe(404);
+	for (const session of [ownerCookie, adminCookie]) {
+		const response = await download(session);
+		expect(response.statusCode).toBe(200);
+		expect(response.body).toBe('file contents');
+		expect(response.headers['content-disposition']).toContain('filename="archive.txt"');
+	}
+	expect((await post('/api/v1/files/archive/quarantine', {})).statusCode).toBe(200);
+	for (const session of [ownerCookie, adminCookie]) {
+		expect((await download(session)).statusCode).toBe(400);
+	}
+	expect(storage.openStoredFile).toHaveBeenCalledTimes(2);
 });
