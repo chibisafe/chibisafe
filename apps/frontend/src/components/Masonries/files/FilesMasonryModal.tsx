@@ -28,6 +28,7 @@ export function FilesMasonryModal({
 	isAdmin = false,
 	allowQuarantineInformation = false
 }: { readonly isAdmin?: boolean; readonly allowQuarantineInformation?: boolean }) {
+	const dialogRef = useRef<HTMLElement>(null);
 	const viewer = useViewer();
 	const canInspectQuarantine = allowQuarantineInformation && Boolean(viewer?.permissions.canManageFiles);
 	const openDialog = useAtomValue(openDialogAtom);
@@ -161,6 +162,9 @@ export function FilesMasonryModal({
 			setFailedUuid(null);
 			setIsSwipingLeft(false);
 			setIsSwipingRight(false);
+		} else if (document.activeElement === document.body) {
+			// Disabling the focused navigation button at either end leaves Escape outside the dialog.
+			dialogRef.current?.focus({ preventScroll: true });
 		}
 		return () => {
 			if (swipingLeftTimeout.current) clearTimeout(swipingLeftTimeout.current);
@@ -187,7 +191,7 @@ export function FilesMasonryModal({
 			<Modal className="w-auto max-h-full max-w-full">
 				{renderProps =>
 					modalItem === null || (modalItem.data.quarantineFile && !canInspectQuarantine) ? null : (
-						<Dialog aria-label={modalItem.data.filename} className="overflow-visible p-0">
+						<Dialog ref={dialogRef} aria-label={modalItem.data.filename} className="overflow-visible p-0">
 							{/* Keep the toolbar inside the focus scope, outside the transformed media surface. */}
 							<FilesMasonryModalToolbar data={modalItem.data} isAdmin={isAdmin} />
 							<div
