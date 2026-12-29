@@ -261,6 +261,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							coverImageIsOwner,
 							...rest
 						} = folder;
+						const includeSensitive = Boolean(coverImageIsOwner || permissions?.canManageFiles);
 
 						return {
 							...rest,
@@ -276,7 +277,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 												coverImageFileMetadataUuid
 													? {
 															uuid: coverImageFileMetadataUuid,
-															originalFilename: coverImageOriginalFilename,
+															originalFilename: includeSensitive ? coverImageOriginalFilename : '',
 															mimeType: coverImageMimeType,
 															size: coverImageSize,
 															originalWidth: coverImageOriginalWidth,
@@ -288,7 +289,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 															ip: coverImageIp,
 														}
 													: null,
-												{ includeSensitive: Boolean(coverImageIsOwner || permissions?.canManageFiles) },
+												{ includeSensitive },
 											),
 										}
 									: null,

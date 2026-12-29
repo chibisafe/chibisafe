@@ -320,16 +320,43 @@ test('owners add by username or UUID, see only collaborators, and removal revoke
 	expect((await request('PUT', `${path}/collaborators`, { uuid: 'member', username: 'member' })).statusCode).toBe(400);
 });
 
-test('lists a shared folder once per viewer even with multiple collaborators', async () => {
-	folder('collaborator-list');
+test('lists a shared folder once per viewer and restricts the original cover filename to its uploader and managers', async () => {
+	const row = folder('collaborator-list');
 	const path = '/api/v1/folders/collaborator-list/collaborators';
 	expect((await request('PUT', path, { uuid: 'member' })).statusCode).toBe(200);
 	expect((await request('PUT', path, { uuid: 'outsider' })).statusCode).toBe(200);
 
-	for (const cookieValue of [ownerCookie, memberCookie, outsiderCookie]) {
+	const { files, fileMetadata } = await import('@/db/schema/files.ts');
+	const cover = db
+		.insert(files)
+		.values({ user_id: memberId, uuid: 'cover', identifier: 'cover', filename: 'cover.png', path: 'cover.png' })
+		.returning()
+		.get()!;
+	db.insert(fileMetadata)
+		.values({
+			file_id: cover.id,
+			uuid: 'cover-meta',
+			original_filename: 'private.png',
+			mime_type: 'image/png',
+			size: 1,
+			hash: 'cover',
+		})
+		.run();
+	db.insert(tables.filesToFolders).values({ folder_id: row.id, file_id: cover.id }).run();
+
+	for (const [cookieValue, originalFilename] of [
+		[ownerCookie, 'private.png'],
+		[memberCookie, 'private.png'],
+		[outsiderCookie, ''],
+	] as const) {
 		const response = await request('GET', '/api/v1/folders?query=collaborator-list', undefined, cookieValue);
 		expect(response.statusCode, response.body).toBe(200);
-		expect(response.json()).toMatchObject({ count: 1, results: [{ uuid: 'collaborator-list' }] });
+		expect(response.json()).toMatchObject({
+			count: 1,
+			results: [
+				{ uuid: row.uuid, coverImage: { uuid: cover.uuid, filename: 'cover.png', fileMetadata: { originalFilename } } },
+			],
+		});
 		expect(response.json().results).toHaveLength(1);
 	}
 });
