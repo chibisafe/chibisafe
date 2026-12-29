@@ -137,6 +137,58 @@ test(
 	}
 );
 
+for (const signedIn of [false, true]) {
+	test(
+		`Escape dismisses the preview after navigating to both ends of a ${signedIn ? 'signed-in shared folder' : 'public share'}`,
+		{ skip: !enabled, timeout: 30_000 },
+		async () => {
+			const { chromium } = await import(playwrightModule);
+			const browser = await chromium.launch();
+			try {
+				const page = await browser.newPage();
+				page.setDefaultTimeout(5000);
+				const files = [1, 2, 3].map(index => ({
+					...publicFolder.coverImage,
+					uuid: `gallery-${index}`,
+					identifier: `gallery-${index}`,
+					filename: `gallery-${index}.webp`,
+					isOwner: false
+				}));
+				if (signedIn) {
+					await page.context().addCookies([{ name: 'files.session_token', value: 'fixture', url: baseURL }]);
+					await page.route('**/api/v1/folders/collection', route =>
+						route.fulfill({ json: { ...publicFolder, uuid: 'collection', isOwner: false } })
+					);
+				}
+				await page.route(signedIn ? '**/api/v1/search?*' : '**/api/v1/folders/public/shared/files?*', route =>
+					route.fulfill({ json: { count: files.length, results: files } })
+				);
+				await page.route('**/gallery-*.webp', route =>
+					route.fulfill({ path: new URL('./fixtures/gallery-thumbnail.webp', import.meta.url).pathname })
+				);
+				await page.goto(baseURL + (signedIn ? '/folders' : '/share/shared'));
+				if (signedIn) await page.locator('a[href^="/folders/collection"]').first().click();
+				await page.getByRole('link', { name: /Preview gallery-1.webp/ }).click();
+				const dialog = page.getByRole('dialog');
+				const preview = index => page.getByRole('dialog', { name: files[index].filename });
+				await dialog.getByRole('button', { name: 'Next file' }).click();
+				await preview(1).waitFor();
+				await page.keyboard.press('ArrowRight');
+				await preview(2).waitFor();
+				assert.ok(await dialog.evaluate(element => element.matches(':focus-within')));
+				await dialog.getByRole('button', { name: 'Previous file' }).click();
+				await preview(1).waitFor();
+				await page.keyboard.press('ArrowLeft');
+				await preview(0).waitFor();
+				await page.keyboard.press('Escape');
+				await dialog.waitFor({ state: 'hidden' });
+			} finally {
+				await browser.close();
+			}
+		}
+	);
+}
+
 async function settleGalleryScroll(page, target) {
 	await target.scrollIntoViewIfNeeded();
 	// Masonic temporarily disables hit testing while its viewport is scrolling.
