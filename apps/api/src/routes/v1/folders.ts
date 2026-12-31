@@ -116,7 +116,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			}[sort];
 			const where = and(
 				eq(usersToFolders.user_id, userId!),
-				query ? sql`instr(lower(${folders.name}), lower(${query})) > 0` : undefined,
+				query ? sql`instr(files_casefold(${folders.name}), files_casefold(${query})) > 0` : undefined,
 			);
 			const cacheKey = createResponseCacheKey({
 				scope: getViewerScope(userId),
