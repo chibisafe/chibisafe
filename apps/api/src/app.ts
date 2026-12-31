@@ -88,7 +88,8 @@ export async function buildApp(): Promise<ApiApp> {
 	});
 	app.register(rateLimit, {
 		global: true,
-		errorResponseBuilder: () => ({ status: 429, message: 'Too many requests' }),
+		errorResponseBuilder: (_request, context) =>
+			Object.assign(new Error('Too many requests'), { statusCode: context.statusCode }),
 	});
 	app.setNotFoundHandler((_request, reply) => reply.status(404).send({ message: 'Not found' }));
 	app.register(multipart, { limits: { fileSize: 90 * 1_024 * 1_024 } });
