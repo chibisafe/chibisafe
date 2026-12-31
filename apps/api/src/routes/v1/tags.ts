@@ -191,7 +191,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 							and(
 								eq(tags.user_id, userId!),
 								eligibleParent,
-								query ? sql`instr(lower(${tags.name}), lower(${query})) > 0` : undefined,
+								query ? sql`instr(files_casefold(${tags.name}), files_casefold(${query})) > 0` : undefined,
 							),
 						)
 						.get();
@@ -200,7 +200,7 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 			WITH RECURSIVE page_tags AS (
 				SELECT id, uuid, name, created_at, updated_at
 				FROM tags
-				WHERE user_id = ${userId!} ${eligibleParent ? sql`AND ${eligibleParent}` : sql``} ${query ? sql`AND instr(lower(name), lower(${query})) > 0` : sql``}
+				WHERE user_id = ${userId!} ${eligibleParent ? sql`AND ${eligibleParent}` : sql``} ${query ? sql`AND instr(files_casefold(name), files_casefold(${query})) > 0` : sql``}
 				ORDER BY ${order}
 				LIMIT ${limit} OFFSET ${offset}
 			),

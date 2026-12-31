@@ -120,7 +120,7 @@ export async function loadSearchedFiles({
 	const cte = tagCondition ? sql`WITH RECURSIVE ${recursiveTagFilesCTE(tagCondition)}` : sql``;
 	const mime = sql`COALESCE(file_metadata.mime_type, '')`;
 	const filename = visibleFilename(viewerUserId, canManageFiles || scope.kind === 'uploader');
-	const typeCondition = fileTypeCondition(type, mime, sql`lower(${filename})`);
+	const typeCondition = fileTypeCondition(type, mime, sql`files_casefold(${filename})`);
 	const conditions: SQL[] = [];
 	if (scope.kind === 'personal' && (!scope.folderId || (ip && !canManageFiles)))
 		conditions.push(sql`files.user_id = ${viewerUserId}`);
@@ -137,7 +137,7 @@ export async function loadSearchedFiles({
 		);
 	if (scopeTagId) conditions.push(sql`files.id IN (SELECT file_id FROM all_tag_files WHERE root_id = ${scopeTagId})`);
 	if (query?.trim()) {
-		conditions.push(sql`instr(lower(${filename}), lower(${query.trim()})) > 0`);
+		conditions.push(sql`instr(files_casefold(${filename}), files_casefold(${query.trim()})) > 0`);
 	}
 	if (ip) conditions.push(sql`file_metadata.ip = ${ip}`);
 	if (source) {

@@ -246,8 +246,12 @@ const route: FastifyPluginAsyncZodOpenApi = async (app) => {
 					const condition = and(
 						eq(filesToFolders.folder_id, dbFolder.id),
 						isNull(quarantineFiles.file_id),
-						query ? sql`instr(lower(${files.filename}), lower(${query})) > 0` : undefined,
-						fileTypeCondition(type, sql`coalesce(${fileMetadata.mime_type}, '')`, sql`lower(${files.filename})`),
+						query ? sql`instr(files_casefold(${files.filename}), files_casefold(${query})) > 0` : undefined,
+						fileTypeCondition(
+							type,
+							sql`coalesce(${fileMetadata.mime_type}, '')`,
+							sql`files_casefold(${files.filename})`,
+						),
 					);
 					const orders = {
 						newest: sql`${files.created_at} DESC, ${files.id} DESC`,
